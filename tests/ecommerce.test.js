@@ -7,6 +7,7 @@ import http from 'node:http';
 import crypto from 'node:crypto';
 import { createDatabaseAdapter, createStore } from '../server/store.js';
 import { createApp } from '../server/app.js';
+import { INITIAL_PRODUCTS } from '../shared/catalog.js';
 
 process.env.ADMIN_PASSWORD = 'TestAdminStrongPassword!2026';
 process.env.SESSION_SECRET = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
@@ -203,6 +204,55 @@ test('La mise à jour unique du stock des véhicules ne remet pas le stock aprè
     const {rows} = await db.query("SELECT stock, price FROM products WHERE id = 'enfant-quad-rechargeable-noir-bleu'");
     assert.equal(rows[0].stock, 1);
     assert.equal(rows[0].price, 46000);
+  } finally { await first.close(); }
+});
+
+test('Synchro de complétude : réinsère les fiches manquantes sans écraser les modifications /gestion', async () => {
+  const db = await createDatabaseAdapter('');
+  const first = createStore(db);
+  try {
+    await first.ensureReady();
+
+    // Après init, toutes les fiches du catalogue code sont présentes et actives.
+    const seeded = await first.listPublicProducts();
+    assert.equal(seeded.length, INITIAL_PRODUCTS.length);
+
+    // Le commerçant modifie un prix et désactive une fiche via /gestion.
+    const edited = INITIAL_PRODUCTS[0];
+    const deactivated = INITIAL_PRODUCTS[1];
+    await db.query(`UPDATE products SET price = 12345 WHERE id = $1`, [edited.id]);
+    await db.query(`UPDATE products SET active = FALSE WHERE id = $1`, [deactivated.id]);
+
+    // Dérive simulée : deux fiches du catalogue absentes de la base, comme si
+    // elles avaient été ajoutées au code APRÈS le passage du marqueur de synchro.
+    const missing = INITIAL_PRODUCTS.slice(2, 4);
+    for (const p of missing) {
+      await db.query(`DELETE FROM products WHERE id = $1`, [p.id]);
+    }
+    // On retire le marqueur de complétude pour que la synchro se relance.
+    await db.query(`DELETE FROM store_settings WHERE key LIKE 'catalog_completeness_%'`);
+
+    // Redémarrage (comme un nouveau conteneur de fonction serverless).
+    const second = createStore(db);
+    await second.ensureReady();
+
+    // Les fiches manquantes sont réinsérées et actives.
+    for (const p of missing) {
+      const { rows } = await db.query(`SELECT id, active FROM products WHERE id = $1`, [p.id]);
+      assert.equal(rows.length, 1, `La fiche ${p.id} doit être réinsérée`);
+      assert.equal(rows[0].active, true, `La fiche réinsérée ${p.id} doit être active`);
+    }
+
+    // Les modifications du commerçant ne sont JAMAIS écrasées (ON CONFLICT DO NOTHING).
+    const { rows: editedRows } = await db.query(`SELECT price FROM products WHERE id = $1`, [edited.id]);
+    assert.equal(Number(editedRows[0].price), 12345, 'Le prix modifié dans /gestion doit être conservé');
+    const { rows: deactRows } = await db.query(`SELECT active FROM products WHERE id = $1`, [deactivated.id]);
+    assert.equal(deactRows[0].active, false, 'La désactivation dans /gestion doit être conservée');
+
+    // Le produit désactivé reste masqué du catalogue public.
+    const publicAfter = await second.listPublicProducts();
+    assert.equal(publicAfter.length, INITIAL_PRODUCTS.length - 1);
+    assert.ok(!publicAfter.some((p) => p.id === deactivated.id));
   } finally { await first.close(); }
 });
 

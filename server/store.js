@@ -830,6 +830,67 @@ export function createStore(adapterPromiseOrInstance) {
           }
         }
 
+        // ------------------------------------------------------------------
+        // SYNCHRONISATION GÉNÉRIQUE DE COMPLÉTUDE DU CATALOGUE
+        // Insère dans la base toute fiche du catalogue code (INITIAL_PRODUCTS)
+        // absente en ligne. Sans elle, un produit ajouté à un tableau existant
+        // APRÈS le passage du marqueur de son bloc de synchro dédié n'apparaît
+        // jamais sur le site (dérive constatée : 64 fiches code absentes de la
+        // base de production le 28/11/2026).
+        // - ON CONFLICT (id) DO NOTHING : n'écrase JAMAIS les modifications du
+        //   commerçant via /gestion (prix, stock, photos, désactivation
+        //   volontaire) — ne fait que combler les fiches réellement manquantes.
+        // - Marqueur = empreinte SHA-256 des identifiants du catalogue : la
+        //   synchro se relance une seule fois à chaque arrivage (nouvel
+        //   identifiant), puis ne fait plus rien jusqu'au suivant.
+        // ------------------------------------------------------------------
+        const catalogFingerprint = crypto
+          .createHash('sha256')
+          .update(INITIAL_PRODUCTS.map((p) => p.id).sort().join('|'))
+          .digest('hex')
+          .slice(0, 16);
+        const completenessKey = `catalog_completeness_${catalogFingerprint}`;
+        await adapter.withTransaction(async (tx) => {
+          const marker = await tx.query(
+            `INSERT INTO store_settings (key, value)
+             VALUES ($1, '{"done":true}'::jsonb)
+             ON CONFLICT (key) DO NOTHING RETURNING key`,
+            [completenessKey]
+          );
+          if (!marker.rows.length) return;
+          // Ne conserver que l'empreinte courante (ménage des anciens marqueurs)
+          await tx.query(
+            `DELETE FROM store_settings
+             WHERE key LIKE 'catalog_completeness_%' AND key <> $1`,
+            [completenessKey]
+          );
+          for (const p of INITIAL_PRODUCTS) {
+            await tx.query(
+              `INSERT INTO products (
+                id, slug, name, category, price, compare_at_price, stock,
+                badge, featured, active, short_description, description, specs, image_url, is_heavy
+              ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,TRUE,$10,$11,$12::jsonb,$13,$14)
+              ON CONFLICT (id) DO NOTHING`,
+              [
+                p.id,
+                p.slug,
+                p.name,
+                p.category,
+                p.price,
+                p.compareAtPrice,
+                p.stock,
+                p.badge || '',
+                Boolean(p.featured),
+                p.shortDescription || '',
+                p.description || '',
+                JSON.stringify(p.specs || []),
+                p.imageUrl,
+                inferHeavyShipping(p),
+              ]
+            );
+          }
+        });
+
         return adapter;
       })().catch((err) => {
         initPromise = null;
