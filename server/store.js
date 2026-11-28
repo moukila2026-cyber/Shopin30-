@@ -864,31 +864,47 @@ export function createStore(adapterPromiseOrInstance) {
              WHERE key LIKE 'catalog_completeness_%' AND key <> $1`,
             [completenessKey]
           );
-          for (const p of INITIAL_PRODUCTS) {
-            await tx.query(
-              `INSERT INTO products (
-                id, slug, name, category, price, compare_at_price, stock,
-                badge, featured, active, short_description, description, specs, image_url, is_heavy
-              ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,TRUE,$10,$11,$12::jsonb,$13,$14)
-              ON CONFLICT (id) DO NOTHING`,
-              [
-                p.id,
-                p.slug,
-                p.name,
-                p.category,
-                p.price,
-                p.compareAtPrice,
-                p.stock,
-                p.badge || '',
-                Boolean(p.featured),
-                p.shortDescription || '',
-                p.description || '',
-                JSON.stringify(p.specs || []),
-                p.imageUrl,
-                inferHeavyShipping(p),
-              ]
-            );
-          }
+          // Insertion UNIQUE groupée (unnest) : un seul aller-retour réseau
+          // vers PostgreSQL au lieu de 294 requêtes séquentielles. Indispensable
+          // dans une fonction serverless Vercel (maxDuration 15 s) — la version
+          // ligne par ligne faisait expirer le cold start de l'API en production
+          // (incident du 28/11/2026 : /api/catalog injoignable, transaction
+          // rejouée puis annulée à chaque appel).
+          await tx.query(
+            `INSERT INTO products (
+              id, slug, name, category, price, compare_at_price, stock,
+              badge, featured, active, short_description, description, specs, image_url, is_heavy
+            )
+            SELECT id, slug, name, category, price, compare_at_price, stock,
+                   badge, featured, TRUE, short_description, description,
+                   specs::jsonb, image_url, is_heavy
+            FROM unnest(
+              $1::text[], $2::text[], $3::text[], $4::text[],
+              $5::integer[], $6::integer[], $7::integer[],
+              $8::text[], $9::boolean[], $10::text[], $11::text[],
+              $12::text[], $13::text[], $14::boolean[]
+            ) AS t(
+              id, slug, name, category, price, compare_at_price, stock,
+              badge, featured, short_description, description, specs, image_url, is_heavy
+            )
+            ON CONFLICT DO NOTHING`,
+            [
+              INITIAL_PRODUCTS.map((p) => p.id),
+              INITIAL_PRODUCTS.map((p) => p.slug),
+              INITIAL_PRODUCTS.map((p) => p.name),
+              INITIAL_PRODUCTS.map((p) => p.category),
+              INITIAL_PRODUCTS.map((p) => p.price),
+              INITIAL_PRODUCTS.map((p) => p.compareAtPrice ?? null),
+              INITIAL_PRODUCTS.map((p) => p.stock),
+              INITIAL_PRODUCTS.map((p) => p.badge || ''),
+              INITIAL_PRODUCTS.map((p) => Boolean(p.featured)),
+              INITIAL_PRODUCTS.map((p) => p.shortDescription || ''),
+              INITIAL_PRODUCTS.map((p) => p.description || ''),
+              INITIAL_PRODUCTS.map((p) => JSON.stringify(p.specs || [])),
+              INITIAL_PRODUCTS.map((p) => p.imageUrl),
+              INITIAL_PRODUCTS.map((p) => inferHeavyShipping(p) ?? null),
+            ]
+          );
         });
 
         return adapter;
