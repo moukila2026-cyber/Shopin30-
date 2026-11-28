@@ -183,14 +183,25 @@ export default function App() {
     return () => window.removeEventListener('popstate', onPop);
   }, [applyRoute]);
 
-  // Une fois le catalogue serveur chargé, on réhydrate la fiche produit par slug
+  // La fiche produit ouverte est TOUJOURS synchronisée sur le catalogue VIVANT
+  // (la base de données modifiable depuis l'espace /gestion) : un prix, un
+  // stock ou une photo changé dans l'admin s'affiche immédiatement sur le
+  // site — y compris sur les fiches ouvertes par URL directe (/produit/:slug),
+  // QR code ou lien partagé. Le pré-affichage instantané (INITIAL_PRODUCTS via
+  // applyRoute) est remplacé dès que les données serveur sont là, et les
+  // produits créés dans /gestion (absents du bundle statique) deviennent
+  // ouvrables par URL.
   React.useEffect(() => {
-    if (route.name !== 'product' || selectedProduct) return;
+    if (route.name !== 'product') return;
     const found = catalogData.products.find(
       (p) => p.slug === route.param || p.id === route.param
     );
-    if (found) setSelectedProduct(found);
-  }, [route, catalogData.products, selectedProduct]);
+    if (!found) return;
+    // Comparaison fonctionnelle par identité : remplace la fiche statique
+    // pré-affichée par la fiche vivante, et ne fait rien si la fiche ouverte
+    // est déjà l'objet vivant (aucune boucle de rendu).
+    setSelectedProduct((current) => (current === found ? current : found));
+  }, [route, catalogData.products]);
 
   // SEO : données structurées Product + fil d'Ariane sur la fiche ouverte
   React.useEffect(() => {
