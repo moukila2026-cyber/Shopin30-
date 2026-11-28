@@ -364,6 +364,12 @@ export function createApp({ store, production = false, serveStatic = false } = {
         };
       });
 
+      // Toujours frais : un prix, un stock ou une photo modifié dans l'espace
+      // /gestion doit être visible immédiatement sur la boutique. Aucun cache
+      // navigateur ni CDN ; le service worker conserve son repli hors-ligne
+      // explicite (cache.put dans API_CACHE, indépendant de cet en-tête).
+      res.setHeader('Cache-Control', 'no-store, max-age=0');
+
       res.json({
         brand: BRAND,
         categories: CATEGORIES,

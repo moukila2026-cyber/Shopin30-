@@ -18,6 +18,25 @@ for (const p of absentInitial) byCategory[p.category] = (byCategory[p.category] 
 const initialComparison = `Catalogue code: ${INITIAL_PRODUCTS.length}, absents du public: ${absentInitial.length} (${Object.entries(byCategory).map(([k,v]) => `${k}:${v}`).join(' ')})`;
 console.log(initialComparison, absentInitial.map(p => p.id).join(', '));
 if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `initial=${initialComparison.slice(0, 140)}\n`);
+// Base de données EN LIGNE (modifiable dans /gestion) vs catalogue statique du
+// code : les écarts de prix/image signalés ici sont les modifications admin du
+// commerçant réellement appliquées sur le site. Un commerçant qui vient de
+// changer un prix dans /gestion DOIT voir cet écart — sinon la modification
+// n'a pas atteint la base de production.
+const liveById = new Map(products.map((p) => [p.id, p]));
+const priceDiffs = [];
+const imageDiffs = [];
+let lastUpdate = '';
+for (const s of INITIAL_PRODUCTS) {
+  const l = liveById.get(s.id);
+  if (!l) continue;
+  if (Number(l.price) !== Number(s.price)) priceDiffs.push(`${s.id}:${s.price}->${l.price}`);
+  if (l.imageUrl !== s.imageUrl) imageDiffs.push(s.id);
+  if (l.updatedAt && l.updatedAt > lastUpdate) lastUpdate = l.updatedAt;
+}
+const gestionComparison = `Modifs /gestion appliquees en ligne: ${priceDiffs.length} prix, ${imageDiffs.length} images; derniere maj DB: ${lastUpdate || 'inconnue'}`;
+console.log(gestionComparison, priceDiffs.slice(0, 8).join(' | '), imageDiffs.slice(0, 8).join(', '));
+if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `gestion=${gestionComparison.slice(0, 140)}\n`);
 const otherUploads = otherProducts.reduce((count, p) => count + (p.uploadedPhotoSlots || []).filter(Boolean).length, 0);
 const comparison = `Autre site: ${otherProducts.length} produits, ${otherUploads} photos televersees; ${missing.length} produits absents sur perokado.com`;
 console.log(comparison, missing.map(p => p.id).join(', '));
