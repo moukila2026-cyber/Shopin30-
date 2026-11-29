@@ -28,7 +28,10 @@ import {
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BASE = String(process.env.BASE_URL || 'http://127.0.0.1:3000').replace(/\/+$/, '');
 const WRITE = process.env.ALLOW_WRITE === '1';
-const PROD_TARGET = BASE.startsWith('https://');
+// Une cible HTTPS est la production ; EXPECT_PROD_HEADERS=1 permet de valider
+// les mêmes exigences (CSP Helmet stricte…) sur un `npm start` local, dont le
+// comportement est identique à celui de la fonction Vercel.
+const PROD_TARGET = BASE.startsWith('https://') || process.env.EXPECT_PROD_HEADERS === '1';
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'TESTADMIN123';
 const STAMP = Date.now().toString(36);
 
