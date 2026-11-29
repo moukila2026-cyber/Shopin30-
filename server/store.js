@@ -1461,6 +1461,33 @@ export function createStore(adapterPromiseOrInstance) {
     };
   }
 
+  /**
+   * Libellés des trois vues d'un article (« Rouge », « Bleu nuit », « Inox »…).
+   *
+   * Route dédiée, séparée de la fiche produit : corriger un coloris ne demande
+   * pas de renvoyer le prix, le stock ou la description, donc aucun risque
+   * d'écraser une autre information pendant un téléversement par lot.
+   * `updated_at` est rafraîchi — c'est le cache-buster des URL d'images — donc
+   * le nouveau libellé est visible immédiatement, sans délai d'attente.
+   */
+  async function setProductPhotoLabels(productId, labels, actor = 'admin') {
+    const db = await ensureReady();
+    const prod = await db.query(`SELECT id FROM products WHERE id = $1`, [productId]);
+    if (prod.rows.length === 0) throw new BusinessError('Produit introuvable.', 404);
+    const [label1, label2, label3] = normalizePhotoLabels(labels);
+    await db.query(
+      `UPDATE products
+          SET photo_label_1 = $2, photo_label_2 = $3, photo_label_3 = $4, updated_at = NOW()
+        WHERE id = $1`,
+      [productId, label1, label2, label3]
+    );
+    await logAudit(actor, 'product.photo_labels', productId, {
+      labels: [label1, label2, label3],
+    });
+    const updated = await db.query(`SELECT * FROM products WHERE id = $1`, [productId]);
+    return mapProductRow(updated.rows[0]);
+  }
+
   async function deleteProductPhoto(productId, actor = 'admin', slot = 1) {
     const db = await ensureReady();
     await db.withTransaction(async (tx) => {
@@ -3315,6 +3342,7 @@ export function createStore(adapterPromiseOrInstance) {
     upsertProduct,
     deleteProduct,
     saveProductPhoto,
+    setProductPhotoLabels,
     getProductPhoto,
     deleteProductPhoto,
     validatePromoCode,

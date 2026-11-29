@@ -241,8 +241,20 @@ async function main() {
   check('Tentative de traversée de chemin sur la photo → 4xx (pas de 500)', traversal.status >= 400 && traversal.status < 500, `HTTP ${traversal.status}`);
   const hugePhoto = await req('/api/products/xyz/photo?slot=99');
   check('Emplacement photo invalide (slot=99) → 400', hugePhoto.status === 400, `HTTP ${hugePhoto.status}`);
-  const noPhoto = await req(`/api/products/${encodeURIComponent(firstProduct?.id || 'x')}/photo?slot=3`);
-  check('Produit sans photo téléversée → repli sur le visuel par défaut', noPhoto.status === 302 && /placeholder/.test(noPhoto.headers.get('location') || ''), `HTTP ${noPhoto.status} ${noPhoto.headers.get('location') || ''}`);
+  // Le repli sur le visuel par défaut se vérifie sur un article RÉELLEMENT sans
+  // photo téléversée. Prendre le premier article du catalogue faisait échouer ce
+  // contrôle dès que celui-ci recevait ses trois vues (intégration par lot ou
+  // téléversement dans /admin) : l'audit aurait signalé un faux défaut, alors que
+  // servir la vraie photo est exactement le comportement attendu.
+  const articleSansPhoto = (catalogFirst.json?.products || []).find(
+    (p) => !(p.uploadedPhotoSlots || []).some(Boolean)
+  );
+  if (articleSansPhoto) {
+    const noPhoto = await req(`/api/products/${encodeURIComponent(articleSansPhoto.id)}/photo?slot=3`);
+    check('Produit sans photo téléversée → repli sur le visuel par défaut', noPhoto.status === 302 && /placeholder/.test(noPhoto.headers.get('location') || ''), `HTTP ${noPhoto.status} ${noPhoto.headers.get('location') || ''}`);
+  } else {
+    skipped('Repli sur le visuel par défaut', 'tous les articles du catalogue ont une photo téléversée');
+  }
   const placeholder = await req('/images/products/placeholder.svg');
   check('Visuel par défaut accessible', placeholder.status === 200 && placeholder.ct.startsWith('image/'), `HTTP ${placeholder.status} ${placeholder.ct}`);
 
@@ -258,6 +270,15 @@ async function main() {
   check('Rayons servis = rayons du code', JSON.stringify((cat.categories || []).map((c) => c.id)) === JSON.stringify(validCategoryIds), `${(cat.categories || []).length} rayons`);
   check('Rayon Alimentation présent (Marketplace)', validCategoryIds.includes('alimentation'));
   check('Paiement : Wave uniquement', (cat.paymentMethods || []).length === 1 && cat.paymentMethods[0].id === 'wave');
+  // Toutes les transactions du site — articles maison et articles partenaires —
+  // passent par LE numéro Wave de Pèrokadô, confirmé par le propriétaire le
+  // 29/11/2026 : +225 05 46 69 74 78. Contrôlé à chaque déploiement pour
+  // qu'aucun réglage ne le fasse dériver silencieusement. Les numéros Wave sont
+  // normalisés en chiffres à l'enregistrement : la comparaison porte donc sur les
+  // chiffres seuls, jamais sur la mise en forme.
+  const waveAttendu = '2250546697478';
+  const wavePublic = String(cat.settings?.wavePhone || cat.brand?.defaultWavePhone || '').replace(/\D/g, '');
+  check('Numéro Wave d’encaissement unique = +225 05 46 69 74 78', wavePublic === waveAttendu, wavePublic || 'absent du catalogue public');
   check('Créneaux de livraison servis', Array.isArray(cat.deliverySlots) && cat.deliverySlots.length >= 2, `${(cat.deliverySlots || []).length} créneaux`);
   check('Zones de livraison servies', Array.isArray(cat.settings?.deliveryZones) && cat.settings.deliveryZones.length >= DELIVERY_ZONES.length, `${(cat.settings?.deliveryZones || []).length} zones (code : ${DELIVERY_ZONES.length})`);
   check('Marque + WhatsApp servis', Boolean(cat.brand?.name) && Boolean(cat.brand?.defaultWhatsapp || cat.settings?.whatsappNumber));
@@ -418,7 +439,11 @@ async function main() {
 
     const newReview = await req('/api/reviews', {
       method: 'POST',
-      body: { productId: reviewTarget.id, authorName: 'Cliente Audit', authorCity: 'Daloa', rating: 5, comment: `Avis de test ${STAMP}` },
+      // L'auteur porte l'horodatage du run : l'unicité d'un avis est
+      // (article, commande, auteur), donc un audit relancé sur le même serveur
+      // retombait sur son propre avis précédent et le serveur répondait
+      // `id: null` (doublon ignoré) — un faux échec, pas un défaut du site.
+      body: { productId: reviewTarget.id, authorName: `Cliente Audit ${STAMP}`, authorCity: 'Daloa', rating: 5, comment: `Avis de test ${STAMP}` },
     });
     check('Dépôt d’un avis client → 200/201', newReview.status === 200 || newReview.status === 201, `HTTP ${newReview.status}`);
     const reviewId = newReview.json?.review?.id || newReview.json?.id || null;
@@ -499,6 +524,13 @@ async function main() {
     check('Téléversement d’une photo (admin)', photo.status === 200 && photo.json?.product?.hasUploadedPhoto === true, `HTTP ${photo.status} ${photo.json?.error || ''}`);
     const servedPhoto = await req(`/api/products/${testId}/photo?slot=1`);
     check('Photo servie en image/jpeg', servedPhoto.status === 200 && servedPhoto.ct.startsWith('image/'), `HTTP ${servedPhoto.status} ${servedPhoto.ct}`);
+    const labels = await req(`/api/admin/products/${testId}/photo-labels`, { method: 'PATCH', token: adminToken, body: { photoLabels: ['Rouge', 'Bleu nuit', 'Inox'] } });
+    check('Libellés des 3 vues posés sans renvoyer la fiche (admin)', labels.status === 200 && JSON.stringify(labels.json?.product?.photoLabels) === JSON.stringify(['Rouge', 'Bleu nuit', 'Inox']), `HTTP ${labels.status} ${JSON.stringify(labels.json?.product?.photoLabels || labels.json?.error || '')}`);
+    const labelsPublics = await req('/api/catalog');
+    const articleEtiquete = (labelsPublics.json?.products || []).find((p) => p.id === testId);
+    check('Les coloris sont publiés aussitôt sur la boutique', JSON.stringify(articleEtiquete?.photoLabels) === JSON.stringify(['Rouge', 'Bleu nuit', 'Inox']), JSON.stringify(articleEtiquete?.photoLabels));
+    const labelsInterdits = await req(`/api/admin/products/${testId}/photo-labels`, { method: 'PATCH', body: { photoLabels: ['Rouge'] } });
+    check('Libellés sans jeton admin → refusés', labelsInterdits.status === 401 || labelsInterdits.status === 403, `HTTP ${labelsInterdits.status}`);
     const catAfterPhoto = await req('/api/catalog');
     const photoProduct = (catAfterPhoto.json?.products || []).find((p) => p.id === testId);
     check('La fiche publique pointe vers la photo téléversée', /\/api\/products\//.test(String(photoProduct?.imageUrl || '')) || (photoProduct?.uploadedPhotoSlots || []).some(Boolean), String(photoProduct?.imageUrl || ''));
