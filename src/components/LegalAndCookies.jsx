@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   RotateCcw,
   FileText,
+  Store,
 } from 'lucide-react';
 import { BRAND, formatPhoneDisplay } from '../../shared/catalog.js';
 
@@ -43,6 +44,7 @@ export function saveCookieConsent(choice) {
 const LEGAL_TABS = [
   { id: 'mentions', label: 'Mentions Légales', icon: Scale },
   { id: 'cgv', label: 'Conditions Générales de Vente (CGV)', icon: FileText },
+  { id: 'marketplace', label: 'Marketplace & Vendeurs (10 %)', icon: Store },
   { id: 'livraison', label: 'Livraison, Garanties & Retours', icon: Truck },
   { id: 'confidentialite', label: 'Confidentialité & Données (ARTCI)', icon: Lock },
   { id: 'cookies', label: 'Politique de Cookies', icon: Cookie },
@@ -194,7 +196,112 @@ export function LegalModal({ openTab, onClose, onSelectTab, whatsappNumber, onRe
                   contrôle qualité avant départ, le client est intégralement remboursé sur son compte
                   Mobile Money sous 24 heures maximum.
                 </li>
+                <li>
+                  <strong>Articles de la Marketplace :</strong> les annonces publiées par les{' '}
+                  <strong>commerçants partenaires</strong> (mention « Vendu par … » sur la fiche
+                  produit) relèvent des conditions spécifiques de l’onglet{' '}
+                  <strong>« Marketplace &amp; Vendeurs (10 %) »</strong> : commission de 10 %
+                  prélevée sur chaque vente, 90 % reversés au vendeur.
+                </li>
               </ul>
+            </div>
+          )}
+
+          {openTab === 'marketplace' && (
+            <div className="space-y-3">
+              <h3 className="text-base font-bold text-[#0F1111]">
+                2 bis. Marketplace Pèrôkadô — Conditions applicables aux commerçants partenaires
+                (vendeurs)
+              </h3>
+              <p>
+                La <strong>Marketplace Pèrôkadô</strong> (le « Marché des vendeurs » et l’
+                <strong>Espace vendeur</strong> à l’adresse <code>https://perokado.com/vendeur</code>{' '}
+                ) permet à tout commerçant, artisan ou revendeur de publier et de vendre ses propres
+                articles sur la plateforme, en échange d’une commission prélevée sur chaque
+                transaction.
+              </p>
+              <div className="bg-[#FFF8E7] border border-[#FF9900]/40 rounded-lg p-4 space-y-2 text-xs">
+                <p className="font-bold text-[#0F1111]">
+                  Commission de 10 % — le vendeur conserve 90 % de chaque vente
+                </p>
+                <p>
+                  Pour <strong>chaque achat</strong> d’un article partenaire, Pèrôkadô prélève une
+                  commission de <strong>10 % du montant TTC de cet article</strong> (prix unitaire ×
+                  quantité). Le commerçant perçoit donc <strong>90 %</strong> du montant de ses
+                  ventes. Exemple : un article vendu <strong>25 000 F CFA</strong> → commission
+                  Pèrôkadô <strong>2 500 F</strong>, montant revenant au vendeur{' '}
+                  <strong>22 500 F</strong>.
+                </p>
+                <p>
+                  Les <strong>frais de livraison</strong> ne sont pas inclus dans l’assiette de la
+                  commission : ils rémunèrent la logistique et la manutention assurées par
+                  Pèrôkadô.
+                </p>
+                <p>
+                  Le calcul arrondit la commission de façon que{' '}
+                  <code>commission + montant vendeur = montant brut</code> exactement, sans jamais
+                  léser le vendeur d’un seul franc. Un taux différent peut être négocié
+                  individuellement avec la plateforme ; il est alors affiché dans l’Espace vendeur.
+                  Toute modification de taux ne s’applique qu’aux ventes futures et n’est jamais
+                  rétroactive.
+                </p>
+              </div>
+              <ul className="list-disc pl-5 space-y-2">
+                <li>
+                  <strong>Qualité de vendeur :</strong> les articles publiés dans la Marketplace
+                  sont vendus <strong>par le commerçant partenaire</strong>, qui en fixe le prix et
+                  en garantit la disponibilité réelle ainsi que la conformité. Pèrôkadô agit en
+                  qualité de plateforme d’intermédiation, d’encaissement et de livraison.
+                </li>
+                <li>
+                  <strong>Inscription et Espace vendeur :</strong> l’inscription se fait avec le nom
+                  de la boutique, un numéro de téléphone mobile actif et un mot de passe. L’Espace
+                  vendeur permet de gérer en autonomie ses articles (prix, stock, photos,
+                  description), ses commandes, ses gains et sa boutique publique.
+                </li>
+                <li>
+                  <strong>Modération :</strong> chaque article publié est soumis à la modération de
+                  Pèrôkadô. Sont refusés les produits interdits ou réglementés, les contrefaçons,
+                  les contenus illicites ou trompeurs et toute annonce ne correspondant pas à un
+                  article réellement disponible. Un article refusé ou une boutique suspendue
+                  entraîne le retrait immédiat de la vente.
+                </li>
+                <li>
+                  <strong>Encaissement :</strong> le client règle exclusivement par{' '}
+                  <strong>Wave Côte d’Ivoire</strong>. Les fonds sont encaissés par Pèrôkadô, qui
+                  reverse ensuite au vendeur sa part de <strong>90 %</strong>.
+                </li>
+                <li>
+                  <strong>Reversement des gains :</strong> la part du vendeur est journalisée ligne
+                  par ligne dans l’onglet <strong>Mes gains</strong> de son Espace vendeur. Elle
+                  devient <strong>due</strong> dès que la commande est livrée, puis{' '}
+                  <strong>payée</strong> sur le numéro Wave / Mobile Money communiqué par le
+                  vendeur. Une commande annulée avant livraison ne génère aucun reversement et
+                  l’article est automatiquement remis en stock.
+                </li>
+                <li>
+                  <strong>Obligations du vendeur :</strong> tenir son stock à jour, préparer la
+                  commande dans les délais annoncés, remettre un article strictement conforme à
+                  l’annonce et à la photo, et répondre aux sollicitations du Service Client. Un
+                  vendeur défaillant peut être suspendu ; les gains déjà dus lui restent acquis.
+                </li>
+                <li>
+                  <strong>Données personnelles :</strong> les coordonnées du client nécessaires à la
+                  livraison ne sont communiquées au vendeur que pour l’exécution de la commande et
+                  ne peuvent servir à aucun démarchage, conformément à la Loi n°2013-450 relative à
+                  la protection des données à caractère personnel (onglet Confidentialité).
+                </li>
+                <li>
+                  <strong>Service après-vente :</strong> les réclamations portant sur un article
+                  partenaire sont traitées conjointement par le Service Client Pèrôkadô et le
+                  vendeur, avec les mêmes garanties de remboursement que le reste de la boutique.
+                </li>
+              </ul>
+              <p className="text-xs text-[#565959]">
+                L’ouverture d’un Espace vendeur vaut acceptation sans réserve des présentes
+                conditions Marketplace, des Conditions Générales de Vente et de la politique de
+                confidentialité de Pèrôkadô.
+              </p>
             </div>
           )}
 

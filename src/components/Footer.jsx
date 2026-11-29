@@ -212,6 +212,15 @@ export function Footer({
                   Se connecter à mon espace vendeur
                 </a>
               </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => onOpenLegal?.('marketplace')}
+                  className="hover:underline hover:text-white text-left cursor-pointer"
+                >
+                  Conditions vendeurs (commission 10 %)
+                </button>
+              </li>
             </ul>
             <p className="text-[11px] text-[#CCCCCC] leading-snug pt-1 border-t border-white/10">
               Vous êtes commerçant à Daloa ou ailleurs en Côte d’Ivoire ? Publiez vos articles :
@@ -242,6 +251,15 @@ export function Footer({
                   className="hover:underline hover:text-white text-left cursor-pointer"
                 >
                   Conditions Générales de Vente (CGV)
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => onOpenLegal?.('marketplace')}
+                  className="hover:underline hover:text-white text-left cursor-pointer"
+                >
+                  Marketplace &amp; Vendeurs (commission 10 %)
                 </button>
               </li>
               <li>
