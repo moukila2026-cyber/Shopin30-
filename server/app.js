@@ -1030,7 +1030,11 @@ export function createApp({ store, production = false, serveStatic = false } = {
   // robots.txt, permet à Google d'indexer chaque fiche partenaire et chaque
   // boutique — donc d'apporter des clients aux commerçants sans publicité.
   // ---------------------------------------------------------------------------
-  app.get('/sitemap-marketplace.xml', async (_req, res, next) => {
+  // Deux adresses pour le même fichier : l'URL lisible (réécrite par Vercel) et
+  // l'alias sous /api, garanti par la réécriture déjà éprouvée de toutes les
+  // routes d'API. robots.txt référence l'alias : un sitemap annoncé mais
+  // inaccessible ferait perdre l'indexation des fiches partenaires.
+  app.get(['/sitemap-marketplace.xml', '/api/sitemap-marketplace.xml'], async (_req, res, next) => {
     try {
       const settings = await store.getSettings();
       const enabled = settings?.marketplaceEnabled !== false;
