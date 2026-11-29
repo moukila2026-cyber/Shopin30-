@@ -4,7 +4,7 @@ import { appendFileSync } from 'node:fs';
 const base = 'https://perokado.com';
 const response = await fetch(`${base}/api/catalog`, { signal: AbortSignal.timeout(30000) });
 if (!response.ok) throw new Error(`Catalogue HTTP ${response.status}`);
-const { products, paymentMethods } = await response.json();
+const { products, paymentMethods, settings } = await response.json();
 if (!Array.isArray(products) || !products.length) throw new Error('Catalogue vide ou invalide');
 if (paymentMethods?.length !== 1 || paymentMethods[0].id !== 'wave') throw new Error('Configuration paiement inattendue');
 const otherResponse = await fetch('https://shopin30-market.vercel.app/api/catalog', { signal: AbortSignal.timeout(30000) });
@@ -41,6 +41,26 @@ if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `gestio
 // MARKETPLACE : la vitrine des commerçants partenaires et l'Espace vendeur
 // doivent répondre en production (réécritures Vercel + API + commission).
 // ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
+// COMPTE WAVE D'ENCAISSEMENT UNIQUE — confirme par le proprietaire le
+// 29/11/2026 : +225 05 46 69 74 78. Toutes les transactions du site y passent,
+// articles maison comme articles partenaires. La valeur stockee en base prime
+// sur la variable WAVE_PHONE et sur la valeur par defaut du code : c'est donc
+// elle qu'il faut verifier, telle qu'elle est reellement servie a la boutique.
+// Comparaison sur les chiffres seuls, l'indicatif 225 pouvant etre absent.
+// ---------------------------------------------------------------------------
+const WAVE_ATTENDU = '0546697478';
+const waveBrut = String(settings?.wavePhone || '');
+const waveChiffres = waveBrut.replace(/\D/g, '');
+const waveLocal = waveChiffres.startsWith('225') ? waveChiffres.slice(3) : waveChiffres;
+const waveOk = waveLocal === WAVE_ATTENDU;
+const waveComparison = `Compte Wave d'encaissement: ${waveBrut || 'ABSENT'} — ${waveOk ? 'conforme au numero confirme (05 46 69 74 78)' : `NON CONFORME, attendu 05 46 69 74 78 (chiffres lus: ${waveChiffres || 'aucun'})`}`;
+console.log(waveComparison);
+if (process.env.GITHUB_OUTPUT) {
+  appendFileSync(process.env.GITHUB_OUTPUT, `wave=${waveComparison.slice(0, 140)}\n`);
+  appendFileSync(process.env.GITHUB_OUTPUT, `wave_ok=${waveOk ? '1' : '0'}\n`);
+}
+
 const marketResponse = await fetch(`${base}/api/marketplace`, { signal: AbortSignal.timeout(30000) });
 if (!marketResponse.ok) throw new Error(`API Marketplace HTTP ${marketResponse.status}`);
 const market = await marketResponse.json();

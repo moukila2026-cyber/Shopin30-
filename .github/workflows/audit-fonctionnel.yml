@@ -31,11 +31,20 @@ jobs:
           node scripts/audit-fonctionnel.mjs > audit-fonctionnel.log 2>&1
           code=$?
           tail -n 40 audit-fonctionnel.log
+          # Le détail des échecs est extrait du journal ICI, et non lu depuis une
+          # sortie que le script écrirait de son côté : les logs d'un run ne sont
+          # pas récupérables, donc ce bloc est le seul canal vers les statuts.
+          # awk compte et tronque en caractères (locale UTF-8), jamais en octets,
+          # pour ne pas couper un accent en deux dans la description du statut.
+          export LC_ALL=C.UTF-8
+          echecs="$(awk '/^  ✗/ { sub(/^  ✗ /, ""); printf "%s%s", (n++ ? " | " : ""), substr($0, 1, 60) }' audit-fonctionnel.log)"
+          nb="$(awk '/^  ✗/ { n++ } END { print n+0 }' audit-fonctionnel.log)"
           {
             echo "code=$code"
             echo "resume=$(grep -E '^RÉSULTAT' audit-fonctionnel.log | head -n 1 | cut -c1-140)"
-            echo "premier_echec=$(grep -E '^  ✗' audit-fonctionnel.log | head -n 1 | cut -c1-140)"
-            echo "nb_echecs=$(grep -cE '^  ✗' audit-fonctionnel.log)"
+            echo "echecs=$echecs"
+            echo "premier_echec=$(printf '%s' "$echecs" | cut -c1-140)"
+            echo "nb_echecs=$nb"
             echo "crash=$(grep -E '^💥 ERREUR FATALE' audit-fonctionnel.log | head -n 1 | cut -c1-200)"
           } >> "$GITHUB_OUTPUT"
           {
@@ -46,6 +55,9 @@ jobs:
             if [ "$code" != 0 ]; then
               echo '### Points à corriger'
               grep -E '^  ✗' audit-fonctionnel.log | head -n 25 || true
+              echo '```'
+              echo "Nombre d échecs reels : $nb"
+              echo '```'
             fi
           } >> "$GITHUB_STEP_SUMMARY"
           exit $code
