@@ -6,11 +6,12 @@
 import { SITE_URL } from './seo.js';
 
 /**
- * @returns {{name: 'home'|'product'|'rayon'|'ville'|'marketplace'|'boutique', param?: string}}
+ * @returns {{name: 'home'|'product'|'rayon'|'ville'|'marketplace'|'boutique'|'notFound', param?: string}}
  */
 export function parseRoute(pathname = typeof window !== 'undefined' ? window.location.pathname : '/') {
   const clean = String(pathname || '/').replace(/\/+$/, '').replace(/\.html$/, '') || '/';
   const segments = clean.split('/').filter(Boolean);
+  if (segments.length === 0) return { name: 'home' };
   // Marketplace des commerçants partenaires : /marketplace et /boutique/:slug
   if (segments.length === 1 && (segments[0] === 'marketplace' || segments[0] === 'marche-vendeurs')) {
     return { name: 'marketplace' };
@@ -24,7 +25,10 @@ export function parseRoute(pathname = typeof window !== 'undefined' ? window.loc
       return { name: 'boutique', param: decodeURIComponent(param) };
     }
   }
-  return { name: 'home' };
+  // Toute autre URL n'est pas une page de la boutique. Rendre l'accueil à la
+  // place créerait du contenu dupliqué (et un « soft 404 » pour Google) :
+  // l'application affiche une vraie page introuvable, en noindex.
+  return { name: 'notFound', param: clean };
 }
 
 export function productPath(slug) {

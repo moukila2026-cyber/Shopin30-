@@ -1,9 +1,12 @@
 // PWA : une navigation en ligne doit toujours recevoir le HTML de la version
 // courante, jamais un ancien shell pointant vers des fichiers supprimés.
-const VERSION = 'pkd-v2';
+const VERSION = 'pkd-v3';
 const SHELL_CACHE = `${VERSION}-shell`;
 const IMG_CACHE = `${VERSION}-img`;
 const API_CACHE = `${VERSION}-api`;
+// Fraîcheur des photos mises en cache hors ligne (7 jours). Au-delà, l'image
+// est rafraîchie depuis le réseau tout en restant affichée immédiatement.
+const IMG_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 self.addEventListener('install', (event) => {
   event.waitUntil(self.skipWaiting());
@@ -60,16 +63,29 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.startsWith('/api/')) return;
 
   if (url.pathname.startsWith('/images/')) {
+    // « Stale-while-revalidate » : la photo s'affiche instantanément depuis le
+    // cache ET se rafraîchit en arrière-plan dès qu'elle a plus de 7 jours.
+    // L'ancien comportement (cache-first pur) figeait une photo remplacée sous
+    // le même nom de fichier — par exemple après ré-optimisation du catalogue
+    // ou remplacement d'un visuel — jusqu'au rechargement suivant, ce qui
+    // obligeait le commerçant à vider le cache de son téléphone pour voir sa
+    // nouvelle image.
     event.respondWith((async () => {
       const cache = await caches.open(IMG_CACHE);
       const cached = await cache.match(request);
-      const network = fetch(request).then((response) => {
+      const revalidate = () => fetch(request).then((response) => {
         if (response.ok && (response.headers.get('content-type') || '').startsWith('image/')) {
           cache.put(request, response.clone()).catch(() => {});
         }
         return response;
-      }).catch(() => cached || Response.error());
-      return cached || network;
+      });
+      if (!cached) return revalidate().catch(() => Response.error());
+      const stamp = cached.headers.get('date') || cached.headers.get('last-modified');
+      const age = stamp ? Date.now() - new Date(stamp).getTime() : Infinity;
+      if (Number.isFinite(age) && age >= 0 && age < IMG_MAX_AGE_MS) return cached;
+      // Périmée (ou âge inconnu) : on sert l'ancienne et on rafraîchit.
+      event.waitUntil(revalidate().catch(() => {}));
+      return cached;
     })());
     return;
   }

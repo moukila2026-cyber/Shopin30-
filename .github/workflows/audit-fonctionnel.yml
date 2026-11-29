@@ -1,0 +1,48 @@
+name: Audit fonctionnel de production
+# Vérifie perokado.com de bout en bout APRÈS chaque déploiement : routage des
+# trois applications (boutique, /gestion, /vendeur), en-têtes de sécurité,
+# intégrité du catalogue, PWA, robots, sitemaps, avis, suivi de commande et
+# vitrine Marketplace. Lecture seule : aucune donnée n'est créée ni modifiée
+# (les scénarios d'écriture ne s'exécutent que sur un serveur local, avec
+# ALLOW_WRITE=1).
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["Déployer perokado.com (production)"]
+    types: [completed]
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Audit fonctionnel en lecture seule de https://perokado.com
+        id: audit
+        env:
+          BASE_URL: https://perokado.com
+        run: |
+          set -o pipefail
+          node scripts/audit-fonctionnel.mjs 2>&1 | tee audit-fonctionnel.log | tail -n 25
+          {
+            echo "resume<<EOF"
+            tail -n 4 audit-fonctionnel.log
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+      - name: Publier le résultat
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OUTCOME: ${{ steps.audit.outcome }}
+        run: |
+          state=failure
+          if [ "$OUTCOME" = success ]; then state=success; fi
+          description=$(grep -E "^RÉSULTAT" audit-fonctionnel.log | head -n 1 | cut -c1-140)
+          if [ -z "$description" ]; then description="Audit fonctionnel interrompu"; fi
+          gh api "repos/${GITHUB_REPOSITORY}/statuses/${GITHUB_SHA}" \
+            -f state="$state" \
+            -f context="audit-fonctionnel-production" \
+            -f description="$description" \
+            -f target_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" >/dev/null

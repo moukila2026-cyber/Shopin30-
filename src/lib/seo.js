@@ -5,6 +5,7 @@
 // zone de livraison directement dans les résultats de recherche locaux
 // (« perokado daloa », « frigo daloa »...). C'est le levier n°1 pour le SEO local.
 // ==============================================================================
+import { formatFcfa } from '../../shared/catalog.js';
 
 const SITE_URL = 'https://perokado.com';
 
@@ -208,3 +209,205 @@ export function injectJsonLd(id, schema) {
 }
 
 export { SITE_URL, safeJson };
+
+// ==============================================================================
+// MÉTADONNÉES PAR ROUTE — titre, description, URL canonique, Open Graph, robots
+// ------------------------------------------------------------------------------
+// La boutique est une application servie par UNE seule coquille HTML : sans
+// réécriture des balises à chaque changement d'URL, toutes les fiches produit,
+// tous les rayons et toutes les boutiques partenaires héritent du
+// <link rel="canonical"> de l'accueil et sont traités comme des doublons par
+// Google (donc désindexés). Chaque route publie maintenant ses propres balises.
+// ==============================================================================
+
+const DEFAULT_TITLE =
+  'Pèrôkadô : Boutique en ligne à Daloa, Issia, Vavoua & Côte d’Ivoire — High-Tech, Mode, Beauté, Maison';
+const DEFAULT_IMAGE = `${SITE_URL}/images/og-perokado.png`;
+
+/** Coupe un texte à la longueur utile pour un extrait de recherche (~155 s). */
+function clip(text, max = 155) {
+  const clean = String(text || '').replace(/\s+/g, ' ').trim();
+  if (clean.length <= max) return clean;
+  const cut = clean.slice(0, max);
+  const lastSpace = cut.lastIndexOf(' ');
+  const body = lastSpace > max * 0.6 ? cut.slice(0, lastSpace) : cut;
+  return `${body.replace(/[,;:.]\s*$/, '')}…`;
+}
+
+function absoluteImage(value) {
+  const url = String(value || '');
+  if (!url) return DEFAULT_IMAGE;
+  if (/^https?:\/\//i.test(url)) return url;
+  return `${SITE_URL}${url.startsWith('/') ? '' : '/'}${url}`;
+}
+
+function upsertMeta({ name, property }, content) {
+  if (typeof document === 'undefined' || content == null || content === '') return;
+  const selector = name ? `meta[name="${name}"]` : `meta[property="${property}"]`;
+  let el = document.querySelector(selector);
+  if (!el) {
+    el = document.createElement('meta');
+    el.setAttribute(name ? 'name' : 'property', name || property);
+    document.head.appendChild(el);
+  }
+  el.setAttribute('content', String(content));
+}
+
+function upsertCanonical(href) {
+  if (typeof document === 'undefined') return;
+  let link = document.querySelector('link[rel="canonical"]');
+  if (!link) {
+    link = document.createElement('link');
+    link.rel = 'canonical';
+    document.head.appendChild(link);
+  }
+  link.setAttribute('href', href);
+}
+
+/**
+ * Publie les balises <title>, description, canonical, Open Graph et robots.
+ * @param {{path: string, title: string, description: string, image?: string, robots?: string, ogType?: string}} meta
+ */
+export function applyRouteMeta(meta) {
+  if (typeof document === 'undefined' || !meta) return;
+  if (meta.title) document.title = meta.title;
+  upsertMeta({ name: 'description' }, meta.description);
+  const canonical = `${SITE_URL}${meta.path || '/'}`;
+  upsertCanonical(canonical);
+  upsertMeta({ property: 'og:type' }, meta.ogType || 'website');
+  upsertMeta({ property: 'og:url' }, canonical);
+  upsertMeta({ property: 'og:title' }, meta.ogType === 'product' ? meta.title : meta.title);
+  upsertMeta({ property: 'og:description' }, meta.description);
+  upsertMeta({ property: 'og:image' }, absoluteImage(meta.image));
+  // Page introuvable : jamais indexée, mais les liens restent suivis.
+  const existingRobots = document.querySelector('meta[name="robots"]');
+  if (meta.robots) {
+    upsertMeta({ name: 'robots' }, meta.robots);
+  } else if (existingRobots) {
+    existingRobots.remove();
+  }
+}
+
+const notFoundMeta = (path) => ({
+  path: path || '/',
+  title: 'Page introuvable (404) | Pèrôkadô Daloa',
+  description:
+    'Cette page n’existe pas ou l’article a été retiré. Retrouvez le catalogue Pèrôkadô, le Marché des vendeurs et la livraison à Daloa.',
+  image: DEFAULT_IMAGE,
+  robots: 'noindex, follow',
+});
+
+/**
+ * Construit les métadonnées d'une route à partir des données vivantes.
+ * @param {{route: {name: string, param?: string}, product?: object|null, city?: object|null,
+ *          category?: object|null, shop?: object|null, productCount?: number,
+ *          partnerCount?: number, vendorCount?: number}} ctx
+ */
+export function buildRouteMeta({
+  route,
+  product = null,
+  city = null,
+  category = null,
+  shop = null,
+  productCount = 0,
+  partnerCount = 0,
+  vendorCount = 0,
+}) {
+  const kind = route?.name || 'home';
+  const param = route?.param || '';
+
+  if (kind === 'product') {
+    if (!product) return notFoundMeta(`/produit/${encodeURIComponent(param)}`);
+    const price = formatFcfa(product.price);
+    const compare = product.compareAtPrice && Number(product.compareAtPrice) > Number(product.price)
+      ? ` (au lieu de ${formatFcfa(product.compareAtPrice)})`
+      : '';
+    const seller = product.vendor?.shopName
+      ? ` Vendu par ${product.vendor.shopName}, commerçant partenaire de ${product.vendor.city || 'Côte d’Ivoire'}.`
+      : ' Vendu et expédié par Pèrôkadô Daloa.';
+    const availability = Number(product.stock) > 0
+      ? `En stock (${product.stock} disponible${Number(product.stock) > 1 ? 's' : ''}).`
+      : 'Sur commande.';
+    return {
+      path: `/produit/${encodeURIComponent(product.slug || product.id)}`,
+      title: `${product.name} — ${price}${compare} | Pèrôkadô Daloa`,
+      description: clip(
+        `${product.shortDescription || product.description || product.name} Prix : ${price}${compare}${seller} ${availability} Livraison dès 1 000 F à Daloa, paiement Wave Côte d’Ivoire, suivi par Code QR.`
+      ),
+      image: product.imageUrl,
+      ogType: 'product',
+    };
+  }
+
+  if (kind === 'rayon') {
+    if (!category || category.id === 'all') {
+      return category
+        ? {
+            path: '/',
+            title: DEFAULT_TITLE,
+            description: `${productCount} articles High-Tech, Électroménager, Quincaillerie BTP, Mode & Maison à Daloa. Livraison dès 1 000 F, paiement Wave Côte d’Ivoire, suivi par Code QR.`,
+            image: DEFAULT_IMAGE,
+          }
+        : notFoundMeta(`/rayon/${encodeURIComponent(param)}`);
+    }
+    return {
+      path: `/rayon/${encodeURIComponent(category.id)}`,
+      title: `${category.label} — ${category.count != null ? `${category.count} articles` : 'catalogue'} | Pèrôkadô Daloa`,
+      description: clip(
+        `Achetez ${category.label} à Daloa et dans toute la Côte d’Ivoire : ${category.count != null ? `${category.count} articles disponibles` : 'large sélection'}. Livraison dès 1 000 F, paiement Wave, suivi de colis par Code QR.`
+      ),
+      image: DEFAULT_IMAGE,
+    };
+  }
+
+  if (kind === 'ville') {
+    if (!city) return notFoundMeta(`/ville/${encodeURIComponent(param)}`);
+    return {
+      path: `/ville/${encodeURIComponent(city.slug)}`,
+      title: `${city.title} | Pèrôkadô`,
+      description: clip(city.intro, 158),
+      image: DEFAULT_IMAGE,
+    };
+  }
+
+  if (kind === 'marketplace') {
+    return {
+      path: '/marketplace',
+      title: 'Marché des vendeurs — Commerçants partenaires | Marketplace Pèrôkadô Daloa',
+      description: clip(
+        `${vendorCount || 'Des'} commerçants partenaires vendent sur Pèrôkadô : ${partnerCount || 'de nombreux'} articles (mode, mèches, alimentation, high-tech, maison) livrés à Daloa et partout en Côte d’Ivoire. Vous aussi, vendez avec 10 % de commission seulement.`
+      ),
+      image: DEFAULT_IMAGE,
+    };
+  }
+
+  if (kind === 'boutique') {
+    if (!shop) {
+      return {
+        path: `/boutique/${encodeURIComponent(param)}`,
+        title: 'Boutique partenaire | Marketplace Pèrôkadô Daloa',
+        description: 'Boutique d’un commerçant partenaire sur la Marketplace Pèrôkadô : articles, prix et disponibilité en temps réel, livraison à Daloa.',
+        image: DEFAULT_IMAGE,
+      };
+    }
+    return {
+      path: `/boutique/${encodeURIComponent(shop.slug)}`,
+      title: `${shop.shopName} — Boutique partenaire | Marketplace Pèrôkadô`,
+      description: clip(
+        `${shop.description || `${shop.shopName}, commerçant partenaire Pèrôkadô`}${shop.city ? ` À ${shop.city}, Côte d’Ivoire.` : ''} Commandez ses articles : paiement Wave, livraison suivie par Code QR.`
+      ),
+      image: shop.logoUrl || DEFAULT_IMAGE,
+    };
+  }
+
+  if (kind === 'notFound') return notFoundMeta(param);
+
+  return {
+    path: '/',
+    title: DEFAULT_TITLE,
+    description: `${productCount} articles High-Tech, Électroménager, Quincaillerie BTP, Mode, Beauté & Maison à Daloa, plus le Marché des vendeurs partenaires. Livraison dès 1 000 F, paiement Wave Côte d’Ivoire, suivi de colis par Code QR.`,
+    image: DEFAULT_IMAGE,
+  };
+}
+
+export { DEFAULT_TITLE as DEFAULT_DOCUMENT_TITLE };

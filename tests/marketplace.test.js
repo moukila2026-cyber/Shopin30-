@@ -776,3 +776,56 @@ test('M12. Répartition de la commission : jamais de franc perdu (commission + v
   assert.equal(computeCommissionSplit(10000, -50).commissionBps, 0);
   assert.equal(computeCommissionSplit('abc', 1000).gross, 0);
 });
+
+test('M13. Code promo sur un article partenaire : la commission porte sur le montant réellement payé', async () => {
+  const { res: reg } = await registerVendor({ shopName: 'Boutique Promo Test' });
+  assert.equal(reg.status, 201, JSON.stringify(reg.data));
+  const vendorToken = reg.data.token;
+
+  const created = await reqJson('/api/vendor/products', {
+    method: 'POST',
+    token: vendorToken,
+    body: { name: 'Blender promo partenaire', category: 'maison', price: 40000, stock: 5 },
+  });
+  assert.equal(created.status, 201, JSON.stringify(created.data));
+  const productId = created.data.product.id;
+
+  // Pèrokadô lance une promotion de 10 % sur toute la boutique
+  const code = `PROMO${Date.now().toString().slice(-6)}`;
+  const promo = await reqJson('/api/admin/promos', {
+    method: 'POST',
+    token: adminToken,
+    body: { code, discountType: 'percent', discountValue: 10, minSubtotal: 1000, description: 'Promo test partenaire' },
+  });
+  assert.ok(promo.status === 200 || promo.status === 201, JSON.stringify(promo.data));
+
+  const order = await reqJson('/api/orders', {
+    method: 'POST',
+    body: orderPayloadFor([{ productId, quantity: 1 }], { promoCode: code }),
+  });
+  assert.equal(order.status, 201, JSON.stringify(order.data));
+  const placed = order.data.order;
+  assert.equal(placed.subtotal, 40000, 'Prix catalogue de l’article');
+  assert.equal(placed.discountAmount, 4000, 'Remise promo de 10 % pour le client');
+  assert.equal(
+    placed.subtotal - placed.discountAmount + placed.deliveryFee,
+    placed.total,
+    'Le client paie bien 36 000 F + la livraison'
+  );
+
+  // La ligne de commande porte sa part de remise (traçabilité de la facture)
+  const line = placed.items.find((i) => i.productId === productId);
+  assert.equal(line.discountShare, 4000, 'Part de remise affectée à la ligne');
+  assert.equal(line.netLineTotal, 36000, 'Montant net encaissé sur la ligne');
+
+  const payouts = await reqJson('/api/vendor/payouts', { token: vendorToken });
+  const payout = payouts.data.payouts.find((p) => p.orderReference === placed.reference);
+  assert.ok(payout, 'La ligne de commission est journalisée');
+  assert.equal(payout.grossAmount, 36000, 'Assiette = montant net payé, pas le prix avant remise');
+  assert.equal(payout.commissionAmount, 3600, 'Commission Pèrokadô : 10 % du net');
+  assert.equal(payout.vendorAmount, 32400, 'Part du vendeur : 90 % du net');
+  assert.equal(payout.grossAmount, payout.commissionAmount + payout.vendorAmount);
+
+  await reqJson(`/api/admin/promos/${code}`, { method: 'DELETE', token: adminToken });
+  await reqJson(`/api/vendor/products/${productId}`, { method: 'DELETE', token: vendorToken });
+});
