@@ -9,7 +9,9 @@
 |---|---|
 | Boutique (accueil) | https://perokado.com/ |
 | Version www (redirige vers perokado.com) | https://www.perokado.com |
-| Sitemap (référencement) | https://perokado.com/sitemap.xml |
+| Sitemap statique (généré au build) | https://perokado.com/sitemap.xml |
+| **Sitemap complet en ligne** (toutes les fiches, y compris celles créées dans /gestion) | https://perokado.com/api/sitemap.xml |
+| Sitemap Marketplace (boutiques + articles des commerçants partenaires) | https://perokado.com/api/sitemap-marketplace.xml |
 | robots.txt | https://perokado.com/robots.txt |
 | API catalogue | https://perokado.com/api/catalog |
 
