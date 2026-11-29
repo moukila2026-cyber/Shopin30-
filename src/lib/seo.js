@@ -375,7 +375,7 @@ export function buildRouteMeta({
       path: '/marketplace',
       title: 'Marché des vendeurs — Commerçants partenaires | Marketplace Pèrôkadô Daloa',
       description: clip(
-        `${vendorCount || 'Des'} commerçants partenaires vendent sur Pèrôkadô : ${partnerCount || 'de nombreux'} articles (mode, mèches, alimentation, high-tech, maison) livrés à Daloa et partout en Côte d’Ivoire. Vous aussi, vendez avec 10 % de commission seulement.`
+        `${vendorCount || 'Des'} commerçants partenaires vendent sur Pèrôkadô : ${partnerCount || 'de nombreux'} articles (mode, mèches, alimentation, high-tech, maison) livrés à Daloa et partout en Côte d’Ivoire. Vous aussi, vendez sur Pèrôkadô : vous fixez votre prix, nous encaissons et nous livrons.`
       ),
       image: DEFAULT_IMAGE,
     };

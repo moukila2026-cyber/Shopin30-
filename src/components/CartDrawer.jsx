@@ -180,6 +180,13 @@ export function CartDrawer({
     .filter(Boolean);
 
   const subtotal = detailedItems.reduce((acc, item) => acc + item.lineTotal, 0);
+  // Assiette des codes promo : les articles Pèrokadô uniquement. Ceux des
+  // commerçants partenaires sont vendus au prix fixé par le vendeur et ne sont
+  // jamais remisés (sinon le vendeur serait payé moins que son prix).
+  const promoEligibleSubtotal = detailedItems
+    .filter((item) => !item.product?.vendorId)
+    .reduce((acc, item) => acc + item.lineTotal, 0);
+  const hasPartnerItems = detailedItems.some((item) => Boolean(item.product?.vendorId));
   const discountAmount = appliedPromo ? Math.min(appliedPromo.discountAmount, subtotal) : 0;
   const netSubtotal = Math.max(0, subtotal - discountAmount);
   const hasHeavyItem = detailedItems.some((item) => inferHeavyShipping(item.product));
@@ -202,7 +209,7 @@ export function CartDrawer({
     try {
       const res = await apiFetch('/api/promos/validate', {
         method: 'POST',
-        body: { code: promoInput.trim(), subtotal },
+        body: { code: promoInput.trim(), subtotal, eligibleSubtotal: promoEligibleSubtotal },
       });
       setAppliedPromo(res.promo);
     } catch (err) {
@@ -470,6 +477,13 @@ export function CartDrawer({
                       </button>
                     </div>
                     {promoError && <p className="text-xs text-[#CC0C39] mt-1.5">{promoError}</p>}
+                    {hasPartnerItems && (
+                      <p className="text-[11px] text-[#565959] mt-1.5">
+                        Les codes promo s’appliquent aux articles Pèrôkadô. Les articles vendus par
+                        un commerçant partenaire sont au prix fixé par le vendeur
+                        ({formatFcfa(promoEligibleSubtotal)} éligibles dans ce panier).
+                      </p>
+                    )}
                     {appliedPromo && (
                       <div className="mt-2 flex items-center justify-between text-xs text-[#007600] bg-[#F2FBF2] px-3 py-1.5 rounded border border-[#B7E4B7]">
                         <span>

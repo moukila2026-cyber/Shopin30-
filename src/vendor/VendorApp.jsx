@@ -1,7 +1,10 @@
 // ==============================================================================
 // PÈRÔKADÔ — ESPACE VENDEUR (Marketplace)
 // Console autonome du commerçant partenaire : inscription, publication des
-// articles, suivi des commandes et des gains (commission plateforme 10 %).
+// articles (trois vues par article), suivi des commandes (dépôt du colis sous
+// 12 heures) et des gains. La commission Pèrokadô est AJOUTÉE au prix saisi par
+// le commerçant : il reçoit l'intégralité de son prix, envoyé sur son numéro
+// Wave après validation de la transaction par l'administration.
 // Accessible depuis le bouton « Espace vendeur » en haut à droite du site.
 // ==============================================================================
 import React from 'react';
@@ -39,8 +42,8 @@ import { apiFetch, setStoredVendorToken } from '../lib/api.js';
 const RAYONS = CATEGORIES.filter((c) => c.id !== 'all');
 
 const PAYOUT_STATUS = {
-  pending: { label: 'En attente (commande non livrée)', badge: 'bg-slate-100 text-slate-700', Icon: Clock },
-  due: { label: 'À vous reverser', badge: 'bg-amber-100 text-amber-900', Icon: Wallet },
+  pending: { label: 'En attente de validation', badge: 'bg-slate-100 text-slate-700', Icon: Clock },
+  due: { label: 'Validé — envoi Wave en cours', badge: 'bg-amber-100 text-amber-900', Icon: Wallet },
   paid: { label: 'Reversé (payé)', badge: 'bg-emerald-100 text-emerald-900', Icon: CheckCircle2 },
   cancelled: { label: 'Annulé (commande annulée)', badge: 'bg-red-100 text-red-800', Icon: XCircle },
 };
@@ -64,6 +67,8 @@ const EMPTY_PRODUCT_FORM = {
   description: '',
   specs: '',
   active: true,
+  // Trois vues de l'article : libellé du coloris de chaque photo.
+  photoLabels: ['', '', ''],
 };
 
 export default function VendorApp() {
@@ -486,6 +491,12 @@ export default function VendorApp() {
               setProductForm({
                 ...EMPTY_PRODUCT_FORM,
                 ...p,
+                // Le formulaire affiche le prix SAISI par le commerçant, jamais
+                // le prix majoré affiché sur le site : sinon chaque
+                // enregistrement ajouterait une seconde fois la commission.
+                price: p.vendorBasePrice ?? p.price,
+                compareAtPrice: p.vendorBaseComparePrice ?? p.compareAtPrice ?? '',
+                photoLabels: Array.isArray(p.photoLabels) ? p.photoLabels : ['', '', ''],
                 specs: Array.isArray(p.specs) ? p.specs.join('\n') : '',
               })
             }
@@ -870,14 +881,14 @@ function DashboardTab({ vendor, sales, productStats, products, orders, commissio
           Icon={Wallet}
           label="À vous recevoir"
           value={formatFcfa(sales.balanceToReceive || 0)}
-          hint={`dont ${formatFcfa(sales.dueAmount || 0)} exigibles (livrées)`}
+          hint={`${sales.awaitingValidationCount || 0} en validation · ${formatFcfa(sales.dueAmount || 0)} prêts`}
           tone="amber"
         />
         <KpiCard
           Icon={Percent}
-          label={`Commission Pèrokadô (${commissionPercent} %)`}
+          label={`Part Pèrokadô (${commissionPercent} % ajoutés)`}
           value={formatFcfa(sales.commissionAmount || 0)}
-          hint={`Vous gardez ${formatFcfa(sales.earnedAmount || 0)}`}
+          hint={`Vous recevez ${formatFcfa(sales.earnedAmount || 0)}`}
           tone="slate"
         />
         <KpiCard
@@ -888,6 +899,17 @@ function DashboardTab({ vendor, sales, productStats, products, orders, commissio
           tone="emerald"
         />
       </div>
+
+      {productStats.missingPhotos > 0 && (
+        <div className="flex items-start gap-2 px-4 py-3 rounded-lg bg-orange-50 border border-orange-300 text-sm text-orange-900">
+          <ImageIcon className="w-4 h-4 mt-0.5 shrink-0" />
+          <span>
+            <strong>{productStats.missingPhotos}</strong> article(s) n’ont pas encore leurs trois
+            vues. Ajoutez les trois coloris dans « Mes articles » (V1, V2, V3) : une fiche complète
+            se vend beaucoup mieux.
+          </span>
+        </div>
+      )}
 
       {productStats.pendingModeration > 0 && (
         <div className="flex items-start gap-2 px-4 py-3 rounded-lg bg-amber-50 border border-amber-300 text-sm text-amber-900">
@@ -1048,7 +1070,10 @@ function ProductsTab({ products, vendor, commissionPercent, uploadingId, onNew, 
         <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-3">
           {filtered.map((p) => {
             const live = p.active && p.vendorStatus === 'approved';
-            const net = Math.round(p.price * (1 - commissionPercent / 100));
+            // Prix saisi par le commerçant = ce qu'il reçoit. Le prix affiché
+            // sur le site est ce prix majoré de la commission Pèrokadô.
+            const base = Number(p.vendorBasePrice ?? p.price);
+            const views = (p.uploadedPhotoSlots || []).filter(Boolean).length;
             return (
               <article key={p.id} className="bg-white rounded-lg border border-[#EAEDED] overflow-hidden flex flex-col">
                 <div className="relative h-40 bg-[#F7F8F8] flex items-center justify-center">
@@ -1075,21 +1100,48 @@ function ProductsTab({ products, vendor, commissionPercent, uploadingId, onNew, 
                       <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-red-600 text-white">Rupture</span>
                     )}
                   </div>
-                  <label className="absolute bottom-2 right-2 px-2 py-1 rounded bg-white/95 text-[11px] font-bold text-[#0F1111] flex items-center gap-1 cursor-pointer shadow hover:bg-white">
-                    <Upload className="w-3.5 h-3.5" />
-                    {uploadingId?.startsWith(p.id) ? 'Envoi…' : 'Photo'}
-                    <input
-                      ref={(el) => { fileRefs.current[p.id] = el; }}
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp"
-                      className="hidden"
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        if (file) onPhoto(p, file, 1);
-                        if (fileRefs.current[p.id]) fileRefs.current[p.id].value = '';
-                      }}
-                    />
-                  </label>
+                  <div className="absolute top-2 right-2">
+                    <span
+                      className={`px-2 py-0.5 rounded text-[10px] font-bold shadow ${
+                        views === 3 ? 'bg-emerald-600 text-white' : 'bg-white/95 text-[#B12704]'
+                      }`}
+                      title="Trois vues = trois coloris du même article"
+                    >
+                      {views}/3 vues
+                    </span>
+                  </div>
+
+                  {/* Les TROIS vues de l'article, téléversables une par une. */}
+                  <div className="absolute bottom-2 right-2 flex items-center gap-1">
+                    {[1, 2, 3].map((slot) => {
+                      const filled = Boolean(p.uploadedPhotoSlots?.[slot - 1]);
+                      const key = `${p.id}-${slot}`;
+                      const coloris = p.photoLabels?.[slot - 1] || '';
+                      return (
+                        <label
+                          key={slot}
+                          title={`Vue ${slot}${coloris ? ` — ${coloris}` : ''}`}
+                          className={`px-1.5 py-1 rounded text-[10px] font-bold flex items-center gap-0.5 cursor-pointer shadow hover:bg-white ${
+                            filled ? 'bg-emerald-600 text-white' : 'bg-white/95 text-[#0F1111]'
+                          }`}
+                        >
+                          <Upload className="w-3 h-3" />
+                          {uploadingId === key ? '…' : `V${slot}${filled ? '✓' : '+'}`}
+                          <input
+                            ref={(el) => { fileRefs.current[key] = el; }}
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp"
+                            className="hidden"
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              if (file) onPhoto(p, file, slot);
+                              if (fileRefs.current[key]) fileRefs.current[key].value = '';
+                            }}
+                          />
+                        </label>
+                      );
+                    })}
+                  </div>
                 </div>
 
                 <div className="p-3 flex-1 flex flex-col">
@@ -1098,11 +1150,23 @@ function ProductsTab({ products, vendor, commissionPercent, uploadingId, onNew, 
                     {RAYONS.find((r) => r.id === p.category)?.shortLabel || p.category}
                   </p>
 
-                  <div className="mt-2 flex items-end gap-2">
-                    <span className="text-lg font-extrabold text-[#B12704]">{formatFcfa(p.price)}</span>
-                    <span className="text-[11px] text-[#565959] pb-0.5">
-                      vous recevez <strong className="text-emerald-700">{formatFcfa(net)}</strong>
-                    </span>
+                  <div className="mt-2">
+                    <p className="text-[10px] uppercase tracking-wide text-[#565959] font-bold">
+                      Votre prix — ce que vous recevez
+                    </p>
+                    <p className="text-lg font-extrabold text-emerald-700 leading-tight">{formatFcfa(base)}</p>
+                    <p className="text-[11px] text-[#565959] mt-0.5">
+                      Affiché sur le site : <strong className="text-[#0F1111]">{formatFcfa(p.price)}</strong>
+                      {p.price > base && (
+                        <span className="text-[#B12704]"> (dont {formatFcfa(p.price - base)} Pèrokadô)</span>
+                      )}
+                    </p>
+                    {views < 3 && (
+                      <p className="text-[11px] text-[#B12704] mt-1 flex items-center gap-1">
+                        <AlertTriangle className="w-3 h-3" /> Ajoutez {3 - views} vue(s) : trois coloris
+                        font vendre davantage.
+                      </p>
+                    )}
                   </div>
                   <p className="text-[11px] text-[#565959] mt-1">Stock : {p.stock}</p>
 
@@ -1143,13 +1207,26 @@ function ProductsTab({ products, vendor, commissionPercent, uploadingId, onNew, 
 }
 
 function OrdersTab({ orders, onRefresh }) {
+  // Dépôt du colis : 12 heures après la commande. La livraison est toujours
+  // assurée par Pèrokadô ; le commerçant dépose son colis.
+  const dropOff = (o) => {
+    if (!o.parcelDropOffDeadline) return null;
+    const left = new Date(o.parcelDropOffDeadline).getTime() - Date.now();
+    const late = left < 0;
+    const hours = Math.floor(Math.abs(left) / 3600000);
+    const minutes = Math.floor((Math.abs(left) % 3600000) / 60000);
+    return { late, hours, minutes, done: Boolean(o.parcelReceived) };
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <div>
           <h2 className="text-xl font-extrabold">Commandes contenant mes articles</h2>
           <p className="text-xs text-[#565959]">
-            La livraison et le paiement sont gérés par Pèrokadô. Préparez vos articles dès la confirmation.
+            La livraison est toujours assurée par Pèrokadô : <strong>déposez votre colis dans les
+            12 heures</strong> qui suivent la commande. Votre argent est envoyé sur votre numéro Wave
+            dès que Pèrokadô a reçu le paiement du client et votre colis.
           </p>
         </div>
         <button type="button" onClick={onRefresh} className={`${BTN_SECONDARY} ml-auto`}>
@@ -1173,6 +1250,29 @@ function OrdersTab({ orders, onRefresh }) {
                 <span className={`px-2 py-1 rounded text-[11px] font-bold ${ORDER_STATUS[o.status]?.badge || 'bg-slate-100 text-slate-700'}`}>
                   {ORDER_STATUS[o.status]?.label || o.status}
                 </span>
+                {(() => {
+                  const d = dropOff(o);
+                  if (!d) return null;
+                  if (d.done) {
+                    return (
+                      <span className="px-2 py-1 rounded text-[11px] font-bold bg-emerald-100 text-emerald-900 flex items-center gap-1">
+                        <CheckCircle2 className="w-3 h-3" /> Colis reçu par Pèrokadô
+                      </span>
+                    );
+                  }
+                  return (
+                    <span
+                      className={`px-2 py-1 rounded text-[11px] font-bold flex items-center gap-1 ${
+                        d.late ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-900'
+                      }`}
+                    >
+                      <Clock className="w-3 h-3" />
+                      {d.late
+                        ? `Colis en retard de ${d.hours} h ${String(d.minutes).padStart(2, '0')}`
+                        : `Déposez le colis avant ${new Date(o.parcelDropOffDeadline).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} (−${d.hours} h ${String(d.minutes).padStart(2, '0')})`}
+                    </span>
+                  );
+                })()}
                 <div className="ml-auto text-right">
                   <p className="text-[11px] text-[#565959]">Total commande client</p>
                   <p className="text-sm font-bold">{formatFcfa(o.orderTotal)}</p>
@@ -1189,8 +1289,11 @@ function OrdersTab({ orders, onRefresh }) {
                         <div className="min-w-0 flex-1">
                           <p className="font-semibold truncate">{l.productName}</p>
                           <p className="text-[11px] text-[#565959]">
-                            {formatFcfa(l.grossAmount)} · commission déduite ·{' '}
+                            Client : {formatFcfa(l.grossAmount)} ·{' '}
                             <strong className="text-emerald-700">{formatFcfa(l.vendorAmount)}</strong> pour vous
+                            {l.conditionsMet && l.payoutStatus !== 'paid' && (
+                              <span className="text-amber-700"> · validé, envoi Wave en cours</span>
+                            )}
                           </p>
                         </div>
                         <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 ${PAYOUT_STATUS[l.payoutStatus]?.badge || 'bg-slate-100 text-slate-700'}`}>
@@ -1210,10 +1313,10 @@ function OrdersTab({ orders, onRefresh }) {
                     <Row label="Créneau" value={o.deliverySlot} />
                   </dl>
                   <div className="mt-3 p-3 rounded-md bg-[#F7F8F8] border border-[#EAEDED] text-right">
-                    <p className="text-[11px] text-[#565959]">Vendu</p>
+                    <p className="text-[11px] text-[#565959]">Payé par le client</p>
                     <p className="text-sm font-bold">{formatFcfa(o.grossAmount)}</p>
-                    <p className="text-[11px] text-[#565959] mt-1">Commission</p>
-                    <p className="text-xs font-semibold text-[#B12704]">−{formatFcfa(o.commissionAmount)}</p>
+                    <p className="text-[11px] text-[#565959] mt-1">Part Pèrokadô (ajoutée au prix)</p>
+                    <p className="text-xs font-semibold text-[#B12704]">{formatFcfa(o.commissionAmount)}</p>
                     <p className="text-[11px] text-[#565959] mt-1 border-t border-[#EAEDED] pt-1">Vous recevez</p>
                     <p className="text-base font-extrabold text-emerald-700">{formatFcfa(o.vendorAmount)}</p>
                   </div>
@@ -1237,7 +1340,8 @@ function EarningsTab({ sales, payouts, vendor, commissionPercent, onRefresh }) {
         <div>
           <h2 className="text-xl font-extrabold">Mes gains</h2>
           <p className="text-xs text-[#565959]">
-            Commission Pèrokadô : {commissionPercent} % par vente — vous gardez {100 - commissionPercent} %.
+            Pèrokadô <strong>ajoute {commissionPercent} % au-dessus de votre prix</strong> : vous
+            recevez l’intégralité du prix que vous avez saisi, sur votre numéro Wave.
           </p>
         </div>
         <button type="button" onClick={onRefresh} className={`${BTN_SECONDARY} ml-auto`}>
@@ -1246,22 +1350,50 @@ function EarningsTab({ sales, payouts, vendor, commissionPercent, onRefresh }) {
       </div>
 
       <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        <KpiCard Icon={TrendingUp} label="Ventes brutes" value={formatFcfa(sales.grossAmount || 0)} tone="navy" />
-        <KpiCard Icon={Percent} label="Commission plateforme" value={`−${formatFcfa(sales.commissionAmount || 0)}`} tone="slate" />
-        <KpiCard Icon={Wallet} label="À recevoir" value={formatFcfa(sales.balanceToReceive || 0)} tone="amber" />
-        <KpiCard Icon={CheckCircle2} label="Déjà reversé" value={formatFcfa(sales.paidAmount || 0)} tone="emerald" />
+        <KpiCard
+          Icon={Wallet}
+          label="Mes gains (mes prix)"
+          value={formatFcfa(sales.earnedAmount || 0)}
+          hint={`${sales.ordersCount || 0} commande(s) · ${sales.unitsSold || 0} article(s)`}
+          tone="emerald"
+        />
+        <KpiCard
+          Icon={TrendingUp}
+          label="Payé par les clients"
+          value={formatFcfa(sales.grossAmount || 0)}
+          hint="Vos prix + la part Pèrokadô"
+          tone="navy"
+        />
+        <KpiCard
+          Icon={Percent}
+          label={`Part Pèrokadô (${commissionPercent} % ajoutés)`}
+          value={formatFcfa(sales.commissionAmount || 0)}
+          hint="Jamais prise sur votre prix"
+          tone="slate"
+        />
+        <KpiCard
+          Icon={CheckCircle2}
+          label="À recevoir"
+          value={formatFcfa(sales.balanceToReceive || 0)}
+          hint={`${sales.awaitingValidationCount || 0} en validation · ${sales.readyToReceiveCount || 0} prêts à envoyer`}
+          tone="amber"
+        />
       </div>
 
       <Panel
-        title="Numéro de reversement (Wave)"
-        subtitle="Pèrokadô vous reverse vos gains sur ce numéro après livraison de la commande."
+        title="Numéro Wave pour recevoir vos fonds"
+        subtitle="Obligatoire : vos gains sont envoyés sur ce numéro après validation de la transaction par Pèrokadô (paiement du client reçu et colis reçu)."
       >
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <span className="inline-flex items-center gap-2 px-3 py-2 rounded-md bg-[#F7F8F8] border border-[#EAEDED] font-bold">
             <Phone className="w-4 h-4 text-[#009EE3]" />
             {vendor.payoutPhone || vendor.phone || '—'}
           </span>
-          <span className="text-xs text-[#565959]">Modifiable dans l’onglet « Ma boutique ».</span>
+          <span className="text-xs text-[#565959]">
+            {vendor.payoutPhone
+              ? 'Modifiable dans l’onglet « Ma boutique ».'
+              : '⚠ Aucun numéro enregistré : rendez-vous dans « Ma boutique », sinon aucun envoi ne sera possible.'}
+          </span>
         </div>
       </Panel>
 
@@ -1300,6 +1432,7 @@ function EarningsTab({ sales, payouts, vendor, commissionPercent, onRefresh }) {
                   <th className="py-2 pr-3 font-bold text-right">Vendu</th>
                   <th className="py-2 pr-3 font-bold text-right">Commission</th>
                   <th className="py-2 pr-3 font-bold text-right">Pour vous</th>
+                  <th className="py-2 pr-3 font-bold">Validation</th>
                   <th className="py-2 font-bold">Statut</th>
                 </tr>
               </thead>
@@ -1316,6 +1449,16 @@ function EarningsTab({ sales, payouts, vendor, commissionPercent, onRefresh }) {
                       <td className="py-2 pr-3 text-right whitespace-nowrap">{formatFcfa(p.grossAmount)}</td>
                       <td className="py-2 pr-3 text-right whitespace-nowrap text-[#B12704]">−{formatFcfa(p.commissionAmount)}</td>
                       <td className="py-2 pr-3 text-right whitespace-nowrap font-bold text-emerald-700">{formatFcfa(p.vendorAmount)}</td>
+                      <td className="py-2 pr-3 whitespace-nowrap">
+                        <span className="inline-flex items-center gap-1.5 text-[10px]">
+                          <span className={p.moneyReceived ? 'text-emerald-700 font-bold' : 'text-[#565959]'}>
+                            {p.moneyReceived ? '✓' : '○'} Argent
+                          </span>
+                          <span className={p.parcelReceived ? 'text-emerald-700 font-bold' : 'text-[#565959]'}>
+                            {p.parcelReceived ? '✓' : '○'} Colis
+                          </span>
+                        </span>
+                      </td>
                       <td className="py-2">
                         <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold whitespace-nowrap ${S.badge}`}>
                           <S.Icon className="w-3 h-3" /> {S.label}
@@ -1399,7 +1542,10 @@ function ShopTab({ vendor, shopUrl, commissionPercent, profileForm, setProfileFo
               }}
               className="space-y-3"
             >
-              <Field label="Numéro Wave pour recevoir vos gains" hint="Utilisé par Pèrokadô pour vous payer">
+              <Field
+                label="Numéro Wave pour recevoir vos fonds (obligatoire)"
+                hint="Vos gains y sont envoyés après validation de la transaction par Pèrokadô"
+              >
                 <input
                   value={form.payoutPhone || ''}
                   onChange={(e) => setProfileForm({ ...form, payoutPhone: e.target.value })}
@@ -1480,9 +1626,16 @@ function ShopTab({ vendor, shopUrl, commissionPercent, profileForm, setProfileFo
 // ==============================================================================
 function ProductFormModal({ form, setForm, busy, commissionPercent, onSave, onClose }) {
   const price = Number(form.price || 0);
-  const net = price > 0 ? Math.round(price * (1 - commissionPercent / 100)) : 0;
-  const commission = price > 0 ? price - net : 0;
+  // Commission AJOUTÉE au prix du commerçant : il reçoit l'intégralité de ce
+  // qu'il saisit, et le client voit le prix majoré. Arrondi au franc supérieur,
+  // exactement comme le calcul du serveur.
+  const commission = price > 0 ? Math.ceil((price * commissionPercent) / 100) : 0;
+  const publicPrice = price > 0 ? price + commission : 0;
+  const compareAt = Number(form.compareAtPrice || 0);
+  const publicCompareAt =
+    compareAt > price ? compareAt + Math.ceil((compareAt * commissionPercent) / 100) : 0;
   const isEdit = Boolean(form.id);
+  const labels = Array.isArray(form.photoLabels) ? form.photoLabels : ['', '', ''];
 
   return (
     <div className="fixed inset-0 z-50 bg-black/60 flex items-start justify-center p-3 overflow-y-auto">
@@ -1528,7 +1681,7 @@ function ProductFormModal({ form, setForm, busy, commissionPercent, onSave, onCl
           </div>
 
           <div className="grid sm:grid-cols-2 gap-4">
-            <Field label="Prix de vente (F CFA)">
+            <Field label="Votre prix (F CFA)" hint="Ce que VOUS recevez sur votre numéro Wave">
               <input
                 type="number"
                 min="100"
@@ -1555,9 +1708,9 @@ function ProductFormModal({ form, setForm, busy, commissionPercent, onSave, onCl
           {price > 0 && (
             <div className="p-3 rounded-md bg-[#FFF8EF] border border-[#FF9900]/40 text-xs">
               <div className="flex flex-wrap gap-x-6 gap-y-1">
-                <span>Prix affiché au client : <strong>{formatFcfa(price)}</strong></span>
-                <span className="text-[#B12704]">Commission Pèrokadô ({commissionPercent} %) : <strong>−{formatFcfa(commission)}</strong></span>
-                <span className="text-emerald-700">Vous recevez : <strong>{formatFcfa(net)}</strong></span>
+                <span>Votre prix : <strong className="text-emerald-700">{formatFcfa(price)}</strong></span>
+                <span className="text-[#B12704]">Pèrokadô ajoute {commissionPercent} % : <strong>+{formatFcfa(commission)}</strong></span>
+                <span>Prix affiché au client : <strong>{formatFcfa(publicPrice)}</strong></span>
               </div>
             </div>
           )}
@@ -1593,6 +1746,32 @@ function ProductFormModal({ form, setForm, busy, commissionPercent, onSave, onCl
             />
           </Field>
 
+          <Field
+            label="Les 3 vues de l’article (coloris)"
+            hint="Trois photos du MÊME article dans trois coloris : le client choisit en confiance"
+          >
+            <div className="grid sm:grid-cols-3 gap-2">
+              {labels.map((label, i) => (
+                <input
+                  key={i}
+                  maxLength={40}
+                  value={label}
+                  onChange={(e) => {
+                    const next = [...labels];
+                    next[i] = e.target.value;
+                    setForm({ ...form, photoLabels: next });
+                  }}
+                  placeholder={`Vue ${i + 1} : ex. Rouge`}
+                  className={INPUT}
+                />
+              ))}
+            </div>
+            <p className="text-[11px] text-[#565959] mt-1.5">
+              Les photos se téléversent ensuite dans « Mes articles » (Vue 1, Vue 2, Vue 3). Les
+              libellés s’affichent sous chaque photo sur la fiche publique.
+            </p>
+          </Field>
+
           <label className="flex items-center gap-2 text-sm cursor-pointer">
             <input
               type="checkbox"
@@ -1603,13 +1782,11 @@ function ProductFormModal({ form, setForm, busy, commissionPercent, onSave, onCl
             <span>Disponible à la vente immédiatement</span>
           </label>
 
-          {!isEdit && (
-            <p className="text-[11px] text-[#565959] flex items-start gap-1.5">
-              <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0 text-[#FF9900]" />
-              Après publication, ajoutez la photo de l’article depuis la liste « Mes articles » (bouton Photo) : une
-              fiche avec photo se vend beaucoup mieux.
-            </p>
-          )}
+          <p className="text-[11px] text-[#565959] flex items-start gap-1.5">
+            <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0 text-[#FF9900]" />
+            Après publication, ajoutez les <strong>trois photos</strong> de l’article depuis « Mes
+            articles » (Vue 1, Vue 2, Vue 3) : une fiche avec trois coloris se vend beaucoup mieux.
+          </p>
 
           <div className="flex gap-2 pt-2 border-t border-[#EAEDED]">
             <button type="submit" disabled={busy} className={BTN_PRIMARY}>

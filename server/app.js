@@ -51,6 +51,7 @@ import {
   VendorProductSchema,
   VendorStatusSchema,
   VendorProductModerationSchema,
+  PayoutConditionsSchema,
   PayoutStatusSchema,
 } from './validation.js';
 import {
@@ -604,8 +605,8 @@ export function createApp({ store, production = false, serveStatic = false } = {
 
   app.post('/api/promos/validate', async (req, res, next) => {
     try {
-      const { code, subtotal } = PromoValidateSchema.parse(req.body);
-      const promo = await store.validatePromoCode(code, subtotal);
+      const { code, subtotal, eligibleSubtotal } = PromoValidateSchema.parse(req.body);
+      const promo = await store.validatePromoCode(code, subtotal, eligibleSubtotal);
       res.json({ promo });
     } catch (err) {
       next(err);
@@ -1395,6 +1396,21 @@ export function createApp({ store, production = false, serveStatic = false } = {
     try {
       const { status } = PayoutStatusSchema.parse(req.body);
       const payout = await store.setPayoutStatus(req.params.id, status, req.actorLabel);
+      res.json({ payout });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // Validation d'un reversement : l'administration consigne les deux conditions
+  // (argent du client reçu sur le compte Wave Pèrokadô, colis du partenaire
+  // reçu). Quand les deux sont réunies, le reversement passe en « due » et peut
+  // être envoyé sur le numéro Wave du commerçant. Réservé à l'administration :
+  // rien de tout cela n'apparaît sur les pages du site marchand.
+  app.patch('/api/admin/payouts/:id/conditions', requireAuth('admin'), async (req, res, next) => {
+    try {
+      const conditions = PayoutConditionsSchema.parse(req.body);
+      const payout = await store.setPayoutConditions(req.params.id, conditions, req.actorLabel);
       res.json({ payout });
     } catch (err) {
       next(err);

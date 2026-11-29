@@ -300,6 +300,9 @@ export function ProductDetailModal({
   const gallery = Array.isArray(product.galleryUrls) && product.galleryUrls.length
     ? product.galleryUrls
     : [product.imageUrl];
+  // Libellé de chaque vue (le coloris) : « Rouge », « Bleu nuit », « Inox »…
+  // Facultatif, fourni par Pèrokadô ou par le commerçant partenaire.
+  const galleryLabels = Array.isArray(product.photoLabels) ? product.photoLabels : [];
 
 
   return (
@@ -354,23 +357,37 @@ export function ProductDetailModal({
             </button>
             <p className="text-xs text-[#565959]">Touchez la photo pour agrandir.</p>
             {gallery.length > 1 && (
-              <div className="flex items-center gap-2">
-                {gallery.map((imgUrl, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => { setActiveImageUrl(imgUrl); setZoomed(false); }}
-                    aria-label={`Afficher l’image ${idx + 1} de ${product.name}`}
-                    aria-pressed={(activeImageUrl || product.imageUrl) === imgUrl}
-                    className={`relative w-16 h-16 rounded border p-1 bg-[#F7F8F8] flex items-center justify-center cursor-pointer ${
-                      (activeImageUrl || product.imageUrl) === imgUrl
-                        ? 'border-2 border-[#C7511F] ring-1 ring-[#C7511F]'
-                        : 'border-[#D5D9D9]'
-                    }`}
-                  >
-                    <img src={imgUrl} alt="" className="max-w-full max-h-full object-contain" />
-                  </button>
-                ))}
+              <div className="space-y-1">
+                <p className="text-[11px] font-bold text-[#565959] uppercase tracking-wide">
+                  {gallery.length} vues{galleryLabels.some(Boolean) ? ' — coloris disponibles' : ''}
+                </p>
+                <div className="flex flex-wrap items-start gap-2">
+                  {gallery.map((imgUrl, idx) => {
+                    const label = galleryLabels[idx] || '';
+                    return (
+                      <div key={idx} className="w-16 text-center">
+                        <button
+                          type="button"
+                          onClick={() => { setActiveImageUrl(imgUrl); setZoomed(false); }}
+                          aria-label={`Afficher ${label ? `le coloris ${label}` : `l’image ${idx + 1}`} de ${product.name}`}
+                          aria-pressed={(activeImageUrl || product.imageUrl) === imgUrl}
+                          className={`relative w-16 h-16 rounded border p-1 bg-[#F7F8F8] flex items-center justify-center cursor-pointer ${
+                            (activeImageUrl || product.imageUrl) === imgUrl
+                              ? 'border-2 border-[#C7511F] ring-1 ring-[#C7511F]'
+                              : 'border-[#D5D9D9]'
+                          }`}
+                        >
+                          <img src={imgUrl} alt="" className="max-w-full max-h-full object-contain" />
+                        </button>
+                        {label && (
+                          <span className="block mt-0.5 text-[10px] leading-tight font-semibold text-[#0F1111] truncate">
+                            {label}
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             )}
           </div>

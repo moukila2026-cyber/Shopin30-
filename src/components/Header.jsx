@@ -261,7 +261,7 @@ export function Header({
               <a
                 href="/vendeur"
                 className="flex flex-col justify-center px-2 sm:px-2.5 py-1 rounded-sm border border-[#FF9900]/60 bg-[#232F3E] hover:bg-[#FF9900] hover:border-[#FF9900] group text-left transition"
-                title="Marketplace Pèrokadô — vendez vos produits, gérez votre boutique (commission 10 %)"
+                title="Marketplace Pèrôkadô — vendez vos produits, gérez votre boutique, vous fixez votre prix"
               >
                 <span className="hidden sm:block text-[11px] text-[#FF9900] group-hover:text-[#131921] leading-none font-semibold">
                   Marketplace
@@ -476,7 +476,7 @@ export function Header({
                 <span className="text-left leading-tight">
                   Espace vendeur
                   <span className="block text-[11px] font-semibold opacity-80">
-                    Vendez vos produits · commission 10 %
+                    Vendez vos produits · vous fixez votre prix
                   </span>
                 </span>
               </a>

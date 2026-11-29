@@ -56,17 +56,18 @@ et plus facile à caler. Garde l'option B si tu veux poser l'audio d'un seul cou
 | 2 | Le téléphone s'allume sur la boutique | 6 s | `scene-02` | `PEROKADO.com` |
 | 3 | Gros plan sur les 3 icônes en haut à droite | 6 s | `scene-03` | `1. En haut à droite → « Espace vendeur »` |
 | 4 | Formulaire : boutique, nom, téléphone, cadenas | 6 s | `scene-04` | `2. Je crée ma boutique` · `C'est gratuit` |
-| 5 | Photo + étiquette de prix + 3 cubes de stock | 5 s | `scene-05` | `3. J'ajoute mon article` · `25 000 F` |
-| 6 | ⭐ Le bloc orange se coupe en 2 (10 % / 90 %) | **12 s** | `scene-06` | `25 000 F` → `Pèrôkadô 2 500 F` → `TOI 22 500 F` |
+| 5 | 3 photos (3 coloris) + étiquette de prix + 3 cubes de stock | 5 s | `scene-05` | `3. J'ajoute mon article` · `3 vues` · `25 000 F` |
+| 6 | ⭐ Un étage de 10 % se pose SUR le prix, le vendeur garde tout son bloc | **12 s** | `scene-06` | `25 000 F` → `Affiché 27 500 F` → `TOI 25 000 F` |
 | 7 | 3 téléphones en éventail + carte du pays | 5 s | `scene-07` | `Daloa, Issia, Vavoua, Bouaflé, Gagnoa…` |
 | 8 | Client paie par Wave, ticket + code QR | 6 s | `scene-08` | `Le client paie avec Wave` |
-| 9 | Aminata prépare le colis | 8 s | `scene-09` | `4. Nom du client · Quartier · Heure` |
+| 9 | Aminata prépare le colis et le dépose | 8 s | `scene-09` | `4. Nom du client · Quartier · Dépôt sous 12 h` |
 | 10 | Livreur en moto-tricycle, suivi 4 étapes | 5 s | `scene-10` | `Vérifié → Préparé → En route → Livré` |
-| 11 | Tableau des gains + notification Wave | 8 s | `scene-11` | `60 000 F − 6 000 F = 54 000 F` |
+| 11 | Tableau des gains + notification Wave | 8 s | `scene-11` | `Mon prix 60 000 F → je reçois 60 000 F` |
 | 12 | Aminata fait signe, bouton qui pulse | 7 s | `scene-12` | `perokado.com/vendeur` · `WhatsApp 05 01 30 33 43` |
 
 **Scène 6 (message clé)** : laisse respirer les trois lignes une par une —
-`25 000 F` (0–3 s) → `Pèrôkadô garde 10 % = 2 500 F` (3–7 s) → `TU REÇOIS 90 % = 22 500 F` (7–12 s).
+`Tu annonces : 25 000 F` (0–3 s) → `Le site affiche : 25 000 F + 10 % = 27 500 F` (3–7 s)
+→ `TOI TU REÇOIS : 25 000 F` (7–12 s).
 
 ---
 
@@ -83,7 +84,7 @@ et plus facile à caler. Garde l'option B si tu veux poser l'audio d'un seul cou
 | | **30 s** | |
 
 Accroche à incruster dès la première seconde :
-`Arrête de payer la pub. Vends ici et garde 90 %.`
+`Arrête de payer la pub. Vends ici : tu fixes ton prix et tu le reçois en entier.`
 
 ---
 
@@ -99,9 +100,11 @@ Accroche à incruster dès la première seconde :
 
 ## Vérification avant publication
 
-- ✅ Commission annoncée = **10 %** (`MARKETPLACE_COMMISSION_BPS = 1000` en production).
-- ✅ **25 000 F** → commission **2 500 F** → vendeur **22 500 F** (contrôle CI : `25000 → 2500/22500`).
-- ✅ **60 000 F** → commission **6 000 F** → vendeur **54 000 F** (`brut = commission + vendeur`).
+- ✅ Commission annoncée = **10 % ajoutés au prix affiché** (`MARKETPLACE_COMMISSION_BPS = 1000` en production).
+- ✅ **25 000 F** annoncés → **2 500 F** ajoutés → affiché **27 500 F** → vendeur **25 000 F**.
+- ✅ **60 000 F** annoncés par le vendeur → affichés **66 000 F** → le vendeur reçoit **60 000 F** (`prix payé = prix du vendeur + commission`).
+- ✅ Chaque article a **3 vues** (3 coloris) ; dépôt du colis sous **12 h** ; reversement validé
+     une fois **l'argent reçu ET le colis reçu**.
 - ✅ Inscription vendeur **gratuite**, boutique validée automatiquement.
 - ✅ Bouton **Espace vendeur** en haut à droite, **avant le panier**.
 - ✅ 8 villes desservies ; paiement Wave ; livraison suivie en 4 étapes.
