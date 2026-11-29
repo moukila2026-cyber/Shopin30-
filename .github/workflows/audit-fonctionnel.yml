@@ -36,9 +36,16 @@ jobs:
           # pas récupérables, donc ce bloc est le seul canal vers les statuts.
           # awk compte et tronque en caractères (locale UTF-8), jamais en octets,
           # pour ne pas couper un accent en deux dans la description du statut.
+          # Le détail est extrait du journal avec sed (une ligne par échec), puis
+          # replié sur une seule ligne pour la sortie d'étape. Le canal principal
+          # reste le fichier audit-echecs.txt écrit par l'audit lui-même : une
+          # sortie d'étape peut arriver vide au pas de publication sans que rien
+          # ne le signale, et les logs d'un run ne sont pas récupérables.
           export LC_ALL=C.UTF-8
-          echecs="$(awk '/^  ✗/ { sub(/^  ✗ /, ""); printf "%s%s", (n++ ? " | " : ""), substr($0, 1, 60) }' audit-fonctionnel.log)"
-          nb="$(awk '/^  ✗/ { n++ } END { print n+0 }' audit-fonctionnel.log)"
+          rm -f audit-echecs.txt
+          sed -n 's/^  ✗ //p' audit-fonctionnel.log | head -n 4 | cut -c1-110 | tr '\n' '~' > echecs-brut.txt || true
+          echecs="$(sed 's/~/ | /g; s/ | $//' echecs-brut.txt || true)"
+          nb="$(grep -cE '^  ✗' audit-fonctionnel.log || true)"
           {
             echo "code=$code"
             echo "resume=$(grep -E '^RÉSULTAT' audit-fonctionnel.log | head -n 1 | cut -c1-140)"
@@ -73,9 +80,20 @@ jobs:
         run: |
           state=failure
           if [ "$OUTCOME" = success ]; then state=success; fi
+          # Canal principal : le fichier écrit par l'audit (une ligne par échec).
+          # Repli : la sortie d'étape. Et dans les deux cas le PREMIER échec est
+          # incrusté directement dans le statut principal — un renvoi vers des
+          # statuts de détail qui peuvent arriver vides ne sert à rien.
+          if [ -s audit-echecs.txt ]; then
+            lignes=audit-echecs.txt
+          else
+            printf '%s\n' "$ECHECS" | sed 's/ | /\n/g' > audit-echecs-repli.txt || true
+            lignes=audit-echecs-repli.txt
+          fi
+          premier="$(head -n 1 "$lignes" 2>/dev/null | cut -c1-95 || true)"
           description="${RESUME:-Audit fonctionnel interrompu}"
           if [ "$state" = failure ]; then
-            description="${NB:-?} echecs — detail dans les statuts audit-fonctionnel-echec-*"
+            description="${NB:-?} echec(s) — ${premier:-detail illisible, voir le run}"
           fi
           publish() {
             gh api "repos/${GITHUB_REPOSITORY}/statuses/${GITHUB_SHA}" \
@@ -89,11 +107,12 @@ jobs:
           # Les emplacements de détail sont TOUjours republiés : sinon un run
           # plus propre laisserait traîner les échecs d'un run précédent.
           n=1
-          printf '%s' "$ECHECS" | fold -w 130 -s | head -n 4 > echecs.txt || true
-          while IFS= read -r line; do
+          while IFS= read -r line || [ -n "$line" ]; do
+            [ -n "$line" ] || continue
             publish failure "audit-fonctionnel-echec-$n" "$line"
             n=$((n + 1))
-          done < echecs.txt
+            [ "$n" -gt 4 ] && break
+          done < "$lignes"
           while [ "$n" -le 4 ]; do
             publish success "audit-fonctionnel-echec-$n" "rien a signaler sur ce run"
             n=$((n + 1))

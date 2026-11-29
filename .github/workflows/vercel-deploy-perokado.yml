@@ -53,8 +53,59 @@ jobs:
           REPO_ID: "1452984232"
           COMMIT_SHA: ${{ github.sha }}
         run: |
-          set -euo pipefail
-          payload=$(cat <<JSON
+          # set -e est volontairement absent : chaque échec est traité explicitement
+          # ci-dessous, et un grep ou un python sans résultat (code 1) ne doit pas
+          # interrompre le pas avant le message de diagnostic.
+          set -uo pipefail
+
+          # L'intégration Git de Vercel déploie déjà chaque push sur main. Créer un
+          # second déploiement pour le même commit est inutile, consomme du quota et
+          # Vercel peut le refuser — ce qui faisait échouer ce pas à chaque push alors
+          # que le site, lui, était bien en ligne. On cherche donc D'ABORD le
+          # déploiement existant pour ce commit, et on ne crée que s'il manque.
+          cat > /tmp/cherche_deploiement.py <<'PY'
+          import json, sys
+          sha = sys.argv[1]
+          try:
+              donnees = json.load(sys.stdin)
+          except Exception:
+              sys.exit(0)
+          for dep in donnees.get("deployments", []) or []:
+              meta = dep.get("meta") or {}
+              git = dep.get("gitSource") or {}
+              if meta.get("githubCommitSha") == sha or git.get("sha") == sha:
+                  print(dep.get("id", ""))
+                  break
+          PY
+          cat > /tmp/lis_reponse.py <<'PY'
+          import json, sys
+          try:
+              donnees = json.load(sys.stdin)
+          except Exception:
+              sys.exit(0)
+          cle = sys.argv[1]
+          valeur = donnees.get(cle) or ""
+          if cle == "id" and not str(valeur).startswith("dpl_"):
+              valeur = ""
+          print(valeur)
+          PY
+
+          api="https://api.vercel.com"
+          liste_url="${api}/v6/deployments?projectId=${VERCEL_PROJECT_ID}&teamId=${VERCEL_TEAM_ID}&limit=20&target=production"
+
+          cherche() {
+            curl -sS "$liste_url" -H "Authorization: Bearer ${VERCEL_TOKEN}" \
+              | python3 /tmp/cherche_deploiement.py "$COMMIT_SHA" 2>/dev/null || true
+          }
+
+          echo "→ Recherche d'un déploiement déjà créé pour $COMMIT_SHA"
+          dep_id="$(cherche)"
+          resp=""
+
+          if [ -n "$dep_id" ]; then
+            echo "✅ Déploiement trouvé (intégration Git de Vercel) : $dep_id"
+          else
+            payload=$(cat <<JSON
           {
             "name": "perokado",
             "target": "production",
@@ -66,33 +117,40 @@ jobs:
             }
           }
           JSON
-          )
-          endpoint="https://api.vercel.com/v13/deployments?projectId=${VERCEL_PROJECT_ID}&teamId=${VERCEL_TEAM_ID}"
-          echo "→ POST $endpoint (commit $COMMIT_SHA)"
-          resp=$(curl -sS -X POST "$endpoint" \
-            -H "Authorization: Bearer ${VERCEL_TOKEN}" \
-            -H "Content-Type: application/json" \
-            -d "$payload")
-          echo "Réponse Vercel : $resp"
-          if ! echo "$resp" | grep -q '"id"'; then
-            echo "::error::Le déploiement Vercel a échoué (voir la réponse ci-dessus)."
-            exit 1
+            )
+            endpoint="${api}/v13/deployments?projectId=${VERCEL_PROJECT_ID}&teamId=${VERCEL_TEAM_ID}"
+            echo "→ Aucun déploiement existant : POST $endpoint (commit $COMMIT_SHA)"
+            resp=$(curl -sS -X POST "$endpoint" \
+              -H "Authorization: Bearer ${VERCEL_TOKEN}" \
+              -H "Content-Type: application/json" \
+              -d "$payload")
+            echo "Réponse Vercel : $(printf '%s' "$resp" | head -c 400)"
+            dep_id=$(printf '%s' "$resp" | python3 /tmp/lis_reponse.py id 2>/dev/null || true)
+            if [ -z "$dep_id" ]; then
+              # Le POST a pu être refusé parce que l'intégration Git venait de créer le
+              # déploiement pendant notre appel : on regarde une seconde fois.
+              echo "→ Création refusée ou illisible, nouvelle recherche…"
+              sleep 10
+              dep_id="$(cherche)"
+            fi
           fi
-          dep_id=$(printf '%s' "$resp" | grep -o '"id":"dpl_[A-Za-z0-9]*"' | head -1 | cut -d'"' -f4)
-          dep_url=$(printf '%s' "$resp" | grep -o '"url":"[^"]*"' | head -1 | cut -d'"' -f4)
+
           if [ -z "$dep_id" ]; then
-            echo "::error::Identifiant de déploiement introuvable dans la réponse Vercel : $(printf '%s' "$resp" | head -c 220 | tr '\n' ' ')"
+            echo "::error::Aucun déploiement Vercel trouvé ni créé pour le commit $COMMIT_SHA. Réponse : $(printf '%s' "${resp:-liste illisible}" | head -c 300 | tr '\n' ' ')"
             exit 1
           fi
+
+          info=$(curl -sS "${api}/v13/deployments/${dep_id}?teamId=${VERCEL_TEAM_ID}" -H "Authorization: Bearer ${VERCEL_TOKEN}")
+          dep_url=$(printf '%s' "$info" | python3 /tmp/lis_reponse.py url 2>/dev/null || true)
           {
-            echo "### ✅ Déploiement production de perokado.com déclenché"
+            echo "### ✅ Déploiement production de perokado.com"
             echo "- Commit : \`$COMMIT_SHA\`"
             echo "- Deployment : \`$dep_id\`"
-            echo "- URL : https://$dep_url"
+            echo "- URL : https://${dep_url:-perokado.com}"
             echo "- Suivi : https://vercel.com/moukila/perokado/${dep_id#dpl_}"
           } >> "$GITHUB_STEP_SUMMARY"
           echo "dep_id=$dep_id" >> "$GITHUB_OUTPUT"
-          echo "✅ Déploiement production créé : $dep_id (https://$dep_url)"
+          echo "✅ Déploiement production suivi : $dep_id (https://${dep_url:-perokado.com})"
 
       - name: Attendre la mise en ligne effective (READY)
         env:

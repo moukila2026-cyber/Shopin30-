@@ -8,3 +8,9 @@ dist/
 coverage/
 *.log
 Unselected files/
+
+# Artefacts d'audit écrits par la CI dans l'espace de travail (jamais versionnés)
+audit-echecs.txt
+audit-echecs-repli.txt
+echecs-brut.txt
+echecs.txt
