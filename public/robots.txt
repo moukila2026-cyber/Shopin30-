@@ -7,4 +7,5 @@ Disallow: /api/admin
 Disallow: /api/vendor
 
 Sitemap: https://perokado.com/sitemap.xml
+Sitemap: https://perokado.com/api/sitemap.xml
 Sitemap: https://perokado.com/api/sitemap-marketplace.xml

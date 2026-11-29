@@ -25,6 +25,7 @@ jobs:
         id: audit
         env:
           BASE_URL: https://perokado.com
+          EXPECT_SHA: ${{ github.sha }}
         run: |
           set +e
           node scripts/audit-fonctionnel.mjs > audit-fonctionnel.log 2>&1
@@ -35,6 +36,7 @@ jobs:
             echo "resume=$(grep -E '^RÉSULTAT' audit-fonctionnel.log | head -n 1 | cut -c1-140)"
             echo "premier_echec=$(grep -E '^  ✗' audit-fonctionnel.log | head -n 1 | cut -c1-140)"
             echo "nb_echecs=$(grep -cE '^  ✗' audit-fonctionnel.log)"
+            echo "crash=$(grep -E '^💥 ERREUR FATALE' audit-fonctionnel.log | head -n 1 | cut -c1-200)"
           } >> "$GITHUB_OUTPUT"
           {
             echo '## Audit fonctionnel de perokado.com'
@@ -55,6 +57,7 @@ jobs:
           RESUME: ${{ steps.audit.outputs.resume }}
           ECHECS: ${{ steps.audit.outputs.echecs }}
           NB: ${{ steps.audit.outputs.nb_echecs }}
+          CRASH: ${{ steps.audit.outputs.crash }}
         run: |
           state=failure
           if [ "$OUTCOME" = success ]; then state=success; fi
@@ -71,10 +74,20 @@ jobs:
           # Les logs d'un run sont difficilement récupérables : le détail des
           # vérifications en échec est publié dans des statuts dédiés (140
           # caractères chacun), donc lisible directement sur le commit.
-          if [ "$state" = failure ] && [ -n "$ECHECS" ]; then
-            n=1
-            printf '%s' "$ECHECS" | fold -w 130 -s | head -n 4 | while IFS= read -r line; do
-              publish failure "audit-fonctionnel-echec-$n" "$line"
-              n=$((n + 1))
-            done
+          # Les emplacements de détail sont TOUjours republiés : sinon un run
+          # plus propre laisserait traîner les échecs d'un run précédent.
+          n=1
+          printf '%s' "$ECHECS" | fold -w 130 -s | head -n 4 > echecs.txt || true
+          while IFS= read -r line; do
+            publish failure "audit-fonctionnel-echec-$n" "$line"
+            n=$((n + 1))
+          done < echecs.txt
+          while [ "$n" -le 4 ]; do
+            publish success "audit-fonctionnel-echec-$n" "rien a signaler sur ce run"
+            n=$((n + 1))
+          done
+          if [ -n "$CRASH" ]; then
+            publish failure "audit-fonctionnel-crash" "$CRASH"
+          else
+            publish success "audit-fonctionnel-crash" "aucune erreur fatale"
           fi
