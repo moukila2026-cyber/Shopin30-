@@ -64,8 +64,28 @@ if (!marketPage.ok || !marketPageHtml.includes('id="root"')) {
   throw new Error(`Vitrine Marketplace HTTP ${marketPage.status} : la boutique n'est pas servie sur /marketplace`);
 }
 
-const marketplaceComparison = `Marketplace ${market.enabled ? 'active' : 'fermee'}: commission ${market.commissionPercent}%, ${market.vendors?.length ?? 0} boutiques, ${market.products?.length ?? 0} articles partenaires (${vendorProductsInCatalog.length} au catalogue); /vendeur et /marketplace servis`;
-console.log(marketplaceComparison);
+// Signal de vie des articles partenaires : la date de dernière modification
+// prouve qu'une migration ou un enregistrement les a bien touchés en ligne (les
+// articles partenaires ne font pas partie du catalogue statique du code, donc le
+// contrôle « modifs /gestion » ci-dessus ne les voit jamais). Le nombre d'articles
+// à 3 vues suit l'exigence « au moins 3 vues par article ».
+const vendorUpdates = vendorProductsInCatalog
+  .map((p) => p.updatedAt || '')
+  .filter(Boolean)
+  .sort();
+const lastVendorUpdate = vendorUpdates[vendorUpdates.length - 1] || 'inconnue';
+// `galleryUrls` contient déjà l'image principale en première position : on compte
+// donc les URL DISTINCTES (image principale + galerie) pour ne pas compter une
+// vue deux fois.
+const nbVues = (p) =>
+  new Set([p.imageUrl, ...(p.galleryUrls || [])].filter(Boolean)).size;
+const threeViews = (list) => list.filter((p) => nbVues(p) >= 3).length;
+// Le libellé part en statut GitHub (140 caractères maximum) : il est donc
+// volontairement compact, sans quoi la date de dernière modification — le signal
+// le plus utile — serait coupée.
+const pluriel = (n) => (n > 1 ? 's' : '');
+const marketplaceComparison = `Marketplace ${market.enabled ? 'active' : 'fermee'} ${market.commissionPercent}%: ${market.vendors?.length ?? 0} boutique${pluriel(market.vendors?.length ?? 0)}, ${market.products?.length ?? 0} article${pluriel(market.products?.length ?? 0)} part. (${vendorProductsInCatalog.length} au cat.), 3 vues ${threeViews(vendorProductsInCatalog)}/${vendorProductsInCatalog.length} part. et ${threeViews(products)}/${products.length} total, maj ${String(lastVendorUpdate).slice(0, 16).replace('T', ' ')}`;
+console.log(marketplaceComparison, '(pages /vendeur et /marketplace servies)');
 if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `marketplace=${marketplaceComparison.slice(0, 140)}\n`);
 
 const otherUploads = otherProducts.reduce((count, p) => count + (p.uploadedPhotoSlots || []).filter(Boolean).length, 0);
