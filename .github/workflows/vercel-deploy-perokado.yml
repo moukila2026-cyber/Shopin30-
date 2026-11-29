@@ -26,6 +26,21 @@
 #   récupérables ici : ce pas publie désormais chaque refus Vercel comme statut
 #   de commit, avec le code HTTP et le message de Vercel.
 #
+#   Résolution : jeton remplacé le 2026-11-29 à 19:30 UTC par le propriétaire du
+#   dépôt (scope équipe « moukila », Full Access, sans expiration). L'ancien
+#   jeton répondait « 403 forbidden — Not authorized: Trying to access resource
+#   under scope "moukila". You must re-authenticate » aussi bien sur la création
+#   que sur la lecture du projet. Les PR #64 à #69 ont été remises en ligne par
+#   des déploiements déclenchés à la main via l'API entre-temps.
+#
+#   Leçon : un jeton qui LIT le projet ne crée pas forcément un déploiement. La
+#   sonde ne prouve que la lecture — un run relancé sur un commit déjà déployé
+#   retrouve le déploiement existant et ne tente aucune création. Seule une
+#   fusion dans `main` prouve la création. En cas de doute, ce pas le dit
+#   lui-même : un refus publie `deploiement-perokado: error` avec le code HTTP
+#   de Vercel, et `audit-fonctionnel-production` annonce « attendu X · servi Y »
+#   tant que perokado.com n'a pas rattrapé `main`.
+#
 # Pré-requis (à faire une seule fois, par le propriétaire du dépôt) :
 #   Ajouter le secret GitHub Actions `VERCEL_TOKEN` :
 #     1. Créer un token sur https://vercel.com/account/tokens (scope "Full Access").
