@@ -14,7 +14,7 @@
 //
 // Code de sortie : 0 si tout est vert, 1 sinon (utilisable en CI).
 // =============================================================================
-import { readFileSync, existsSync, appendFileSync } from 'node:fs';
+import { readFileSync, existsSync, appendFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -941,6 +941,21 @@ async function main() {
   // ---------------------------------------------------------------------------
   // Bilan
   // ---------------------------------------------------------------------------
+  // Le détail des échecs est écrit dans un FICHIER, une ligne par échec, en plus
+  // de la sortie d'étape : c'est le canal le plus fiable vers les statuts GitHub
+  // (les logs d'un run ne sont pas récupérables, et une sortie d'étape peut se
+  // retrouver vide sans que rien ne le signale). Le pas de publication lit ce
+  // fichier d'abord, la sortie d'étape en repli.
+  if (shortFailures.length > 0) {
+    try {
+      writeFileSync(
+        'audit-echecs.txt',
+        shortFailures.slice(0, 8).map((f) => String(f).replace(/\s+/g, ' ').slice(0, 128)).join('\n') + '\n'
+      );
+    } catch {
+      /* un détail illisible ne doit jamais masquer le bilan */
+    }
+  }
   if (process.env.GITHUB_OUTPUT && fail > 0) {
     appendFileSync(process.env.GITHUB_OUTPUT, `echecs=${shortFailures.join(' | ').slice(0, 600)}\n`);
   }
