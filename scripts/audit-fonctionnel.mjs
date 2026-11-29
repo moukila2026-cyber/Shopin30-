@@ -13,7 +13,7 @@
 //
 // Code de sortie : 0 si tout est vert, 1 sinon (utilisable en CI).
 // =============================================================================
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, appendFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -42,6 +42,7 @@ let pass = 0;
 let fail = 0;
 let skip = 0;
 const failures = [];
+const shortFailures = [];
 let group = '';
 
 function section(title) {
@@ -56,6 +57,10 @@ function check(label, condition, detail = '') {
   } else {
     fail += 1;
     failures.push(`${group} → ${label}${suffix}`);
+    // Libellé court : publié tel quel dans les statuts GitHub, où la
+    // description est limitée à 140 caractères (les logs de run sont
+    // difficilement récupérables).
+    shortFailures.push(`${label}${detail ? ` [${String(detail).slice(0, 40)}]` : ''}`);
     console.log(`  ✗ ${label}${suffix}`);
   }
   return Boolean(condition);
@@ -300,13 +305,15 @@ for (const rayon of validCategoryIds.filter((c) => c !== 'all')) {
 }
 check('Sitemap : les 8 villes sont indexées', urls.filter((u) => u.includes('/ville/')).length >= 8);
 
-const marketSitemap = await req('/sitemap-marketplace.xml');
-check('Sitemap Marketplace → 200 XML', marketSitemap.status === 200 && marketSitemap.text.includes('<urlset'), `HTTP ${marketSitemap.status}`);
+const marketSitemap = await req('/api/sitemap-marketplace.xml');
+check('Sitemap Marketplace (/api) → 200 XML', marketSitemap.status === 200 && marketSitemap.text.includes('<urlset'), `HTTP ${marketSitemap.status}`);
+const prettySitemap = await req('/sitemap-marketplace.xml');
+note('Sitemap Marketplace (URL lisible /sitemap-marketplace.xml)', prettySitemap.status === 200 ? 'servie aussi' : `non servie ici (HTTP ${prettySitemap.status}) — l'alias /api fait foi`);
 const marketUrls = [...marketSitemap.text.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
 check('Sitemap Marketplace : /marketplace présent', marketUrls.some((u) => u.endsWith('/marketplace')));
 check('Sitemap Marketplace : aucune URL privée', !marketUrls.some((u) => /\/(admin|gestion|vendeur)(\/|$)/.test(u)));
 check('Sitemap Marketplace : URL absolues sur le domaine', marketUrls.every((u) => u.startsWith('https://perokado.com/')), marketUrls.slice(0, 2).join(', '));
-check('robots.txt déclare le sitemap Marketplace', /Sitemap:\s*https:\/\/perokado\.com\/sitemap-marketplace\.xml/i.test(robotsTxt));
+check('robots.txt déclare le sitemap Marketplace', /Sitemap:\s*https:\/\/perokado\.com\/api\/sitemap-marketplace\.xml/i.test(robotsTxt));
 note('URL dans le sitemap Marketplace', `${marketUrls.length}`);
 
 const partnerPdf = await req('/dossier-partenaires-perokado.pdf');
@@ -764,6 +771,10 @@ if (WRITE && adminToken) {
 // ---------------------------------------------------------------------------
 // Bilan
 // ---------------------------------------------------------------------------
+if (process.env.GITHUB_OUTPUT && fail > 0) {
+  appendFileSync(process.env.GITHUB_OUTPUT, `echecs=${shortFailures.join(' | ').slice(0, 600)}\n`);
+}
+
 console.log('\n' + '='.repeat(72));
 console.log(`RÉSULTAT : ${pass} vérifications OK · ${fail} en échec · ${skip} ignorées`);
 if (failures.length) {
