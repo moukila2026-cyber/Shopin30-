@@ -52,6 +52,7 @@ import {
   VendorStatusSchema,
   VendorProductModerationSchema,
   PayoutConditionsSchema,
+  PhotoLabelsUpdateSchema,
   PayoutStatusSchema,
 } from './validation.js';
 import {
@@ -885,6 +886,22 @@ export function createApp({ store, production = false, serveStatic = false } = {
       const input = ProductUpsertSchema.parse(req.body);
       const product = await store.upsertProduct(input, req.actorLabel);
       res.status(201).json({ product });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // Libellés des trois vues (coloris) sans renvoyer toute la fiche produit :
+  // utilisé par l'outil d'intégration par lot comme par la console admin.
+  app.patch('/api/admin/products/:id/photo-labels', requireAuth('admin'), async (req, res, next) => {
+    try {
+      const input = PhotoLabelsUpdateSchema.parse(req.body);
+      const product = await store.setProductPhotoLabels(
+        req.params.id,
+        input.photoLabels,
+        req.actorLabel
+      );
+      res.json({ product });
     } catch (err) {
       next(err);
     }

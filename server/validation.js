@@ -26,6 +26,12 @@ const wavePhoneSchema = z
 /** Libellés des trois vues d'un article (trois variantes de coloris). */
 const photoLabelsSchema = z.array(z.string().trim().max(40)).max(3).optional();
 
+// Mise à jour des libellés de coloris seule (route dédiée) : le tableau est
+// obligatoire ici, une liste vide signifiant « effacer les trois libellés ».
+export const PhotoLabelsUpdateSchema = z.object({
+  photoLabels: z.array(z.string().trim().max(40, 'Libellé de coloris trop long (40 caractères maximum).')).max(3),
+});
+
 
 export const OrderItemInputSchema = z.object({
   productId: z.string().trim().min(1).max(120),
