@@ -66,6 +66,11 @@ import {
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, '..');
 
+// Origine publique canonique : un sitemap ne peut contenir que des URL
+// absolues. PUBLIC_ORIGIN l'emporte (aperçus Vercel, préproduction), sinon le
+// domaine de production — le même que SITE_URL côté boutique (src/lib/seo.js).
+const SITE_ORIGIN = String(process.env.PUBLIC_ORIGIN || 'https://perokado.com').replace(/\/+$/, '');
+
 function extractToken(req) {
   const auth = req.headers.authorization || '';
   if (auth.startsWith('Bearer ')) {
@@ -1012,6 +1017,65 @@ export function createApp({ store, production = false, serveStatic = false } = {
       }
       res.setHeader('Cache-Control', 'no-store, max-age=0');
       res.json(shop);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // ---------------------------------------------------------------------------
+  // SITEMAP MARKETPLACE (dynamique). Les articles et les boutiques des
+  // commerçants partenaires apparaissent et disparaissent au fil des
+  // inscriptions et de la modération : ils ne peuvent pas vivre dans le
+  // /sitemap.xml statique généré au build. Ce second sitemap, référencé par
+  // robots.txt, permet à Google d'indexer chaque fiche partenaire et chaque
+  // boutique — donc d'apporter des clients aux commerçants sans publicité.
+  // ---------------------------------------------------------------------------
+  app.get('/sitemap-marketplace.xml', async (_req, res, next) => {
+    try {
+      const settings = await store.getSettings();
+      const enabled = settings?.marketplaceEnabled !== false;
+      const [vendors, products] = enabled
+        ? await Promise.all([
+            store.listMarketplaceVendors().catch(() => []),
+            store.listMarketplaceProducts({ limit: 500 }).catch(() => []),
+          ])
+        : [[], []];
+
+      const escape = (value) =>
+        String(value ?? '').replace(/[<>&'"]/g, (c) =>
+          ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' })[c]
+        );
+      const entries = [
+        { loc: `${SITE_ORIGIN}/marketplace`, changefreq: 'daily', priority: '0.9' },
+        ...vendors
+          .filter((v) => v?.slug)
+          .map((v) => ({
+            loc: `${SITE_ORIGIN}/boutique/${encodeURIComponent(v.slug)}`,
+            changefreq: 'daily',
+            priority: '0.7',
+          })),
+        ...products
+          .filter((p) => p?.slug)
+          .map((p) => ({
+            loc: `${SITE_ORIGIN}/produit/${encodeURIComponent(p.slug)}`,
+            changefreq: 'daily',
+            priority: '0.8',
+          })),
+      ];
+      const xml =
+        '<?xml version="1.0" encoding="UTF-8"?>\n' +
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+        entries
+          .map(
+            (e) =>
+              `  <url>\n    <loc>${escape(e.loc)}</loc>\n    <changefreq>${e.changefreq}</changefreq>\n    <priority>${e.priority}</priority>\n  </url>`
+          )
+          .join('\n') +
+        '\n</urlset>\n';
+
+      res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+      res.setHeader('Cache-Control', 'public, max-age=3600, stale-while-revalidate=86400');
+      res.send(xml);
     } catch (err) {
       next(err);
     }

@@ -33,6 +33,8 @@ import {
   buildBreadcrumbSchema,
   buildStoreItemListSchema,
   injectJsonLd,
+  buildRouteMeta,
+  applyRouteMeta,
 } from './lib/seo.js';
 import { Header } from './components/Header.jsx';
 import { Hero } from './components/Hero.jsx';
@@ -42,6 +44,7 @@ import { OrderTrackerModal } from './components/OrderTrackerModal.jsx';
 import { Footer } from './components/Footer.jsx';
 import { CityPage } from './components/CityPage.jsx';
 import { MarketplacePage } from './components/MarketplacePage.jsx';
+import { NotFoundPage } from './components/NotFoundPage.jsx';
 import {
   CookieConsentBanner,
   LegalModal,
@@ -224,7 +227,8 @@ export default function App() {
         { name: selectedProduct.name, url: productPath(selectedProduct.slug || selectedProduct.id) },
       ])
     );
-    document.title = `${selectedProduct.name} — ${formatFcfa(selectedProduct.price)} | Pèrôkadô Daloa`;
+    // Le titre, la description, l'URL canonique et les balises Open Graph de la
+    // fiche sont publiés par applyRouteMeta (effet centralisé plus bas).
   }, [selectedProduct]);
 
   // SEO : liste des produits de la page d'accueil (ItemList)
@@ -236,21 +240,69 @@ export default function App() {
     );
   }, [route.name, catalogData.products, catalogData.categories]);
 
-  // SEO : titres dédiés aux pages Marketplace (vitrine + boutique partenaire).
-  // Le titre d'origine (accueil/rayons) est restauré en quittant ces pages.
+  // ---------------------------------------------------------------------------
+  // SEO PAR ROUTE : titre, description, URL canonique, Open Graph et robots.
+  // La boutique est une application servie par une coquille HTML unique : sans
+  // ces balises propres à chaque URL, toutes les fiches produit, tous les
+  // rayons et toutes les boutiques partenaires héritent du <link canonical> de
+  // l'accueil et sont traités comme des doublons (donc désindexés par Google).
+  // Une URL inconnue, une fiche retirée de la vente ou un rayon inexistant
+  // affichent une vraie page introuvable, marquée noindex.
+  // ---------------------------------------------------------------------------
+  const routeContext = React.useMemo(() => {
+    const categories = catalogData.categories || CATEGORIES;
+    const city = route.name === 'ville' ? getCity(route.param) : null;
+    const rawCategory =
+      route.name === 'rayon' ? categories.find((c) => c.id === route.param) || null : null;
+    const category = rawCategory
+      ? {
+          ...rawCategory,
+          count: catalogData.products.filter((p) => p.category === rawCategory.id).length,
+        }
+      : null;
+    // Une boutique partenaire sans article approuvé reste une page valide :
+    // MarketplacePage gère lui-même le cas « boutique inconnue ».
+    const shop =
+      route.name === 'boutique'
+        ? catalogData.products.find((p) => p.vendor?.slug === route.param)?.vendor || null
+        : null;
+    // Une fiche créée dans /gestion n'existe pas dans le bundle statique :
+    // attendre la fin du chargement du catalogue vivant avant de conclure à une
+    // page introuvable, sinon un 404 clignote à l'ouverture d'une fiche valide.
+    const productMissing =
+      route.name === 'product' && !selectedProduct && catalogData.loading === false;
+    const missing =
+      route.name === 'notFound' ||
+      productMissing ||
+      (route.name === 'rayon' && route.param !== 'all' && !category) ||
+      (route.name === 'ville' && !city);
+    return { city, category, shop, missing };
+  }, [route, catalogData.products, catalogData.categories, catalogData.loading, selectedProduct]);
+
   React.useEffect(() => {
-    if (route.name === 'marketplace') {
-      document.title =
-        'Marché des vendeurs — Commerçants partenaires | Marketplace Pèrokadô Daloa';
-    } else if (route.name === 'boutique') {
-      const shop = catalogData.products.find((p) => p.vendor?.slug === route.param)?.vendor;
-      document.title = shop?.shopName
-        ? `${shop.shopName} — Boutique partenaire | Marketplace Pèrokadô`
-        : 'Boutique partenaire | Marketplace Pèrokadô Daloa';
-    } else if (!selectedProduct) {
-      document.title = DEFAULT_DOCUMENT_TITLE;
+    const vendorSlugs = new Set();
+    let partnerCount = 0;
+    for (const p of catalogData.products) {
+      if (p.vendorId) {
+        partnerCount += 1;
+        if (p.vendor?.slug) vendorSlugs.add(p.vendor.slug);
+      }
     }
-  }, [route.name, route.param, catalogData.products, selectedProduct]);
+    applyRouteMeta(
+      buildRouteMeta({
+        route: routeContext.missing
+          ? { name: 'notFound', param: route.param || (typeof window !== 'undefined' ? window.location.pathname : '/') }
+          : route,
+        product: selectedProduct,
+        city: routeContext.city,
+        category: routeContext.category,
+        shop: routeContext.shop,
+        productCount: catalogData.products.length,
+        partnerCount,
+        vendorCount: vendorSlugs.size,
+      })
+    );
+  }, [route, routeContext, selectedProduct, catalogData.products]);
 
   React.useEffect(() => {
     try {
@@ -405,8 +457,9 @@ export default function App() {
     setVisibleCount(PAGE_SIZE);
   }, [activeCategory, priceRangeId, onlyInStock, onlyPromos, onlyFavorites, searchQuery, sortBy]);
 
-  const showHero = route.name === 'home' && !searchQuery.trim() && !onlyFavorites;
-  const currentCity = route.name === 'ville' ? getCity(route.param) : null;
+  const isNotFound = routeContext.missing;
+  const showHero = !isNotFound && route.name === 'home' && !searchQuery.trim() && !onlyFavorites;
+  const currentCity = routeContext.city;
 
   return (
     <div className="min-h-screen flex flex-col bg-[#EAEDED] text-[#0F1111]">
@@ -463,7 +516,7 @@ export default function App() {
       )}
 
       {/* PAGE VILLE : /ville/:slug — contenu local SEO + sélection produits */}
-      {route.name === 'ville' && currentCity && (
+      {!isNotFound && route.name === 'ville' && currentCity && (
         <CityPage
           city={currentCity}
           products={catalogData.products}
@@ -477,7 +530,7 @@ export default function App() {
           (boutique d'un commerçant partenaire). Les articles partenaires sont
           déjà dans le catalogue chargé depuis /api/catalog : même panier,
           même livraison et même paiement Wave que les articles Pèrokadô. */}
-      {(route.name === 'marketplace' || route.name === 'boutique') && (
+      {!isNotFound && (route.name === 'marketplace' || route.name === 'boutique') && (
         <MarketplacePage
           products={catalogData.products}
           categories={catalogData.categories}
@@ -492,11 +545,27 @@ export default function App() {
         />
       )}
 
+      {/* PAGE INTROUVABLE (404) : URL inconnue, fiche retirée de la vente,
+          rayon ou ville inexistant. Jamais le catalogue à la place — ce serait
+          du contenu dupliqué pour Google et une impasse pour le client. */}
+      {isNotFound && (
+        <NotFoundPage
+          path={typeof window !== 'undefined' ? window.location.pathname : '/'}
+          products={catalogData.products}
+          categories={catalogData.categories || CATEGORIES}
+          whatsappNumber={catalogData.settings.whatsappNumber}
+          onOpenTrack={() => setTrackOpen(true)}
+        />
+      )}
+
       {/* SECTION CATALOGUE STYLE AMAZON : COLONNE FILTRES À GAUCHE + GRILLE 4 COLONNES */}
       <main
         id="catalogue"
         className={`flex-1 max-w-[1500px] w-full mx-auto px-2 sm:px-6 pt-4 sm:pt-6 pb-10 ${
-          route.name === 'ville' || route.name === 'marketplace' || route.name === 'boutique'
+          isNotFound ||
+          route.name === 'ville' ||
+          route.name === 'marketplace' ||
+          route.name === 'boutique'
             ? 'hidden'
             : ''
         }`}

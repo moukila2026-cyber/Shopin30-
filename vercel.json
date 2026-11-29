@@ -40,6 +40,10 @@
       "destination": "/api"
     },
     {
+      "source": "/sitemap-marketplace.xml",
+      "destination": "/api"
+    },
+    {
       "source": "/admin",
       "destination": "/admin.html"
     },

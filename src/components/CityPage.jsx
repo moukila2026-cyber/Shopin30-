@@ -16,18 +16,15 @@ export function CityPage({ city, products, onOpenProduct, onSelectCategory, cate
     return (picks.length >= 8 ? picks : list).slice(0, 8);
   }, [products]);
 
+  // Le titre, la description, l'URL canonique et les balises Open Graph de la
+  // page ville sont publiés par applyRouteMeta dans App.jsx (source unique).
   React.useEffect(() => {
-    document.title = `${city.title} | Pèrôkadô`;
-    const meta = document.querySelector('meta[name="description"]');
-    if (meta) meta.setAttribute('content', city.intro.slice(0, 158));
     document.getElementById('pkd-jsonld-ville')?.remove();
     injectJsonLd('pkd-jsonld-ville', buildBreadcrumbSchema([
       { name: 'Accueil', url: '/' },
       { name: 'Villes desservies', url: '/' },
       { name: city.name, url: cityPath(city.slug) },
     ]));
-    const canonical = document.querySelector('link[rel="canonical"]');
-    if (canonical) canonical.setAttribute('href', `https://perokado.com${cityPath(city.slug)}`);
   }, [city]);
 
   return (

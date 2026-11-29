@@ -1533,6 +1533,39 @@ export function createStore(adapterPromiseOrInstance) {
         ]);
       }
 
+      // -------------------------------------------------------------------
+      // Répartition de la remise promo sur chaque ligne (méthode du plus fort
+      // reste, au franc près). Indispensable à la Marketplace : la commission
+      // de 10 % et la part du vendeur (90 %) doivent porter sur le montant
+      // RÉELLEMENT payé par le client. Sans cette répartition, une promotion
+      // Pèrokadô était intégralement absorbée par la plateforme sur les
+      // articles partenaires (le vendeur était payé sur le prix avant remise).
+      // -------------------------------------------------------------------
+      if (discountAmount > 0 && subtotal > 0 && orderItems.length > 0) {
+        const shares = orderItems.map((item) => {
+          const exact = (item.lineTotal * discountAmount) / subtotal;
+          return { item, exact, share: Math.floor(exact) };
+        });
+        let rest = discountAmount - shares.reduce((acc, s) => acc + s.share, 0);
+        // Les centimes restants vont aux lignes les plus lésées par l'arrondi.
+        shares.sort((a, b) => b.exact - Math.floor(b.exact) - (a.exact - Math.floor(a.exact)));
+        for (const s of shares) {
+          if (rest <= 0) break;
+          s.share += 1;
+          rest -= 1;
+        }
+        for (const s of shares) {
+          s.item.discountShare = s.share;
+          s.item.netLineTotal = s.item.lineTotal - s.share;
+        }
+      }
+      for (const item of orderItems) {
+        if (item.discountShare === undefined) {
+          item.discountShare = 0;
+          item.netLineTotal = item.lineTotal;
+        }
+      }
+
       const netSubtotal = Math.max(0, subtotal - discountAmount);
       // Aucune livraison gratuite : tarif standard (1000/1500/2000 F) ou tarif Produit Lourd (2500 F Daloa / 5000 F hors Daloa)
       const deliveryFee = computeZoneDeliveryFee(zone, {
@@ -1589,12 +1622,16 @@ export function createStore(adapterPromiseOrInstance) {
       // MARKETPLACE : journaliser la commission de chaque ligne partenaire.
       // La plateforme garde sa commission, le vendeur voit immédiatement ce
       // qui lui revient (statut « pending », puis « due » à la livraison).
+      // L'assiette est le montant NET réellement encaissé sur la ligne
+      // (netLineTotal = lineTotal − part de remise promo) : une promotion
+      // Pèrokadô n'est donc jamais payée par le commerçant partenaire, et
+      // jamais absorbée deux fois par la plateforme.
       // ---------------------------------------------------------------------
       for (const item of orderItems) {
         if (!item.vendorId) continue;
         const vendor = vendorMap.get(item.vendorId);
         const split = computeCommissionSplit(
-          item.lineTotal,
+          Number(item.netLineTotal ?? item.lineTotal),
           vendor?.commission_bps ?? MARKETPLACE_COMMISSION_BPS
         );
         await tx.query(
