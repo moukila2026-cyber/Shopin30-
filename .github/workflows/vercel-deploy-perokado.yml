@@ -136,27 +136,34 @@ jobs:
           print(texte[:110])
           PY
 
-          # Le jeton est sondé AVANT de tenter quoi que ce soit : un jeton expiré ou
-          # révoqué est la seule panne qui bloque perokado.com sans laisser de trace.
+          # Un secret absent est la seule condition qui interrompt ici : sans jeton il
+          # n'y a rien à tenter.
           if [ -z "${VERCEL_TOKEN:-}" ]; then
             publier error "deploiement-perokado-jeton" "secret VERCEL_TOKEN absent du depot — ajoutez-le dans Settings > Secrets"
             echo "::error title=Secret manquant::Ajoutez le secret VERCEL_TOKEN (Settings → Secrets and variables → Actions). Token à créer sur https://vercel.com/account/tokens"
             exit 1
           fi
-
-          echo "→ Sonde du jeton Vercel (GET /v2/user)"
-          code=$(curl -sS -o /tmp/utilisateur.json -w '%{http_code}' \
-            "${api}/v2/user?teamId=${VERCEL_TEAM_ID}" \
+          
+          # Sonde du jeton : on lit LE PROJET, pas /v2/user. /v2/user est un point
+          # d'entrée utilisateur ; un jeton porté sur l'équipe — le cas normal pour un
+          # secret de dépôt — y répond « 404 not_found — User not found » alors qu'il
+          # déploie très bien. Sondé sur /v2/user, ce pas s'arrêtait donc sur un faux
+          # positif sans jamais tenter la création. La sonde ne fait plus qu'informer :
+          # elle publie son résultat et laisse la création décider, seule opération qui
+          # compte. En cas de refus, les deux codes sont publiés côte à côte, ce qui
+          # distingue un jeton mort, un projet invisible et un quota de build.
+          echo "→ Sonde du jeton Vercel (GET /v9/projects/perokado)"
+          code_sonde=$(curl -sS -o /tmp/projet.json -w '%{http_code}' \
+            "${api}/v9/projects/${VERCEL_PROJECT_ID}?teamId=${VERCEL_TEAM_ID}" \
             -H "Authorization: Bearer ${VERCEL_TOKEN}" || echo 000)
-          if [ "$code" != 200 ]; then
-            raison=$(python3 /tmp/lis_erreur.py /tmp/utilisateur.json)
-            publier error "deploiement-perokado-jeton" "jeton Vercel refuse HTTP $code — ${raison:-reponse illisible} — remplacez le secret"
-            echo "::error title=Jeton Vercel refusé (HTTP $code)::${raison} — perokado.com ne peut PAS être redéployé. Créez un nouveau token sur https://vercel.com/account/tokens (scope Full Access), puis remplacez le secret VERCEL_TOKEN du dépôt : Settings → Secrets and variables → Actions. Ne collez jamais le token dans une issue ou un commentaire."
-            exit 1
+          raison_sonde=$(python3 /tmp/lis_erreur.py /tmp/projet.json 2>/dev/null || true)
+          if [ "$code_sonde" = 200 ]; then
+            publier success "deploiement-perokado-jeton" "jeton accepte — projet perokado lisible (HTTP 200)"
+            echo "✅ Jeton accepté : le projet perokado est lisible"
+          else
+            publier error "deploiement-perokado-jeton" "jeton refuse sur le projet — HTTP $code_sonde ${raison_sonde:-reponse illisible}"
+            echo "⚠️ Jeton refusé sur la lecture du projet (HTTP $code_sonde) : ${raison_sonde} — la création est tentée quand même"
           fi
-          compte=$(python3 -c "import json;d=json.load(open('/tmp/utilisateur.json'));u=d.get('user') or {};print(u.get('username') or u.get('email') or '')" 2>/dev/null || true)
-          publier success "deploiement-perokado-jeton" "jeton Vercel accepte (HTTP 200, compte ${compte:-inconnu})"
-          echo "✅ Jeton accepté (compte ${compte:-inconnu})"
 
           # Recherche d'un déploiement déjà créé pour ce commit : ce workflow est le
           # seul canal de perokado, mais un run relancé ne doit pas consommer un
@@ -223,7 +230,11 @@ jobs:
             fi
             if [ -z "$dep_id" ]; then
               publier error "deploiement-perokado" "creation refusee HTTP ${code:-000} — ${raison:-reponse illisible}"
-              echo "::error title=Déploiement refusé par Vercel (HTTP ${code:-000})::${raison:-réponse illisible} — perokado.com reste sur la version précédente. Réponse brute : $(head -c 300 /tmp/creation.json | tr '\n' ' ')"
+              if [ "$code_sonde" != 200 ]; then
+                echo "::error title=Jeton Vercel inutilisable (projet HTTP $code_sonde, création HTTP ${code:-000})::${raison:-réponse illisible} — perokado.com ne peut PAS être redéployé. Créez un nouveau token sur https://vercel.com/account/tokens (scope Full Access, équipe moukila), puis remplacez le secret VERCEL_TOKEN du dépôt : Settings → Secrets and variables → Actions. Ne collez jamais le token dans une issue ou un commentaire."
+              else
+                echo "::error title=Création refusée (HTTP ${code:-000}) alors que le jeton lit le projet::${raison:-réponse illisible} — perokado.com reste sur la version précédente. Le jeton est valide : la cause est ailleurs (quota de build, droits de déploiement, payload). Réponse brute : $(head -c 300 /tmp/creation.json | tr '\n' ' ')"
+              fi
               exit 1
             fi
             echo "✅ Déploiement obtenu (HTTP ${code:-?}) : $dep_id"
