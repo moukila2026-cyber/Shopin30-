@@ -2,6 +2,8 @@ User-agent: *
 Allow: /
 Disallow: /gestion
 Disallow: /admin
+Disallow: /vendeur
 Disallow: /api/admin
+Disallow: /api/vendor
 
 Sitemap: https://perokado.com/sitemap.xml

@@ -36,6 +36,10 @@ export const CATEGORIES = [
   { id: 'high-tech', label: 'Google TV, Audio, High-Tech & Téléphonie', shortLabel: 'TV, Son & High-Tech' },
   { id: 'mode', label: 'Mode & Accessoires', shortLabel: 'Mode' },
   { id: 'beaute-cadeaux', label: 'Beauté, Parfums & Cadeaux', shortLabel: 'Beauté & Cadeaux' },
+  // Rayon ouvert aux commerçants de la Marketplace (vendeurs partenaires) :
+  // alimentation, produits frais, épicerie, mèches et perruques y ont aussi
+  // leur place via « Beauté & Cadeaux ».
+  { id: 'alimentation', label: 'Alimentation, Produits frais & Épicerie du Marché', shortLabel: 'Alimentation & Marché' },
 ];
 
 export const DELIVERY_ZONES = [

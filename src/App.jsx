@@ -41,6 +41,7 @@ import { CartDrawer } from './components/CartDrawer.jsx';
 import { OrderTrackerModal } from './components/OrderTrackerModal.jsx';
 import { Footer } from './components/Footer.jsx';
 import { CityPage } from './components/CityPage.jsx';
+import { MarketplacePage } from './components/MarketplacePage.jsx';
 import {
   CookieConsentBanner,
   LegalModal,
@@ -52,6 +53,11 @@ const CART_STORAGE_KEY = 'pkd_cart_v1';
 const FAV_STORAGE_KEY = 'pkd_favs_v1';
 const ZONE_STORAGE_KEY = 'pkd_zone_v1';
 const PAGE_SIZE = 24;
+
+// Titre d'origine de la boutique (index.html) : restauré quand on quitte une
+// page Marketplace ou une fiche produit, pour ne pas laisser un titre périmé.
+const DEFAULT_DOCUMENT_TITLE =
+  'Pèrôkadô : Boutique en ligne à Daloa, Issia, Vavoua & Côte d’Ivoire — High-Tech, Mode, Beauté, Maison';
 
 const PRICE_RANGES = [
   { id: 'all', label: 'Tous les prix', min: 0, max: Infinity },
@@ -229,6 +235,22 @@ export default function App() {
       buildStoreItemListSchema(catalogData.products, catalogData.categories)
     );
   }, [route.name, catalogData.products, catalogData.categories]);
+
+  // SEO : titres dédiés aux pages Marketplace (vitrine + boutique partenaire).
+  // Le titre d'origine (accueil/rayons) est restauré en quittant ces pages.
+  React.useEffect(() => {
+    if (route.name === 'marketplace') {
+      document.title =
+        'Marché des vendeurs — Commerçants partenaires | Marketplace Pèrokadô Daloa';
+    } else if (route.name === 'boutique') {
+      const shop = catalogData.products.find((p) => p.vendor?.slug === route.param)?.vendor;
+      document.title = shop?.shopName
+        ? `${shop.shopName} — Boutique partenaire | Marketplace Pèrokadô`
+        : 'Boutique partenaire | Marketplace Pèrokadô Daloa';
+    } else if (!selectedProduct) {
+      document.title = DEFAULT_DOCUMENT_TITLE;
+    }
+  }, [route.name, route.param, catalogData.products, selectedProduct]);
 
   React.useEffect(() => {
     try {
@@ -451,11 +473,32 @@ export default function App() {
         />
       )}
 
+      {/* MARCHÉ DES VENDEURS : /marketplace (vitrine) et /boutique/:slug
+          (boutique d'un commerçant partenaire). Les articles partenaires sont
+          déjà dans le catalogue chargé depuis /api/catalog : même panier,
+          même livraison et même paiement Wave que les articles Pèrokadô. */}
+      {(route.name === 'marketplace' || route.name === 'boutique') && (
+        <MarketplacePage
+          products={catalogData.products}
+          categories={catalogData.categories}
+          shopSlug={route.name === 'boutique' ? route.param : null}
+          selectedZone={selectedZone}
+          favorites={favorites}
+          cartQtyMap={cartQtyMap}
+          onToggleFavorite={handleToggleFavorite}
+          onAddToCart={handleAddToCart}
+          onBuyNow={handleBuyNow}
+          onOpenDetail={openProduct}
+        />
+      )}
+
       {/* SECTION CATALOGUE STYLE AMAZON : COLONNE FILTRES À GAUCHE + GRILLE 4 COLONNES */}
       <main
         id="catalogue"
         className={`flex-1 max-w-[1500px] w-full mx-auto px-2 sm:px-6 pt-4 sm:pt-6 pb-10 ${
-          route.name === 'ville' ? 'hidden' : ''
+          route.name === 'ville' || route.name === 'marketplace' || route.name === 'boutique'
+            ? 'hidden'
+            : ''
         }`}
       >
         {/* Bandeau info si la base de production Vercel attend encore DATABASE_URL */}

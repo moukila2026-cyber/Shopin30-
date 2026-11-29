@@ -15,7 +15,7 @@
       "headers": [{ "key": "Cache-Control", "value": "no-cache, max-age=0, must-revalidate" }]
     },
     {
-      "source": "/(admin|gestion)(.*)",
+      "source": "/(admin|gestion|vendeur)(.*)",
       "headers": [
         { "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" },
         { "key": "Referrer-Policy", "value": "same-origin" }
@@ -56,7 +56,15 @@
       "destination": "/admin.html"
     },
     {
-      "source": "/((?!api/|admin\\.html).*)",
+      "source": "/vendeur",
+      "destination": "/vendor.html"
+    },
+    {
+      "source": "/vendeur/:path*",
+      "destination": "/vendor.html"
+    },
+    {
+      "source": "/((?!api/|admin\\.html|vendor\\.html).*)",
       "destination": "/index.html"
     }
   ]

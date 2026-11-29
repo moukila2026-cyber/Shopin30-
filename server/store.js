@@ -29,9 +29,12 @@ import {
   generateAgentCode,
   generateOrderReference,
   generateTrackingToken,
+  hashPassword,
   hashSecret,
   timingSafeEqualStr,
+  verifyPassword,
 } from './security.js';
+import { MARKETPLACE_COMMISSION_BPS } from './validation.js';
 
 export class BusinessError extends Error {
   constructor(message, status = 400, code = 'BUSINESS_ERROR') {
@@ -197,6 +200,132 @@ function mapProductRow(row) {
     staticImageUrl: row.image_url || '/images/products/placeholder.svg',
     hasUploadedPhoto: hasPhoto,
     updatedAt: row.updated_at,
+    // Marketplace : null pour les articles de la maison Pèrokadô, sinon la
+    // boutique partenaire qui vend l'article (affiché « Vendu par … »).
+    vendorId: row.vendor_id || null,
+    vendorStatus: row.vendor_status || 'approved',
+    vendor: row.vendor_id
+      ? {
+          id: row.vendor_id,
+          shopName: row.vendor_shop_name || '',
+          slug: row.vendor_slug || '',
+          city: row.vendor_city || '',
+          commissionBps:
+            row.vendor_commission_bps != null ? Number(row.vendor_commission_bps) : MARKETPLACE_COMMISSION_BPS,
+        }
+      : null,
+  };
+}
+
+/**
+ * Colonnes vendeurs à joindre à chaque lecture de products : la boutique
+ * partenaire est affichée sur la fiche et sert au calcul de la commission.
+ */
+// -----------------------------------------------------------------------------
+// MARKETPLACE — Vendeurs partenaires
+// -----------------------------------------------------------------------------
+
+/** Colonnes vendeurs jointes à chaque lecture de `products`. */
+const PRODUCT_VENDOR_JOIN = `LEFT JOIN vendors v ON v.id = p.vendor_id`;
+
+const PRODUCT_VENDOR_COLUMNS = `p.*,
+  v.shop_name AS vendor_shop_name,
+  v.slug AS vendor_slug,
+  v.city AS vendor_city,
+  v.status AS vendor_account_status,
+  v.commission_bps AS vendor_commission_bps`;
+
+/**
+ * Visibilité publique d'un article : les produits de la maison Pèrokadô
+ * (vendor_id NULL) suivent uniquement `active` ; ceux d'un partenaire exigent
+ * en plus une modération approuvée et un compte vendeur actif (une suspension
+ * masque instantanément toute la boutique).
+ */
+const PUBLIC_PRODUCT_CLAUSE = `(p.vendor_id IS NULL OR (p.vendor_status = 'approved' AND v.status = 'active'))`;
+
+/** Commission plateforme bornée entre 0 % et 50 % (défaut : 10 % = 1000 pb). */
+export function clampCommissionBps(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return MARKETPLACE_COMMISSION_BPS;
+  return Math.min(5000, Math.max(0, Math.round(n)));
+}
+
+/**
+ * Répartition d'un montant vendu : la plateforme garde la commission, le
+ * vendeur reçoit le reste. L'arrondi se fait sur la commission afin que
+ * commission + reversement = montant brut au franc près (jamais de perte).
+ */
+export function computeCommissionSplit(grossAmount, commissionBps) {
+  const gross = Math.max(0, Math.round(Number(grossAmount) || 0));
+  const bps = Math.min(5000, Math.max(0, Math.round(Number(commissionBps) || 0)));
+  const commission = Math.round((gross * bps) / 10000);
+  return { gross, commissionBps: bps, commission, vendorAmount: gross - commission };
+}
+
+function mapVendorRow(row, stats = {}) {
+  return {
+    id: row.id,
+    shopName: row.shop_name,
+    slug: row.slug,
+    ownerName: row.owner_name || '',
+    phone: row.phone,
+    phoneNorm: row.phone_norm,
+    email: row.email || '',
+    city: row.city || '',
+    country: row.country || 'CI',
+    description: row.description || '',
+    logoUrl: row.logo_url || '',
+    payoutPhone: row.payout_phone || '',
+    commissionBps: Number(row.commission_bps ?? MARKETPLACE_COMMISSION_BPS),
+    commissionPercent: Math.round(Number(row.commission_bps ?? MARKETPLACE_COMMISSION_BPS) / 100) / 100,
+    status: row.status,
+    approvedAt: row.approved_at || null,
+    lastLoginAt: row.last_login_at || null,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    ...stats,
+  };
+}
+
+/**
+ * Rattache les informations de la boutique à un article mappé depuis une
+ * écriture (INSERT/UPDATE sans jointure) : l'Espace vendeur affiche ainsi le
+ * nom de la boutique et le taux de commission sans requête supplémentaire.
+ */
+function withVendorInfo(product, vendor) {
+  if (!vendor || !product) return product;
+  return {
+    ...product,
+    vendorId: vendor.id,
+    vendor: {
+      id: vendor.id,
+      shopName: vendor.shopName,
+      slug: vendor.slug,
+      city: vendor.city,
+      commissionBps: vendor.commissionBps,
+    },
+  };
+}
+
+function mapPayoutRow(row) {
+  return {
+    id: Number(row.id),
+    vendorId: row.vendor_id,
+    vendorShopName: row.vendor_shop_name || '',
+    orderReference: row.order_reference,
+    orderStatus: row.order_status || '',
+    customerName: row.customer_name || '',
+    customerPhone: row.customer_phone || '',
+    productId: row.product_id || '',
+    productName: row.product_name || '',
+    quantity: Number(row.quantity),
+    grossAmount: Number(row.gross_amount),
+    commissionBps: Number(row.commission_bps),
+    commissionAmount: Number(row.commission_amount),
+    vendorAmount: Number(row.vendor_amount),
+    status: row.status,
+    paidAt: row.paid_at || null,
+    createdAt: row.created_at,
   };
 }
 
@@ -947,6 +1076,10 @@ export function createStore(adapterPromiseOrInstance) {
           : 'Livraison Daloa Commune 1 000 F · Périphérie 1 500 F · Expédition dès 2 000 F · Paiement Wave Côte d’Ivoire uniquement',
       storeOpen: stored.storeOpen !== false,
       deliveryZones: storedZones.length > 0 ? storedZones : DELIVERY_ZONES,
+      // Marketplace des commerçants partenaires
+      marketplaceEnabled: stored.marketplaceEnabled !== false,
+      marketplaceAutoApproveVendors: stored.marketplaceAutoApproveVendors !== false,
+      marketplaceCommissionBps: clampCommissionBps(stored.marketplaceCommissionBps),
     };
   }
 
@@ -958,6 +1091,14 @@ export function createStore(adapterPromiseOrInstance) {
       ...patch,
       freeShippingThreshold: 0,
       whatsappNumber: normalizeIvorianPhone(patch.whatsappNumber || current.whatsappNumber),
+      marketplaceEnabled: patch.marketplaceEnabled !== undefined ? patch.marketplaceEnabled !== false : current.marketplaceEnabled,
+      marketplaceAutoApproveVendors:
+        patch.marketplaceAutoApproveVendors !== undefined
+          ? patch.marketplaceAutoApproveVendors !== false
+          : current.marketplaceAutoApproveVendors,
+      marketplaceCommissionBps: clampCommissionBps(
+        patch.marketplaceCommissionBps ?? current.marketplaceCommissionBps
+      ),
     };
     await db.query(
       `INSERT INTO store_settings (key, value, updated_at)
@@ -980,7 +1121,10 @@ export function createStore(adapterPromiseOrInstance) {
   async function listPublicProducts() {
     const db = await ensureReady();
     const { rows } = await db.query(
-      `SELECT * FROM products WHERE active = TRUE ORDER BY featured DESC, created_at ASC`
+      `SELECT ${PRODUCT_VENDOR_COLUMNS}
+       FROM products p ${PRODUCT_VENDOR_JOIN}
+       WHERE p.active = TRUE AND ${PUBLIC_PRODUCT_CLAUSE}
+       ORDER BY p.featured DESC, p.created_at ASC`
     );
     return rows.map(mapProductRow);
   }
@@ -988,7 +1132,9 @@ export function createStore(adapterPromiseOrInstance) {
   async function listAllProducts() {
     const db = await ensureReady();
     const { rows } = await db.query(
-      `SELECT * FROM products ORDER BY active DESC, featured DESC, created_at ASC`
+      `SELECT ${PRODUCT_VENDOR_COLUMNS}
+       FROM products p ${PRODUCT_VENDOR_JOIN}
+       ORDER BY p.active DESC, p.featured DESC, p.created_at ASC`
     );
     return rows.map(mapProductRow);
   }
@@ -1287,6 +1433,20 @@ export function createStore(adapterPromiseOrInstance) {
       );
       const prodMap = new Map(prodRows.map((r) => [r.id, r]));
 
+      // Marketplace : charger les boutiques partenaires concernées par ce
+      // panier (taux de commission + statut du compte) en une seule requête.
+      const vendorIdsInCart = Array.from(
+        new Set(prodRows.map((r) => r.vendor_id).filter(Boolean))
+      );
+      const vendorMap = new Map();
+      if (vendorIdsInCart.length > 0) {
+        const { rows: vendorRows } = await tx.query(
+          `SELECT id, shop_name, commission_bps, status FROM vendors WHERE id = ANY($1::text[])`,
+          [vendorIdsInCart]
+        );
+        for (const v of vendorRows) vendorMap.set(v.id, v);
+      }
+
       let subtotal = 0;
       let hasHeavyItem = false;
       const orderItems = [];
@@ -1299,6 +1459,20 @@ export function createStore(adapterPromiseOrInstance) {
             409,
             'PRODUCT_UNAVAILABLE'
           );
+        }
+
+        // Un article partenaire n'est vendable que si sa boutique est active et
+        // l'article approuvé par la modération (suspension = retrait immédiat).
+        if (prod.vendor_id) {
+          const vendor = vendorMap.get(prod.vendor_id);
+          const approved = (prod.vendor_status || 'approved') === 'approved';
+          if (!vendor || vendor.status !== 'active' || !approved) {
+            throw new BusinessError(
+              `L’article « ${String(prod.name || '').replace(/`/g, '')} » vendu par un commerçant partenaire n’est plus disponible.`,
+              409,
+              'VENDOR_PRODUCT_UNAVAILABLE'
+            );
+          }
         }
         if (Number(prod.stock) < quantity) {
           throw new BusinessError(
@@ -1327,6 +1501,9 @@ export function createStore(adapterPromiseOrInstance) {
           quantity,
           lineTotal,
           isHeavy: prodHeavy,
+          // Marketplace : trace de la boutique partenaire pour cette ligne
+          vendorId: prod.vendor_id || null,
+          vendorShopName: prod.vendor_id ? vendorMap.get(prod.vendor_id)?.shop_name || '' : '',
         });
 
         // Décrémenter le stock atomiquement
@@ -1407,6 +1584,38 @@ export function createStore(adapterPromiseOrInstance) {
           JSON.stringify(orderItems),
         ]
       );
+
+      // ---------------------------------------------------------------------
+      // MARKETPLACE : journaliser la commission de chaque ligne partenaire.
+      // La plateforme garde sa commission, le vendeur voit immédiatement ce
+      // qui lui revient (statut « pending », puis « due » à la livraison).
+      // ---------------------------------------------------------------------
+      for (const item of orderItems) {
+        if (!item.vendorId) continue;
+        const vendor = vendorMap.get(item.vendorId);
+        const split = computeCommissionSplit(
+          item.lineTotal,
+          vendor?.commission_bps ?? MARKETPLACE_COMMISSION_BPS
+        );
+        await tx.query(
+          `INSERT INTO vendor_payouts (
+            vendor_id, order_reference, product_id, product_name, quantity,
+            gross_amount, commission_bps, commission_amount, vendor_amount, status
+          ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'pending')
+          ON CONFLICT (order_reference, product_id) DO NOTHING`,
+          [
+            item.vendorId,
+            reference,
+            item.productId,
+            item.name,
+            item.quantity,
+            split.gross,
+            split.commissionBps,
+            split.commission,
+            split.vendorAmount,
+          ]
+        );
+      }
 
       return { order: mapOrderRow(inserted[0]), duplicate: false };
     });
@@ -1691,6 +1900,22 @@ export function createStore(adapterPromiseOrInstance) {
         }
       }
 
+      // Marketplace : le reversement au vendeur devient exigible à la livraison
+      // et est annulé avec la commande (un reversement déjà payé reste payé).
+      if (nextStatus === 'delivered') {
+        await tx.query(
+          `UPDATE vendor_payouts SET status = 'due'
+           WHERE order_reference = $1 AND status IN ('pending', 'due')`,
+          [reference]
+        );
+      } else if (nextStatus === 'cancelled') {
+        await tx.query(
+          `UPDATE vendor_payouts SET status = 'cancelled'
+           WHERE order_reference = $1 AND status <> 'paid'`,
+          [reference]
+        );
+      }
+
       const { rows: updated } = await tx.query(
         `UPDATE orders SET status = $2, handled_by = $3, updated_at = NOW()
          WHERE reference = $1 RETURNING *`,
@@ -1918,6 +2143,701 @@ export function createStore(adapterPromiseOrInstance) {
     return listAgents();
   }
 
+  // ===========================================================================
+  // MARKETPLACE — Vendeurs partenaires (Espace vendeur /vendeur)
+  // ===========================================================================
+
+  /**
+   * Normalisation du numéro de connexion vendeur : format ivoirien reconnu
+   * (225XXXXXXXXXX), sinon les chiffres bruts (vendeurs d'autres pays).
+   */
+  function normalizeVendorPhone(raw) {
+    const norm = normalizeIvorianPhone(raw);
+    return norm || String(raw || '').replace(/\D/g, '');
+  }
+
+  /**
+   * Création du compte vendeur. Le slug de boutique est unique : en cas de
+   * collision, un suffixe court est ajouté (comme pour les produits).
+   */
+  async function registerVendor(input) {
+    const db = await ensureReady();
+    const settings = await getSettings();
+    if (settings.marketplaceEnabled === false) {
+      throw new BusinessError(
+        'Les inscriptions à la Marketplace sont momentanément fermées.',
+        503,
+        'MARKETPLACE_CLOSED'
+      );
+    }
+
+    const phoneNorm = normalizeVendorPhone(input.phone);
+    if (phoneNorm.length < 8) {
+      throw new BusinessError('Numéro de téléphone invalide.', 400, 'INVALID_PHONE');
+    }
+
+    const existing = await db.query(`SELECT id, status FROM vendors WHERE phone_norm = $1`, [
+      phoneNorm,
+    ]);
+    if (existing.rows.length > 0) {
+      throw new BusinessError(
+        'Ce numéro est déjà inscrit comme vendeur. Connectez-vous avec votre mot de passe.',
+        409,
+        'VENDOR_EXISTS'
+      );
+    }
+
+    const id = 'vnd_' + crypto.randomBytes(6).toString('hex');
+    const baseSlug = slugify(input.shopName) || 'boutique';
+    let slug = baseSlug;
+    for (let attempt = 0; attempt < 6; attempt++) {
+      const clash = await db.query(`SELECT 1 FROM vendors WHERE slug = $1`, [slug]);
+      if (clash.rows.length === 0) break;
+      slug = `${baseSlug}-${crypto.randomBytes(2).toString('hex')}`;
+    }
+
+    // Un compte créé alors que la modération est activée attend la validation
+    // de l'administration ; sinon le commerçant peut vendre immédiatement.
+    const status = settings.marketplaceAutoApproveVendors ? 'active' : 'pending';
+
+    await db.query(
+      `INSERT INTO vendors (
+        id, shop_name, slug, owner_name, phone, phone_norm, email, city, country,
+        description, password_hash, commission_bps, payout_phone, status, approved_at
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,${status === 'active' ? 'NOW()' : 'NULL'})`,
+      [
+        id,
+        input.shopName,
+        slug,
+        input.ownerName,
+        input.phone,
+        phoneNorm,
+        input.email || '',
+        input.city || 'Daloa',
+        (input.country || 'CI').toUpperCase().slice(0, 4),
+        input.description || '',
+        hashPassword(input.password),
+        settings.marketplaceCommissionBps,
+        normalizeVendorPhone(input.payoutPhone || input.phone || ''),
+        status,
+      ]
+    );
+    await logAudit(`vendor:${input.shopName}`, 'vendor.register', id, { status, slug });
+    return { vendor: await getVendorById(id), status };
+  }
+
+  /** Connexion vendeur : numéro de téléphone + mot de passe. */
+  async function authenticateVendor(phone, password) {
+    const db = await ensureReady();
+    const phoneNorm = normalizeVendorPhone(phone);
+    const { rows } = await db.query(`SELECT * FROM vendors WHERE phone_norm = $1`, [phoneNorm]);
+    const row = rows[0];
+    if (!row) return null;
+    if (!verifyPassword(password, row.password_hash)) return null;
+    if (row.status === 'suspended') {
+      throw new BusinessError(
+        'Votre boutique est suspendue. Contactez Pèrokadô sur WhatsApp pour la réactiver.',
+        403,
+        'VENDOR_SUSPENDED'
+      );
+    }
+    await db.query(`UPDATE vendors SET last_login_at = NOW() WHERE id = $1`, [row.id]);
+    return mapVendorRow(row);
+  }
+
+  async function getVendorById(id) {
+    const db = await ensureReady();
+    const { rows } = await db.query(`SELECT * FROM vendors WHERE id = $1`, [id]);
+    return rows[0] ? mapVendorRow(rows[0]) : null;
+  }
+
+  /** Boutique publique (page /boutique/:slug). */
+  async function getVendorBySlug(slug) {
+    const db = await ensureReady();
+    const { rows } = await db.query(`SELECT * FROM vendors WHERE slug = $1`, [
+      String(slug || '').toLowerCase(),
+    ]);
+    return rows[0] ? mapVendorRow(rows[0]) : null;
+  }
+
+  async function updateVendorProfile(vendorId, input) {
+    const db = await ensureReady();
+    const phoneNorm = normalizeVendorPhone(input.phone);
+    if (phoneNorm.length < 8) throw new BusinessError('Numéro de téléphone invalide.', 400);
+
+    const clash = await db.query(
+      `SELECT id FROM vendors WHERE phone_norm = $1 AND id <> $2`,
+      [phoneNorm, vendorId]
+    );
+    if (clash.rows.length > 0) {
+      throw new BusinessError('Ce numéro appartient déjà à une autre boutique.', 409, 'PHONE_TAKEN');
+    }
+
+    const { rows } = await db.query(
+      `UPDATE vendors SET
+        shop_name = $2, owner_name = $3, phone = $4, phone_norm = $5, email = $6,
+        city = $7, country = $8, description = $9, payout_phone = $10, updated_at = NOW()
+       WHERE id = $1 RETURNING *`,
+      [
+        vendorId,
+        input.shopName,
+        input.ownerName,
+        input.phone,
+        phoneNorm,
+        input.email || '',
+        input.city || 'Daloa',
+        (input.country || 'CI').toUpperCase().slice(0, 4),
+        input.description || '',
+        normalizeVendorPhone(input.payoutPhone || input.phone || ''),
+      ]
+    );
+    if (rows.length === 0) throw new BusinessError('Boutique introuvable.', 404);
+    await logAudit(`vendor:${rows[0].shop_name}`, 'vendor.update', vendorId, {});
+    return mapVendorRow(rows[0]);
+  }
+
+  async function changeVendorPassword(vendorId, currentPassword, newPassword) {
+    const db = await ensureReady();
+    const { rows } = await db.query(`SELECT * FROM vendors WHERE id = $1`, [vendorId]);
+    if (rows.length === 0) throw new BusinessError('Boutique introuvable.', 404);
+    if (!verifyPassword(currentPassword, rows[0].password_hash)) {
+      throw new BusinessError('Mot de passe actuel incorrect.', 403, 'BAD_PASSWORD');
+    }
+    await db.query(`UPDATE vendors SET password_hash = $2, updated_at = NOW() WHERE id = $1`, [
+      vendorId,
+      hashPassword(newPassword),
+    ]);
+    await logAudit(`vendor:${rows[0].shop_name}`, 'vendor.password_change', vendorId, {});
+    return { updated: true };
+  }
+
+  /** Administration : liste des boutiques avec leurs indicateurs. */
+  async function listVendors({ status } = {}) {
+    const db = await ensureReady();
+    const params = [];
+    let where = '';
+    if (status && status !== 'all') {
+      params.push(status);
+      where = `WHERE v.status = $1`;
+    }
+    const { rows } = await db.query(
+      `SELECT v.*,
+        (SELECT COUNT(*)::int FROM products p WHERE p.vendor_id = v.id) AS products_count,
+        (SELECT COUNT(*)::int FROM products p WHERE p.vendor_id = v.id AND p.active = TRUE AND p.vendor_status = 'approved') AS products_live,
+        (SELECT COALESCE(SUM(vp.gross_amount),0)::int FROM vendor_payouts vp WHERE vp.vendor_id = v.id AND vp.status <> 'cancelled') AS gross_total,
+        (SELECT COALESCE(SUM(vp.commission_amount),0)::int FROM vendor_payouts vp WHERE vp.vendor_id = v.id AND vp.status <> 'cancelled') AS commission_total,
+        (SELECT COALESCE(SUM(vp.vendor_amount),0)::int FROM vendor_payouts vp WHERE vp.vendor_id = v.id AND vp.status IN ('pending','due')) AS balance_due
+       FROM vendors v ${where}
+       ORDER BY v.created_at DESC
+       LIMIT 300`,
+      params
+    );
+    return rows.map((r) =>
+      mapVendorRow(r, {
+        productsCount: Number(r.products_count),
+        productsLive: Number(r.products_live),
+        grossTotal: Number(r.gross_total),
+        commissionTotal: Number(r.commission_total),
+        balanceDue: Number(r.balance_due),
+      })
+    );
+  }
+
+  /** Administration : valider / suspendre une boutique, ajuster sa commission. */
+  async function setVendorStatus(vendorId, { status, commissionBps }, actor = 'admin') {
+    const db = await ensureReady();
+    const { rows } = await db.query(`SELECT * FROM vendors WHERE id = $1 FOR UPDATE`, [vendorId]);
+    if (rows.length === 0) throw new BusinessError('Boutique introuvable.', 404);
+
+    const nextStatus = status || rows[0].status;
+    const nextBps =
+      commissionBps == null
+        ? Number(rows[0].commission_bps)
+        : Math.min(5000, Math.max(0, Math.round(Number(commissionBps))));
+
+    const { rows: updated } = await db.query(
+      `UPDATE vendors SET status = $2, commission_bps = $3,
+        approved_at = COALESCE(approved_at, ${nextStatus === 'active' ? 'NOW()' : 'NULL'}),
+        updated_at = NOW()
+       WHERE id = $1 RETURNING *`,
+      [vendorId, nextStatus, nextBps]
+    );
+
+    // Une suspension retire immédiatement tous les articles de la boutique du
+    // site ; une réactivation ne remet en ligne que les articles approuvés.
+    if (nextStatus === 'suspended') {
+      await db.query(`UPDATE products SET active = FALSE, updated_at = NOW() WHERE vendor_id = $1`, [
+        vendorId,
+      ]);
+    }
+
+    await logAudit(actor, `vendor.status.${nextStatus}`, vendorId, {
+      commissionBps: nextBps,
+      shopName: updated[0].shop_name,
+    });
+    return mapVendorRow(updated[0]);
+  }
+
+  /** Espace vendeur : ses propres articles (y compris masqués ou en attente). */
+  async function listVendorProducts(vendorId) {
+    const db = await ensureReady();
+    const { rows } = await db.query(
+      `SELECT ${PRODUCT_VENDOR_COLUMNS}
+       FROM products p ${PRODUCT_VENDOR_JOIN}
+       WHERE p.vendor_id = $1
+       ORDER BY p.created_at DESC`,
+      [vendorId]
+    );
+    return rows.map(mapProductRow);
+  }
+
+  /**
+   * Création / modification d'un article par son vendeur. La propriété est
+   * vérifiée en base : un vendeur ne peut jamais toucher aux articles d'un
+   * autre vendeur ni à ceux de la maison Pèrokadô.
+   */
+  async function saveVendorProduct(vendorId, input) {
+    const db = await ensureReady();
+    const vendor = await getVendorById(vendorId);
+    if (!vendor) throw new BusinessError('Boutique introuvable.', 404);
+    if (vendor.status === 'suspended') {
+      throw new BusinessError('Votre boutique est suspendue : publication impossible.', 403, 'VENDOR_SUSPENDED');
+    }
+
+    const id = input.id || `mv-${slugify(input.name).slice(0, 48)}-${crypto.randomBytes(3).toString('hex')}`;
+    const compareAt =
+      input.compareAtPrice && Number(input.compareAtPrice) > Number(input.price)
+        ? Number(input.compareAtPrice)
+        : null;
+    const slug = `${slugify(input.name)}-${id.slice(-6)}`;
+
+    // Statut de modération : un article d'une boutique déjà validée est publié
+    // immédiatement ; sinon il attend la validation de l'administration.
+    const vendorStatus = vendor.status === 'active' ? 'approved' : 'pending';
+
+    const existing = await db.query(`SELECT id, vendor_id FROM products WHERE id = $1`, [id]);
+    if (existing.rows.length > 0) {
+      if (existing.rows[0].vendor_id !== vendorId) {
+        throw new BusinessError('Cet article ne fait pas partie de votre boutique.', 403, 'NOT_OWNER');
+      }
+      const { rows } = await db.query(
+        `UPDATE products SET
+          name = $2, category = $3, price = $4, compare_at_price = $5, stock = $6,
+          short_description = $7, description = $8, specs = $9::jsonb, active = $10,
+          slug = $11, updated_at = NOW()
+         WHERE id = $1 RETURNING *`,
+        [
+          id,
+          input.name,
+          input.category,
+          Number(input.price),
+          compareAt,
+          Number(input.stock),
+          input.shortDescription || '',
+          input.description || '',
+          JSON.stringify(input.specs || []),
+          input.active !== false,
+          slug,
+        ]
+      );
+      await logAudit(`vendor:${vendor.shopName}`, 'vendor.product.update', id, {
+        price: Number(input.price),
+        stock: Number(input.stock),
+      });
+      return withVendorInfo(mapProductRow(rows[0]), vendor);
+    }
+
+    const { rows } = await db.query(
+      `INSERT INTO products (
+        id, slug, name, category, price, compare_at_price, stock, badge, featured, active,
+        short_description, description, specs, image_url, vendor_id, vendor_status
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,'Partenaire',FALSE,$8,$9,$10,$11::jsonb,'/images/products/placeholder.svg',$12,$13)
+      RETURNING *`,
+      [
+        id,
+        slug,
+        input.name,
+        input.category,
+        Number(input.price),
+        compareAt,
+        Number(input.stock),
+        input.active !== false,
+        input.shortDescription || '',
+        input.description || '',
+        JSON.stringify(input.specs || []),
+        vendorId,
+        vendorStatus,
+      ]
+    );
+    await logAudit(`vendor:${vendor.shopName}`, 'vendor.product.create', id, {
+      name: input.name,
+      price: Number(input.price),
+      vendorStatus,
+    });
+    return withVendorInfo(mapProductRow(rows[0]), vendor);
+  }
+
+  async function deleteVendorProduct(vendorId, productId) {
+    const db = await ensureReady();
+    const { rows } = await db.query(`SELECT id, vendor_id FROM products WHERE id = $1`, [productId]);
+    if (rows.length === 0) throw new BusinessError('Article introuvable.', 404);
+    if (rows[0].vendor_id !== vendorId) {
+      throw new BusinessError('Cet article ne fait pas partie de votre boutique.', 403, 'NOT_OWNER');
+    }
+    await db.query(`DELETE FROM products WHERE id = $1`, [productId]);
+    await logAudit(`vendor:${vendorId}`, 'vendor.product.delete', productId, {});
+    return { deleted: true };
+  }
+
+  /** Photo d'un article vendeur : mêmes garde-fous que la photo admin. */
+  async function saveVendorProductPhoto(vendorId, productId, mimeType, buffer, slot = 1) {
+    const db = await ensureReady();
+    const { rows } = await db.query(`SELECT id, vendor_id FROM products WHERE id = $1`, [productId]);
+    if (rows.length === 0) throw new BusinessError('Article introuvable.', 404);
+    if (rows[0].vendor_id !== vendorId) {
+      throw new BusinessError('Cet article ne fait pas partie de votre boutique.', 403, 'NOT_OWNER');
+    }
+    const saved = await saveProductPhoto(productId, mimeType, buffer, `vendor:${vendorId}`, slot);
+    const owner = await getVendorById(vendorId);
+    return withVendorInfo(saved, owner);
+  }
+
+  /** Administration : approuver ou retirer un article partenaire du site. */
+  async function moderateVendorProduct(productId, vendorStatus, actor = 'admin') {
+    const db = await ensureReady();
+    const { rows } = await db.query(
+      `UPDATE products SET vendor_status = $2, updated_at = NOW() WHERE id = $1 AND vendor_id IS NOT NULL RETURNING *`,
+      [productId, vendorStatus]
+    );
+    if (rows.length === 0) throw new BusinessError('Article partenaire introuvable.', 404);
+    await logAudit(actor, `vendor.product.${vendorStatus}`, productId, {});
+    // RETURNING * n'inclut pas la jointure vendeur : on la rattache explicitement
+    const owner = await getVendorById(rows[0].vendor_id);
+    return withVendorInfo(mapProductRow(rows[0]), owner);
+  }
+
+  // ---------------------------------------------------------------------------
+  // VITRINE PUBLIQUE DE LA MARKETPLACE
+  // ---------------------------------------------------------------------------
+
+  /** Articles des commerçants partenaires publiés sur le site. */
+  async function listMarketplaceProducts({ category, city, limit = 200 } = {}) {
+    const db = await ensureReady();
+    const params = [];
+    const clauses = [`p.vendor_id IS NOT NULL`, `p.active = TRUE`, PUBLIC_PRODUCT_CLAUSE];
+    if (category && category !== 'all') {
+      params.push(category);
+      clauses.push(`p.category = $${params.length}`);
+    }
+    if (city && city !== 'all') {
+      params.push(city);
+      clauses.push(`LOWER(v.city) = LOWER($${params.length})`);
+    }
+    params.push(Math.min(Math.max(Number(limit) || 200, 1), 500));
+    const { rows } = await db.query(
+      `SELECT ${PRODUCT_VENDOR_COLUMNS}
+       FROM products p ${PRODUCT_VENDOR_JOIN}
+       WHERE ${clauses.join(' AND ')}
+       ORDER BY p.created_at DESC
+       LIMIT $${params.length}`,
+      params
+    );
+    return rows.map(mapProductRow);
+  }
+
+  /** Boutiques partenaires actives (annuaire public de la Marketplace). */
+  async function listMarketplaceVendors() {
+    const db = await ensureReady();
+    const { rows } = await db.query(
+      `SELECT v.*,
+        (SELECT COUNT(*)::int FROM products p
+          WHERE p.vendor_id = v.id AND p.active = TRUE AND p.vendor_status = 'approved') AS products_live
+       FROM vendors v
+       WHERE v.status = 'active'
+       ORDER BY products_live DESC, v.created_at ASC
+       LIMIT 200`
+    );
+    return rows
+      .filter((r) => Number(r.products_live) > 0)
+      .map((r) =>
+        mapVendorRow(r, {
+          productsLive: Number(r.products_live),
+          // Aucune donnée sensible en public
+          phone: '',
+          phoneNorm: '',
+          email: '',
+          payoutPhone: '',
+        })
+      );
+  }
+
+  /** Page boutique publique : profil + articles en ligne. */
+  async function getVendorShop(slug) {
+    const vendor = await getVendorBySlug(slug);
+    if (!vendor || vendor.status !== 'active') return null;
+    const products = await listMarketplaceProducts({ limit: 200 });
+    return {
+      vendor: {
+        ...vendor,
+        phone: '',
+        phoneNorm: '',
+        email: '',
+        payoutPhone: '',
+      },
+      products: products.filter((p) => p.vendorId === vendor.id),
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // ESPACE VENDEUR — commandes, gains et reversements
+  // ---------------------------------------------------------------------------
+
+  /** Commandes contenant au moins un article de cette boutique. */
+  async function listVendorOrders(vendorId, { limit = 100 } = {}) {
+    const db = await ensureReady();
+    const { rows } = await db.query(
+      `SELECT vp.*, o.status AS order_status, o.customer_name, o.customer_phone,
+              o.city_zone_name, o.neighborhood, o.delivery_slot, o.payment_method,
+              o.created_at AS order_created_at, o.total AS order_total
+       FROM vendor_payouts vp
+       JOIN orders o ON o.reference = vp.order_reference
+       WHERE vp.vendor_id = $1
+       ORDER BY vp.created_at DESC
+       LIMIT $2`,
+      [vendorId, Math.min(Math.max(Number(limit) || 100, 1), 300)]
+    );
+
+    // Regrouper par commande (une commande peut contenir plusieurs articles)
+    const byRef = new Map();
+    for (const r of rows) {
+      const entry =
+        byRef.get(r.order_reference) ||
+        byRef.set(r.order_reference, {
+          reference: r.order_reference,
+          status: r.order_status,
+          customerName: r.customer_name,
+          customerPhone: r.customer_phone,
+          zone: r.city_zone_name,
+          neighborhood: r.neighborhood,
+          deliverySlot: r.delivery_slot,
+          paymentMethod: r.payment_method,
+          createdAt: r.order_created_at,
+          orderTotal: Number(r.order_total),
+          lines: [],
+          grossAmount: 0,
+          commissionAmount: 0,
+          vendorAmount: 0,
+        }).get(r.order_reference);
+      entry.lines.push({
+        productId: r.product_id,
+        productName: r.product_name,
+        quantity: Number(r.quantity),
+        grossAmount: Number(r.gross_amount),
+        commissionAmount: Number(r.commission_amount),
+        vendorAmount: Number(r.vendor_amount),
+        payoutStatus: r.status,
+      });
+      entry.grossAmount += Number(r.gross_amount);
+      entry.commissionAmount += Number(r.commission_amount);
+      entry.vendorAmount += Number(r.vendor_amount);
+    }
+    return Array.from(byRef.values());
+  }
+
+  /** Tableau de bord vendeur : articles, ventes, commission, solde à recevoir. */
+  async function getVendorStats(vendorId) {
+    const db = await ensureReady();
+    const vendor = await getVendorById(vendorId);
+    if (!vendor) throw new BusinessError('Boutique introuvable.', 404);
+
+    const [prodRes, payoutRes] = await Promise.all([
+      db.query(
+        `SELECT
+          COUNT(*)::int AS total,
+          COUNT(*) FILTER (WHERE active = TRUE AND vendor_status = 'approved')::int AS live,
+          COUNT(*) FILTER (WHERE active = TRUE AND stock = 0)::int AS out_of_stock,
+          COUNT(*) FILTER (WHERE vendor_status <> 'approved')::int AS pending
+         FROM products WHERE vendor_id = $1`,
+        [vendorId]
+      ),
+      db.query(
+        `SELECT
+          COALESCE(SUM(gross_amount),0)::bigint AS gross,
+          COALESCE(SUM(commission_amount),0)::bigint AS commission,
+          COALESCE(SUM(vendor_amount),0)::bigint AS earned,
+          COALESCE(SUM(vendor_amount) FILTER (WHERE status = 'paid'),0)::bigint AS paid,
+          COALESCE(SUM(vendor_amount) FILTER (WHERE status = 'due'),0)::bigint AS due,
+          COALESCE(SUM(vendor_amount) FILTER (WHERE status = 'pending'),0)::bigint AS pending_amount,
+          COUNT(DISTINCT order_reference) FILTER (WHERE status <> 'cancelled')::int AS orders_count,
+          COALESCE(SUM(quantity) FILTER (WHERE status <> 'cancelled'),0)::int AS units_sold
+         FROM vendor_payouts WHERE vendor_id = $1`,
+        [vendorId]
+      ),
+    ]);
+
+    const p = prodRes.rows[0] || {};
+    const s = payoutRes.rows[0] || {};
+    return {
+      vendor,
+      products: {
+        total: Number(p.total || 0),
+        live: Number(p.live || 0),
+        outOfStock: Number(p.out_of_stock || 0),
+        pendingModeration: Number(p.pending || 0),
+      },
+      sales: {
+        ordersCount: Number(s.orders_count || 0),
+        unitsSold: Number(s.units_sold || 0),
+        grossAmount: Number(s.gross || 0),
+        commissionAmount: Number(s.commission || 0),
+        earnedAmount: Number(s.earned || 0),
+        paidAmount: Number(s.paid || 0),
+        dueAmount: Number(s.due || 0),
+        pendingAmount: Number(s.pending_amount || 0),
+        balanceToReceive: Number(s.due || 0) + Number(s.pending_amount || 0),
+      },
+    };
+  }
+
+  /** Journal détaillé des reversements d'une boutique. */
+  async function listVendorPayouts(vendorId, { status, limit = 200 } = {}) {
+    const db = await ensureReady();
+    const params = [vendorId];
+    let where = `WHERE vp.vendor_id = $1`;
+    if (status && status !== 'all') {
+      params.push(status);
+      where += ` AND vp.status = $${params.length}`;
+    }
+    params.push(Math.min(Math.max(Number(limit) || 200, 1), 500));
+    const { rows } = await db.query(
+      `SELECT vp.*, o.status AS order_status, o.customer_name, o.customer_phone
+       FROM vendor_payouts vp
+       LEFT JOIN orders o ON o.reference = vp.order_reference
+       ${where}
+       ORDER BY vp.created_at DESC
+       LIMIT $${params.length}`,
+      params
+    );
+    return rows.map(mapPayoutRow);
+  }
+
+  /** Administration : tous les reversements, filtrables. */
+  async function listAllPayouts({ status, vendorId, limit = 300 } = {}) {
+    const db = await ensureReady();
+    const params = [];
+    const clauses = [];
+    if (status && status !== 'all') {
+      params.push(status);
+      clauses.push(`vp.status = $${params.length}`);
+    }
+    if (vendorId) {
+      params.push(vendorId);
+      clauses.push(`vp.vendor_id = $${params.length}`);
+    }
+    params.push(Math.min(Math.max(Number(limit) || 300, 1), 1000));
+    const whereSql = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
+    const { rows } = await db.query(
+      `SELECT vp.*, v.shop_name AS vendor_shop_name, o.status AS order_status,
+              o.customer_name, o.customer_phone
+       FROM vendor_payouts vp
+       JOIN vendors v ON v.id = vp.vendor_id
+       LEFT JOIN orders o ON o.reference = vp.order_reference
+       ${whereSql}
+       ORDER BY vp.created_at DESC
+       LIMIT $${params.length}`,
+      params
+    );
+    return rows.map(mapPayoutRow);
+  }
+
+  /** Administration : marquer un reversement comme payé au vendeur (Wave). */
+  async function setPayoutStatus(payoutId, status, actor = 'admin') {
+    const db = await ensureReady();
+    const { rows } = await db.query(
+      `UPDATE vendor_payouts SET status = $2, paid_at = ${status === 'paid' ? 'NOW()' : 'NULL'}
+       WHERE id = $1 RETURNING *`,
+      [Number(payoutId), status]
+    );
+    if (rows.length === 0) throw new BusinessError('Reversement introuvable.', 404);
+    await logAudit(actor, `vendor.payout.${status}`, String(payoutId), {
+      vendorId: rows[0].vendor_id,
+      vendorAmount: Number(rows[0].vendor_amount),
+    });
+    return mapPayoutRow(rows[0]);
+  }
+
+  /**
+   * Administration : marquer d'un coup tous les reversements exigibles d'une
+   * boutique comme payés (règlement Wave groupé).
+   */
+  async function settleVendorPayouts(vendorId, actor = 'admin') {
+    const db = await ensureReady();
+    const { rows } = await db.query(
+      `UPDATE vendor_payouts SET status = 'paid', paid_at = NOW()
+       WHERE vendor_id = $1 AND status = 'due' RETURNING id, vendor_amount`,
+      [vendorId]
+    );
+    const total = rows.reduce((sum, r) => sum + Number(r.vendor_amount), 0);
+    await logAudit(actor, 'vendor.payout.settle', vendorId, { count: rows.length, total });
+    return { settled: rows.length, total };
+  }
+
+  /** Vue d'ensemble Marketplace pour la console d'administration. */
+  async function getMarketplaceOverview() {
+    const db = await ensureReady();
+    const [vendorRes, productRes, payoutRes] = await Promise.all([
+      db.query(
+        `SELECT
+          COUNT(*)::int AS total,
+          COUNT(*) FILTER (WHERE status = 'active')::int AS active,
+          COUNT(*) FILTER (WHERE status = 'pending')::int AS pending,
+          COUNT(*) FILTER (WHERE status = 'suspended')::int AS suspended
+         FROM vendors`
+      ),
+      db.query(
+        `SELECT
+          COUNT(*)::int AS total,
+          COUNT(*) FILTER (WHERE active = TRUE AND vendor_status = 'approved')::int AS live,
+          COUNT(*) FILTER (WHERE vendor_status <> 'approved')::int AS pending
+         FROM products WHERE vendor_id IS NOT NULL`
+      ),
+      db.query(
+        `SELECT
+          COALESCE(SUM(gross_amount),0)::bigint AS gross,
+          COALESCE(SUM(commission_amount),0)::bigint AS commission,
+          COALESCE(SUM(vendor_amount),0)::bigint AS to_vendors,
+          COALESCE(SUM(vendor_amount) FILTER (WHERE status = 'paid'),0)::bigint AS paid,
+          COALESCE(SUM(vendor_amount) FILTER (WHERE status = 'due'),0)::bigint AS due,
+          COALESCE(SUM(commission_amount) FILTER (WHERE status <> 'cancelled'),0)::bigint AS commission_earned
+         FROM vendor_payouts`
+      ),
+    ]);
+    const v = vendorRes.rows[0] || {};
+    const p = productRes.rows[0] || {};
+    const s = payoutRes.rows[0] || {};
+    return {
+      vendors: {
+        total: Number(v.total || 0),
+        active: Number(v.active || 0),
+        pending: Number(v.pending || 0),
+        suspended: Number(v.suspended || 0),
+      },
+      products: {
+        total: Number(p.total || 0),
+        live: Number(p.live || 0),
+        pendingModeration: Number(p.pending || 0),
+      },
+      money: {
+        grossAmount: Number(s.gross || 0),
+        commissionAmount: Number(s.commission || 0),
+        commissionEarned: Number(s.commission_earned || 0),
+        toVendorsAmount: Number(s.to_vendors || 0),
+        paidToVendors: Number(s.paid || 0),
+        dueToVendors: Number(s.due || 0),
+      },
+    };
+  }
+
   async function healthCheck() {
     const db = await ensureReady();
     await db.query('SELECT 1');
@@ -1970,6 +2890,30 @@ export function createStore(adapterPromiseOrInstance) {
     findActiveAgentByCode,
     getAgentById,
     revokeAgent,
+    // Marketplace — vendeurs partenaires
+    registerVendor,
+    authenticateVendor,
+    getVendorById,
+    getVendorBySlug,
+    updateVendorProfile,
+    changeVendorPassword,
+    listVendors,
+    setVendorStatus,
+    listVendorProducts,
+    saveVendorProduct,
+    deleteVendorProduct,
+    saveVendorProductPhoto,
+    moderateVendorProduct,
+    listMarketplaceProducts,
+    listMarketplaceVendors,
+    getVendorShop,
+    listVendorOrders,
+    getVendorStats,
+    listVendorPayouts,
+    listAllPayouts,
+    setPayoutStatus,
+    settleVendorPayouts,
+    getMarketplaceOverview,
     close,
   };
 }

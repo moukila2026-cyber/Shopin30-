@@ -24,6 +24,7 @@ import {
   QrCode,
   Star,
   ShoppingCart,
+  Store,
 } from 'lucide-react';
 import { CATEGORIES, formatFcfa, inferHeavyShipping } from '../../shared/catalog.js';
 import {
@@ -89,6 +90,10 @@ export default function AdminApp() {
   // Paramètres boutique
   const [settingsForm, setSettingsForm] = React.useState(null);
 
+  // Marketplace : boutiques partenaires, articles à modérer, reversements
+  const [marketplace, setMarketplace] = React.useState(null);
+  const [mkBusyId, setMkBusyId] = React.useState('');
+
   function showToast(msg) {
     setToast(msg);
     setTimeout(() => setToast(''), 3500);
@@ -146,6 +151,101 @@ export default function AdminApp() {
   React.useEffect(() => {
     if (authState.authenticated) loadModerationData();
   }, [authState.authenticated, loadModerationData]);
+
+  // ---------------------------------------------------------------------------
+  // MARKETPLACE — boutiques partenaires, modération, reversements (commission)
+  // ---------------------------------------------------------------------------
+  const loadMarketplace = React.useCallback(async () => {
+    try {
+      const data = await apiFetch('/api/admin/marketplace');
+      setMarketplace(data);
+    } catch {
+      // silencieux : l'onglet reste vide sans bloquer le reste de la console
+    }
+  }, []);
+
+  React.useEffect(() => {
+    if (authState.authenticated && tab === 'marketplace') loadMarketplace();
+  }, [authState.authenticated, tab, loadMarketplace]);
+
+  async function handleVendorStatus(vendor, status, commissionPercent) {
+    setMkBusyId(vendor.id);
+    try {
+      await apiFetch(`/api/admin/vendors/${vendor.id}`, {
+        method: 'PATCH',
+        body: { status, commissionPercent },
+      });
+      showToast(
+        status === 'active'
+          ? `Boutique « ${vendor.shopName} » activée : ses articles sont en ligne.`
+          : status === 'suspended'
+            ? `Boutique « ${vendor.shopName} » suspendue : articles retirés du site.`
+            : 'Boutique mise en attente.'
+      );
+      await Promise.all([loadMarketplace(), loadOverview()]);
+    } catch (err) {
+      showToast(err.message || 'Action impossible.');
+    } finally {
+      setMkBusyId('');
+    }
+  }
+
+  async function handleModerateVendorProduct(product, vendorStatus) {
+    setMkBusyId(product.id);
+    try {
+      await apiFetch(`/api/admin/vendor-products/${encodeURIComponent(product.id)}`, {
+        method: 'PATCH',
+        body: { vendorStatus },
+      });
+      showToast(
+        vendorStatus === 'approved'
+          ? 'Article partenaire publié sur le site.'
+          : 'Article partenaire retiré du site.'
+      );
+      await Promise.all([loadMarketplace(), loadOverview()]);
+    } catch (err) {
+      showToast(err.message || 'Action impossible.');
+    } finally {
+      setMkBusyId('');
+    }
+  }
+
+  async function handlePayoutStatus(payout, status) {
+    setMkBusyId(`pay-${payout.id}`);
+    try {
+      await apiFetch(`/api/admin/payouts/${payout.id}`, { method: 'PATCH', body: { status } });
+      showToast(status === 'paid' ? 'Reversement marqué comme payé au vendeur.' : 'Statut mis à jour.');
+      await loadMarketplace();
+    } catch (err) {
+      showToast(err.message || 'Action impossible.');
+    } finally {
+      setMkBusyId('');
+    }
+  }
+
+  async function handleSettleVendor(vendor) {
+    if (
+      !window.confirm(
+        `Marquer comme payés tous les reversements exigibles de « ${vendor.shopName} » ?`
+      )
+    ) {
+      return;
+    }
+    setMkBusyId(vendor.id);
+    try {
+      const res = await apiFetch(`/api/admin/vendors/${vendor.id}/settle`, { method: 'POST' });
+      showToast(
+        res.settled > 0
+          ? `${res.settled} reversement(s) marqué(s) payé(s) — ${formatFcfa(res.total)} au vendeur.`
+          : 'Aucun reversement exigible pour cette boutique.'
+      );
+      await loadMarketplace();
+    } catch (err) {
+      showToast(err.message || 'Action impossible.');
+    } finally {
+      setMkBusyId('');
+    }
+  }
 
   async function handleModerateReview(id, status) {
     try {
@@ -458,6 +558,10 @@ export default function AdminApp() {
           announcementBanner: settingsForm.announcementBanner,
           storeOpen: Boolean(settingsForm.storeOpen),
           deliveryZones: settingsForm.deliveryZones,
+          // Marketplace des commerçants partenaires
+          marketplaceEnabled: settingsForm.marketplaceEnabled !== false,
+          marketplaceAutoApproveVendors: settingsForm.marketplaceAutoApproveVendors !== false,
+          marketplaceCommissionBps: Number(settingsForm.marketplaceCommissionBps ?? 1000),
         },
       });
       showToast('Paramètres de la boutique mis à jour !');
@@ -724,6 +828,20 @@ export default function AdminApp() {
               id: 'carts',
               label: `Panier abandonné (${abandonments.filter((a) => a.status === 'open').length})`,
               icon: ShoppingCart,
+              show: true,
+            },
+            {
+              id: 'marketplace',
+              label: `Marketplace${
+                marketplace?.vendors?.some((v) => v.status === 'pending') ||
+                marketplace?.overview?.products?.pendingModeration > 0
+                  ? ` (${
+                      marketplace.vendors.filter((v) => v.status === 'pending').length +
+                      (marketplace.overview?.products?.pendingModeration || 0)
+                    })`
+                  : ''
+              }`,
+              icon: Store,
               show: true,
             },
             { id: 'stats', label: 'Statistiques & Journal', icon: BarChart3, show: true },
@@ -1437,6 +1555,317 @@ export default function AdminApp() {
           </section>
         )}
 
+        {/* ONGLET MARKETPLACE : boutiques partenaires, modération, commission */}
+        {tab === 'marketplace' && (
+          <section className="space-y-4">
+            {(() => {
+              const ov = marketplace?.overview;
+              const vendors = marketplace?.vendors || [];
+              const vendorProducts = marketplace?.vendorProducts || [];
+              const payouts = marketplace?.payouts || [];
+              const pendingVendors = vendors.filter((v) => v.status === 'pending');
+              const pendingProducts = vendorProducts.filter((p) => p.vendorStatus !== 'approved');
+              const duePayouts = payouts.filter((p) => p.status === 'due');
+
+              return (
+                <>
+                  {/* Indicateurs */}
+                  <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    {[
+                      {
+                        label: 'Boutiques partenaires',
+                        value: `${ov?.vendors?.active ?? 0} actives`,
+                        hint: `${ov?.vendors?.pending ?? 0} en attente · ${ov?.vendors?.suspended ?? 0} suspendues`,
+                      },
+                      {
+                        label: 'Articles partenaires',
+                        value: `${ov?.products?.live ?? 0} en ligne`,
+                        hint: `${ov?.products?.pendingModeration ?? 0} à modérer`,
+                      },
+                      {
+                        label: 'Commission gagnée (10 %)',
+                        value: formatFcfa(ov?.money?.commissionEarned ?? 0),
+                        hint: `sur ${formatFcfa(ov?.money?.grossAmount ?? 0)} vendus`,
+                      },
+                      {
+                        label: 'À reverser aux vendeurs',
+                        value: formatFcfa(ov?.money?.dueToVendors ?? 0),
+                        hint: `déjà payé : ${formatFcfa(ov?.money?.paidToVendors ?? 0)}`,
+                      },
+                    ].map((k) => (
+                      <div key={k.label} className="bg-white rounded-2xl border border-[#E5DEC9] p-4">
+                        <p className="text-[11px] font-bold uppercase tracking-wide text-stone-500">{k.label}</p>
+                        <p className="text-xl font-extrabold mt-1">{k.value}</p>
+                        <p className="text-[11px] text-stone-500 mt-0.5">{k.hint}</p>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Boutiques en attente de validation */}
+                  {pendingVendors.length > 0 && (
+                    <div className="bg-white rounded-2xl border-2 border-amber-300 p-4">
+                      <h3 className="font-extrabold text-sm flex items-center gap-2 text-amber-900">
+                        <AlertTriangle className="w-4 h-4" /> {pendingVendors.length} boutique(s) à valider
+                      </h3>
+                      <p className="text-xs text-stone-600 mt-1">
+                        Tant qu’une boutique n’est pas activée, ses articles restent invisibles sur le site.
+                      </p>
+                      <div className="mt-3 space-y-2">
+                        {pendingVendors.map((v) => (
+                          <div key={v.id} className="flex flex-wrap items-center gap-3 p-3 rounded-xl bg-amber-50 border border-amber-200">
+                            <div className="min-w-0 flex-1">
+                              <p className="font-bold text-sm">{v.shopName}</p>
+                              <p className="text-[11px] text-stone-600">
+                                {v.ownerName} · {v.phone} · {v.city} · {v.productsCount} article(s) préparé(s)
+                              </p>
+                              {v.description && <p className="text-[11px] text-stone-600 mt-0.5 italic">{v.description}</p>}
+                            </div>
+                            <button
+                              type="button"
+                              disabled={mkBusyId === v.id}
+                              onClick={() => handleVendorStatus(v, 'active')}
+                              className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5 inline mr-1" /> Valider la boutique
+                            </button>
+                            <button
+                              type="button"
+                              disabled={mkBusyId === v.id}
+                              onClick={() => handleVendorStatus(v, 'suspended')}
+                              className="px-3 py-1.5 rounded-lg border border-red-300 text-red-700 text-xs font-bold hover:bg-red-50 disabled:opacity-50 cursor-pointer"
+                            >
+                              Refuser
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Articles partenaires à modérer */}
+                  {pendingProducts.length > 0 && (
+                    <div className="bg-white rounded-2xl border border-[#E5DEC9] p-4">
+                      <h3 className="font-extrabold text-sm">Articles partenaires à modérer ({pendingProducts.length})</h3>
+                      <div className="mt-3 space-y-2">
+                        {pendingProducts.map((p) => (
+                          <div key={p.id} className="flex flex-wrap items-center gap-3 p-2.5 rounded-xl border border-[#E5DEC9]">
+                            <img src={p.imageUrl} alt="" className="w-12 h-12 rounded-lg object-cover bg-stone-100 shrink-0" />
+                            <div className="min-w-0 flex-1">
+                              <p className="font-bold text-sm truncate">{p.name}</p>
+                              <p className="text-[11px] text-stone-600">
+                                {p.vendor?.shopName} · {formatFcfa(p.price)} · stock {p.stock} · statut {p.vendorStatus}
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              disabled={mkBusyId === p.id}
+                              onClick={() => handleModerateVendorProduct(p, 'approved')}
+                              className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
+                            >
+                              Publier
+                            </button>
+                            <button
+                              type="button"
+                              disabled={mkBusyId === p.id}
+                              onClick={() => handleModerateVendorProduct(p, 'rejected')}
+                              className="px-3 py-1.5 rounded-lg border border-red-300 text-red-700 text-xs font-bold hover:bg-red-50 disabled:opacity-50 cursor-pointer"
+                            >
+                              Retirer
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Toutes les boutiques */}
+                  <div className="bg-white rounded-2xl border border-[#E5DEC9] p-4">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="font-extrabold text-sm">Boutiques partenaires ({vendors.length})</h3>
+                      <button
+                        type="button"
+                        onClick={loadMarketplace}
+                        className="ml-auto px-3 py-1.5 rounded-lg border border-[#E5DEC9] text-xs font-bold hover:bg-[#FAF7F0] cursor-pointer"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5 inline mr-1" /> Actualiser
+                      </button>
+                    </div>
+
+                    {vendors.length === 0 ? (
+                      <p className="text-xs text-stone-500 mt-3">
+                        Aucun commerçant inscrit pour l’instant. Le bouton « Espace vendeur » est visible en haut à
+                        droite du site, avant le panier : partagez-le pour recruter vos premiers vendeurs.
+                      </p>
+                    ) : (
+                      <div className="mt-3 overflow-x-auto">
+                        <table className="w-full text-xs">
+                          <thead>
+                            <tr className="text-left text-stone-500 border-b border-[#E5DEC9]">
+                              <th className="py-2 pr-3 font-bold">Boutique</th>
+                              <th className="py-2 pr-3 font-bold">Contact</th>
+                              <th className="py-2 pr-3 font-bold text-right">Articles</th>
+                              <th className="py-2 pr-3 font-bold text-right">Vendu</th>
+                              <th className="py-2 pr-3 font-bold text-right">Commission</th>
+                              <th className="py-2 pr-3 font-bold text-right">À reverser</th>
+                              <th className="py-2 font-bold">Actions</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-[#F0EBDD]">
+                            {vendors.map((v) => (
+                              <tr key={v.id}>
+                                <td className="py-2 pr-3">
+                                  <p className="font-bold">{v.shopName}</p>
+                                  <p className="text-[11px] text-stone-500">
+                                    {v.city} ·{' '}
+                                    <span
+                                      className={
+                                        v.status === 'active'
+                                          ? 'text-emerald-700 font-bold'
+                                          : v.status === 'pending'
+                                            ? 'text-amber-700 font-bold'
+                                            : 'text-red-700 font-bold'
+                                      }
+                                    >
+                                      {v.status === 'active' ? 'active' : v.status === 'pending' ? 'en attente' : 'suspendue'}
+                                    </span>
+                                  </p>
+                                  <a
+                                    href={`/boutique/${v.slug}`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="text-[11px] text-[#0F443E] hover:underline"
+                                  >
+                                    /boutique/{v.slug}
+                                  </a>
+                                </td>
+                                <td className="py-2 pr-3">
+                                  <p>{v.ownerName}</p>
+                                  <p className="text-[11px] text-stone-500">{v.phone}</p>
+                                  <p className="text-[11px] text-stone-500">Reversement : {v.payoutPhone || '—'}</p>
+                                </td>
+                                <td className="py-2 pr-3 text-right">
+                                  {v.productsLive}/{v.productsCount}
+                                </td>
+                                <td className="py-2 pr-3 text-right font-semibold">{formatFcfa(v.grossTotal)}</td>
+                                <td className="py-2 pr-3 text-right">
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    max="50"
+                                    step="0.5"
+                                    defaultValue={v.commissionPercent}
+                                    onBlur={(e) => {
+                                      const next = Number(e.target.value);
+                                      if (Number.isFinite(next) && next !== v.commissionPercent) {
+                                        handleVendorStatus(v, v.status, next);
+                                      }
+                                    }}
+                                    className="w-16 px-1.5 py-1 rounded border border-[#E5DEC9] text-right"
+                                  />
+                                  <span className="text-[11px] text-stone-500"> %</span>
+                                  <p className="text-[11px] text-stone-500">{formatFcfa(v.commissionTotal)} perçus</p>
+                                </td>
+                                <td className="py-2 pr-3 text-right font-bold text-emerald-700">
+                                  {formatFcfa(v.balanceDue)}
+                                </td>
+                                <td className="py-2">
+                                  <div className="flex flex-wrap gap-1.5">
+                                    {v.status !== 'active' ? (
+                                      <button
+                                        type="button"
+                                        disabled={mkBusyId === v.id}
+                                        onClick={() => handleVendorStatus(v, 'active')}
+                                        className="px-2 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
+                                      >
+                                        Activer
+                                      </button>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        disabled={mkBusyId === v.id}
+                                        onClick={() => handleVendorStatus(v, 'suspended')}
+                                        className="px-2 py-1 rounded-lg border border-red-300 text-red-700 text-[11px] font-bold hover:bg-red-50 disabled:opacity-50 cursor-pointer"
+                                      >
+                                        Suspendre
+                                      </button>
+                                    )}
+                                    <button
+                                      type="button"
+                                      disabled={mkBusyId === v.id}
+                                      onClick={() => handleSettleVendor(v)}
+                                      className="px-2 py-1 rounded-lg border border-[#E5DEC9] text-[11px] font-bold hover:bg-[#FAF7F0] disabled:opacity-50 cursor-pointer"
+                                    >
+                                      Marquer payé
+                                    </button>
+                                  </div>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Reversements à régler */}
+                  <div className="bg-white rounded-2xl border border-[#E5DEC9] p-4">
+                    <h3 className="font-extrabold text-sm">
+                      Reversements exigibles ({duePayouts.length}) — {formatFcfa(
+                        duePayouts.reduce((s, p) => s + p.vendorAmount, 0)
+                      )}
+                    </h3>
+                    <p className="text-xs text-stone-600 mt-1">
+                      Un reversement devient exigible dès que la commande est marquée « Livrée ». Payez le vendeur par
+                      Wave puis cliquez sur « Payé ».
+                    </p>
+                    {duePayouts.length === 0 ? (
+                      <p className="text-xs text-stone-500 mt-3">Aucun reversement à régler pour le moment.</p>
+                    ) : (
+                      <div className="mt-3 overflow-x-auto">
+                        <table className="w-full text-xs">
+                          <thead>
+                            <tr className="text-left text-stone-500 border-b border-[#E5DEC9]">
+                              <th className="py-2 pr-3 font-bold">Boutique</th>
+                              <th className="py-2 pr-3 font-bold">Commande</th>
+                              <th className="py-2 pr-3 font-bold">Article</th>
+                              <th className="py-2 pr-3 font-bold text-right">Vendu</th>
+                              <th className="py-2 pr-3 font-bold text-right">Commission</th>
+                              <th className="py-2 pr-3 font-bold text-right">À reverser</th>
+                              <th className="py-2 font-bold">Action</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-[#F0EBDD]">
+                            {duePayouts.map((p) => (
+                              <tr key={p.id}>
+                                <td className="py-2 pr-3 font-bold">{p.vendorShopName}</td>
+                                <td className="py-2 pr-3">{p.orderReference}</td>
+                                <td className="py-2 pr-3">{p.quantity}× {p.productName}</td>
+                                <td className="py-2 pr-3 text-right">{formatFcfa(p.grossAmount)}</td>
+                                <td className="py-2 pr-3 text-right text-[#B12704]">−{formatFcfa(p.commissionAmount)}</td>
+                                <td className="py-2 pr-3 text-right font-bold text-emerald-700">{formatFcfa(p.vendorAmount)}</td>
+                                <td className="py-2">
+                                  <button
+                                    type="button"
+                                    disabled={mkBusyId === `pay-${p.id}`}
+                                    onClick={() => handlePayoutStatus(p, 'paid')}
+                                    className="px-2 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
+                                  >
+                                    Payé
+                                  </button>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+                </>
+              );
+            })()}
+          </section>
+        )}
+
         {tab === 'stats' && (
           <section className="grid lg:grid-cols-2 gap-6">
             <div className="bg-white p-5 rounded-3xl border border-[#E5DEC9] space-y-4">
@@ -1581,6 +2010,82 @@ export default function AdminApp() {
               <label htmlFor="storeOpen" className="text-sm font-bold text-[#0F443E]">
                 Boutique ouverte aux commandes en ligne
               </label>
+            </div>
+
+            {/* Marketplace des commerçants partenaires */}
+            <div className="p-4 rounded-2xl bg-[#FAF7F0] border border-[#E5DEC9] space-y-3">
+              <div className="flex items-center gap-2">
+                <Store className="w-4 h-4 text-[#0F443E]" />
+                <h3 className="text-sm font-extrabold text-[#0F443E]">
+                  Marketplace — commerçants partenaires
+                </h3>
+              </div>
+
+              <label className="flex items-start gap-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={settingsForm.marketplaceEnabled !== false}
+                  onChange={(e) =>
+                    setSettingsForm({ ...settingsForm, marketplaceEnabled: e.target.checked })
+                  }
+                  className="w-4 h-4 accent-[#0F443E] mt-0.5"
+                />
+                <span className="text-xs">
+                  <strong className="block text-sm">Marketplace activée</strong>
+                  Le Marché des vendeurs, le bouton « Espace vendeur » et les inscriptions sont
+                  ouverts. Désactivez pour fermer la Marketplace sans perdre les données.
+                </span>
+              </label>
+
+              <label className="flex items-start gap-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={settingsForm.marketplaceAutoApproveVendors !== false}
+                  onChange={(e) =>
+                    setSettingsForm({
+                      ...settingsForm,
+                      marketplaceAutoApproveVendors: e.target.checked,
+                    })
+                  }
+                  className="w-4 h-4 accent-[#0F443E] mt-0.5"
+                />
+                <span className="text-xs">
+                  <strong className="block text-sm">Validation automatique des nouvelles boutiques</strong>
+                  Activé : un commerçant inscrit peut vendre immédiatement (vous gardez le pouvoir
+                  de suspendre une boutique ou de retirer un article à tout moment). Désactivé :
+                  chaque inscription attend votre validation dans l’onglet Marketplace.
+                </span>
+              </label>
+
+              <div className="max-w-xs">
+                <label className="block text-xs font-bold mb-1">
+                  Commission Pèrokadô par défaut (appliquée aux nouvelles boutiques)
+                </label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    min="0"
+                    max="50"
+                    step="0.5"
+                    value={Math.round((Number(settingsForm.marketplaceCommissionBps ?? 1000) / 100) * 100) / 100}
+                    onChange={(e) =>
+                      setSettingsForm({
+                        ...settingsForm,
+                        marketplaceCommissionBps: Math.round(Number(e.target.value || 0) * 100),
+                      })
+                    }
+                    className="w-24 px-3 py-2 rounded-xl bg-white border border-[#DED6C1] text-sm text-right"
+                  />
+                  <span className="text-sm font-bold">%</span>
+                  <span className="text-xs text-stone-500">
+                    Le vendeur garde {100 - Math.round((Number(settingsForm.marketplaceCommissionBps ?? 1000) / 100) * 100) / 100} %.
+                  </span>
+                </div>
+                <p className="text-[11px] text-stone-500 mt-1">
+                  La commission de chaque boutique déjà inscrite se règle individuellement dans
+                  l’onglet Marketplace.
+                </p>
+              </div>
             </div>
 
             <div className="grid sm:grid-cols-2 gap-4">

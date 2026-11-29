@@ -11,6 +11,7 @@ import {
   Truck,
   Scale,
   Cookie,
+  Store,
 } from 'lucide-react';
 import { CITIES, cityPath, rayonPath } from '../lib/router.js';
 import { BRAND, formatPhoneDisplay } from '../../shared/catalog.js';
@@ -184,7 +185,41 @@ export function Footer({
             </p>
           </div>
 
-          {/* Col 5 : Informations Légales & Conformité CI */}
+          {/* Col 5 : Marketplace — recruter des commerçants partenaires (SEO) */}
+          <div className="space-y-2">
+            <h3 className="font-bold text-base text-white flex items-center gap-1.5">
+              <Store className="w-4 h-4 text-[#FF9900]" />
+              <span>Marketplace</span>
+            </h3>
+            <ul className="space-y-1.5 text-xs text-[#DDDDDD]">
+              <li>
+                <a href="/marketplace" className="hover:underline hover:text-white">
+                  Le Marché des vendeurs
+                </a>
+              </li>
+              <li>
+                <a href="/vendeur" className="hover:underline hover:text-white font-bold text-[#FF9900]">
+                  Espace vendeur — créer ma boutique
+                </a>
+              </li>
+              <li>
+                <a href="/vendeur" className="hover:underline hover:text-white">
+                  Vendre sur Pèrokadô (commission 10 %)
+                </a>
+              </li>
+              <li>
+                <a href="/vendeur" className="hover:underline hover:text-white">
+                  Se connecter à mon espace vendeur
+                </a>
+              </li>
+            </ul>
+            <p className="text-[11px] text-[#CCCCCC] leading-snug pt-1 border-t border-white/10">
+              Vous êtes commerçant à Daloa ou ailleurs en Côte d’Ivoire ? Publiez vos articles :
+              Pèrokadô gère la livraison et le paiement Wave, vous gardez 90 % de chaque vente.
+            </p>
+          </div>
+
+          {/* Col 6 : Informations Légales & Conformité CI */}
           <div className="space-y-2">
             <h3 className="font-bold text-base text-white flex items-center gap-1.5">
               <Scale className="w-4 h-4 text-[#FF9900]" />
