@@ -8,6 +8,25 @@ const validCategoryIds = CATEGORIES.filter((c) => c.id !== 'all').map((c) => c.i
 const validSlotIds = DELIVERY_SLOTS.map((s) => s.id);
 const validPaymentMethodIds = PAYMENT_METHOD_IDS;
 
+/**
+ * Numéro Wave (mobile money ivoirien) : 8 à 15 chiffres une fois les espaces,
+ * tirets et l'indicatif éventuel retirés. C'est sur ce numéro que Pèrokadô
+ * envoie les fonds du commerçant, après validation de la transaction.
+ */
+const wavePhoneSchema = z
+  .string()
+  .trim()
+  .min(8, 'Numéro Wave trop court.')
+  .max(25, 'Numéro Wave trop long.')
+  .refine((v) => {
+    const digits = v.replace(/\D/g, '');
+    return digits.length >= 8 && digits.length <= 15;
+  }, 'Numéro Wave invalide (8 à 15 chiffres attendus).');
+
+/** Libellés des trois vues d'un article (trois variantes de coloris). */
+const photoLabelsSchema = z.array(z.string().trim().max(40)).max(3).optional();
+
+
 export const OrderItemInputSchema = z.object({
   productId: z.string().trim().min(1).max(120),
   quantity: z.number().int().min(1).max(50),
@@ -72,6 +91,10 @@ export const TrackOrderSchema = z
 export const PromoValidateSchema = z.object({
   code: z.string().trim().min(2).max(40),
   subtotal: z.number().int().min(0),
+  // Part du panier éligible à la remise, c'est-à-dire les articles de la maison
+  // Pèrokadô : les articles des commerçants partenaires sont vendus au prix
+  // fixé par le vendeur et ne sont jamais remisés.
+  eligibleSubtotal: z.number().int().min(0).optional(),
 });
 
 export const AdminLoginSchema = z.object({
@@ -101,6 +124,7 @@ export const ProductUpsertSchema = z.object({
   description: z.string().trim().max(2500).optional().default(''),
   specs: z.array(z.string().trim().min(1).max(160)).max(10).optional().default([]),
   imageUrl: z.string().trim().max(300).optional(),
+  photoLabels: photoLabelsSchema,
 });
 
 export const OrderStatusUpdateSchema = z.object({
@@ -238,7 +262,7 @@ export const VendorRegisterSchema = z.object({
       message: 'Adresse e-mail invalide.',
     }),
   description: z.string().trim().max(600).optional().default(''),
-  payoutPhone: z.string().trim().max(25).optional().default(''),
+  payoutPhone: wavePhoneSchema.or(z.literal('')).optional().default(''),
 });
 
 export const VendorLoginSchema = z.object({
@@ -262,7 +286,7 @@ export const VendorProfileUpdateSchema = z.object({
       message: 'Adresse e-mail invalide.',
     }),
   description: z.string().trim().max(600).optional().default(''),
-  payoutPhone: z.string().trim().max(25).optional().default(''),
+  payoutPhone: wavePhoneSchema,
 });
 
 export const VendorPasswordSchema = z.object({
@@ -298,6 +322,9 @@ export const VendorProductSchema = z.object({
   description: z.string().trim().max(2500).optional().default(''),
   specs: z.array(z.string().trim().min(1).max(160)).max(10).optional().default([]),
   active: z.boolean().optional().default(true),
+  // Trois vues de l'article (trois variantes de coloris du même produit) :
+  // libellé facultatif de chaque photo, ex. « Rouge », « Bleu nuit », « Inox ».
+  photoLabels: photoLabelsSchema,
 });
 
 export const VendorStatusSchema = z.object({
@@ -316,3 +343,18 @@ export const VendorProductModerationSchema = z.object({
 export const PayoutStatusSchema = z.object({
   status: z.enum(['due', 'paid', 'cancelled']),
 });
+
+/**
+ * Validation d'un reversement par l'administration : les deux conditions
+ * doivent être réunies avant tout envoi Wave au commerçant.
+ *   moneyReceived  → l'argent du client est reçu sur le compte Wave Pèrokadô
+ *   parcelReceived → le colis du partenaire est reçu (dépôt sous 12 heures)
+ */
+export const PayoutConditionsSchema = z
+  .object({
+    moneyReceived: z.boolean().optional(),
+    parcelReceived: z.boolean().optional(),
+  })
+  .refine((v) => v.moneyReceived !== undefined || v.parcelReceived !== undefined, {
+    message: 'Précisez au moins une condition (argent reçu ou colis reçu).',
+  });

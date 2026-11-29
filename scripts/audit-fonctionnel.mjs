@@ -2,7 +2,8 @@
 // PÈRÔKADÔ — AUDIT FONCTIONNEL COMPLET
 // Vérifie TOUT le site de bout en bout : boutique client, référencement, PWA,
 // sécurité, avis, promos, commande Wave + suivi, panier abandonné, console
-// admin (/gestion) et Marketplace vendeur (/vendeur) avec la commission 10 %.
+// admin (/gestion) et Marketplace vendeur (/vendeur) : commission de 10 %
+// AJOUTÉE au prix du commerçant, reversements validés (argent reçu + colis reçu).
 //
 // Usage :
 //   node scripts/audit-fonctionnel.mjs                      → cible le serveur local
@@ -85,18 +86,36 @@ async function main() {
       data = JSON.stringify(body);
       h['Content-Type'] = 'application/json';
     }
-    try {
-      const res = await fetch(BASE + p, { method, headers: h, body: data, redirect: 'manual' });
-      const ct = res.headers.get('content-type') || '';
-      const text = await res.text();
-      let json = null;
-      if (ct.includes('json')) {
-        try { json = JSON.parse(text); } catch { /* réponse JSON tronquée */ }
+    // L'audit en écriture dépasse facilement le limiteur de débit de
+    // production (180 requêtes / 15 min) : une réponse 429 est donc retentée
+    // automatiquement, trois fois, avant d'être comptée comme un échec. Sans
+    // cela, une seule rafale faisait échouer en cascade toute la section
+    // Marketplace alors que le site fonctionne parfaitement.
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    for (let attempt = 1; attempt <= 4; attempt += 1) {
+      try {
+        const res = await fetch(BASE + p, { method, headers: h, body: data, redirect: 'manual' });
+        if (res.status === 429 && attempt < 4) {
+          const retryAfter = Number(res.headers.get('retry-after')) || 0;
+          await wait(Math.max(2000, retryAfter * 1000, attempt * 3000));
+          continue;
+        }
+        const ct = res.headers.get('content-type') || '';
+        const text = await res.text();
+        let json = null;
+        if (ct.includes('json')) {
+          try { json = JSON.parse(text); } catch { /* réponse JSON tronquée */ }
+        }
+        return { status: res.status, headers: res.headers, ct, text, json, ok: res.ok };
+      } catch (err) {
+        if (attempt < 4) {
+          await wait(1500 * attempt);
+          continue;
+        }
+        return { status: 0, headers: new Headers(), ct: '', text: '', json: null, ok: false, error: err.message };
       }
-      return { status: res.status, headers: res.headers, ct, text, json, ok: res.ok };
-    } catch (err) {
-      return { status: 0, headers: new Headers(), ct: '', text: '', json: null, ok: false, error: err.message };
     }
+    return { status: 429, headers: new Headers(), ct: '', text: '', json: null, ok: false, error: 'limite de débit' };
   }
 
   /** JPEG 1×1 réel (octets valides) pour les tests de téléversement de photo. */
@@ -597,7 +616,7 @@ async function main() {
     // -------------------------------------------------------------------------
     // 10. MARKETPLACE : ESPACE VENDEUR + COMMISSION 10 %
     // -------------------------------------------------------------------------
-    section('10. Marketplace — inscription vendeur, article, vente, commission 10 %');
+    section('10. Marketplace — inscription, article (3 vues), vente, commission ajoutée, validation');
     const market = await req('/api/marketplace');
     check('GET /api/marketplace → 200', market.status === 200, `HTTP ${market.status}`);
     check('Marketplace activée', market.json?.enabled === true);
@@ -627,13 +646,26 @@ async function main() {
     const vendorSession = await req('/api/vendor/session', { token: vendorToken });
     check('Session vendeur', vendorSession.status === 200 && vendorSession.json?.authenticated === true, `HTTP ${vendorSession.status}`);
 
-    const vendorProductBody = { name: 'Mèche brésilienne audit', category: 'mode', price: 25000, stock: 3, shortDescription: 'Article de test', description: 'Publié par l’audit fonctionnel.', specs: ['Longueur 20 pouces'] };
+    const vendorProductBody = { name: 'Mèche brésilienne audit', category: 'mode', price: 25000, stock: 3, shortDescription: 'Article de test', description: 'Publié par l’audit fonctionnel.', specs: ['Longueur 20 pouces'], photoLabels: ['Noir naturel', 'Châtain', 'Blond miel'] };
     const published = await req('/api/vendor/products', { method: 'POST', token: vendorToken, body: vendorProductBody });
     const vProd = published.json?.product;
     check('Publication d’un article → 201', published.status === 201 && Boolean(vProd?.id), `HTTP ${published.status} ${published.json?.error || ''}`);
+    if (!vProd?.id) {
+      throw new Error(
+        `Article partenaire non publié (HTTP ${published.status} ${published.json?.error || ''}) : la section Marketplace ne peut pas se poursuivre.`
+      );
+    }
     check('Article rattaché à la boutique du vendeur', Boolean(vProd?.vendor?.shopName) && vProd?.vendorId === vendor.id, JSON.stringify(vProd?.vendor || {}).slice(0, 80));
+    check('Prix du vendeur conservé tel quel (25 000 F)', Number(vProd?.vendorBasePrice) === 25000, String(vProd?.vendorBasePrice));
+    check('Commission de 10 % AJOUTÉE au prix : affiché 27 500 F', Number(vProd?.price) === 27500, String(vProd?.price));
+    check('Libellés des trois vues enregistrés', JSON.stringify(vProd?.photoLabels) === JSON.stringify(['Noir naturel', 'Châtain', 'Blond miel']), JSON.stringify(vProd?.photoLabels));
     const catWithVendor = await req('/api/catalog');
-    check('Article partenaire visible sur la boutique publique', (catWithVendor.json?.products || []).some((p) => p.id === vProd?.id));
+    const publicPartner = (catWithVendor.json?.products || []).find((p) => p.id === vProd?.id);
+    check('Article partenaire visible sur la boutique publique', Boolean(publicPartner));
+    check('Le client voit le prix majoré (27 500 F)', Number(publicPartner?.price) === 27500, String(publicPartner?.price));
+    check('Les trois coloris sont publiés sur la fiche', JSON.stringify(publicPartner?.photoLabels) === JSON.stringify(['Noir naturel', 'Châtain', 'Blond miel']), JSON.stringify(publicPartner?.photoLabels));
+    check('Aucune donnée de reversement publiée (prix du vendeur)', publicPartner && publicPartner.vendorBasePrice === undefined, String(publicPartner?.vendorBasePrice));
+    check('Aucun taux de commission publié sur la boutique', publicPartner && publicPartner.vendor?.commissionBps === undefined, String(publicPartner?.vendor?.commissionBps));
     const marketWithVendor = await req('/api/marketplace');
     check('Article partenaire visible dans le Marché des vendeurs', (marketWithVendor.json?.products || []).some((p) => p.id === vProd?.id));
     const shopPage = await req(`/api/marketplace/boutiques/${vendor.slug}`);
@@ -641,13 +673,26 @@ async function main() {
     check('Boutique inconnue → 404', (await req('/api/marketplace/boutiques/zzz-inexistant')).status === 404);
 
     const updated = await req(`/api/vendor/products/${vProd.id}`, { method: 'PUT', token: vendorToken, body: { ...vendorProductBody, price: 30000, stock: 4 } });
-    check('Le vendeur modifie prix et stock lui-même', updated.status === 200 && Number(updated.json?.product?.price) === 30000, `HTTP ${updated.status}`);
-    const vendorPhoto = await req(`/api/vendor/products/${vProd.id}/photo`, { method: 'PUT', token: vendorToken, raw: JPEG_BYTES, ctype: 'image/jpeg' });
-    check('Le vendeur téléverse sa propre photo', vendorPhoto.status === 200, `HTTP ${vendorPhoto.status} ${vendorPhoto.json?.error || ''}`);
-    const servedVendorPhoto = await req(`/api/products/${vProd.id}/photo?slot=1`);
-    check('Photo du vendeur servie publiquement', servedVendorPhoto.status === 200 && servedVendorPhoto.ct.startsWith('image/'), `HTTP ${servedVendorPhoto.status}`);
+    check('Le vendeur modifie prix et stock lui-même', updated.status === 200 && Number(updated.json?.product?.vendorBasePrice) === 30000, `HTTP ${updated.status}`);
+    check('Nouveau prix affiché = 30 000 F + 10 % = 33 000 F', Number(updated.json?.product?.price) === 33000, String(updated.json?.product?.price));
+    check('Les libellés des vues sont conservés sans être renvoyés', JSON.stringify(updated.json?.product?.photoLabels) === JSON.stringify(['Noir naturel', 'Châtain', 'Blond miel']), JSON.stringify(updated.json?.product?.photoLabels));
 
-    // Vente réelle : 2 × 30 000 F → commission 10 %
+    // Les TROIS vues de l'article : le vendeur téléverse lui-même les vues 1, 2 et 3.
+    for (const slot of [1, 2, 3]) {
+      const up = await req(`/api/vendor/products/${vProd.id}/photo?slot=${slot}`, { method: 'PUT', token: vendorToken, raw: JPEG_BYTES, ctype: 'image/jpeg' });
+      check(`Le vendeur téléverse la vue ${slot} de son article`, up.status === 200, `HTTP ${up.status} ${up.json?.error || ''}`);
+      const served = await req(`/api/products/${vProd.id}/photo?slot=${slot}`);
+      check(`Vue ${slot} servie publiquement`, served.status === 200 && served.ct.startsWith('image/'), `HTTP ${served.status}`);
+    }
+    const catThreeViews = await req('/api/catalog');
+    const threeViews = (catThreeViews.json?.products || []).find((p) => p.id === vProd?.id);
+    check('La fiche publique expose les trois vues', (threeViews?.galleryUrls || []).length === 3, String((threeViews?.galleryUrls || []).length));
+    check('Les trois vues ont des URL distinctes et anti-cache', new Set(threeViews?.galleryUrls || []).size === 3 && (threeViews?.galleryUrls || []).every((u) => u.includes('v=')), JSON.stringify(threeViews?.galleryUrls || []).slice(0, 120));
+    check('Aucun délai : le catalogue n’est pas mis en cache', String(catThreeViews.headers.get('cache-control') || '').includes('no-store'), String(catThreeViews.headers.get('cache-control')));
+    const statsViews = await req('/api/vendor/stats', { token: vendorToken });
+    check('Le vendeur voit sa couverture de vues (1 article sur 3 vues)', Number(statsViews.json?.products?.withThreePhotos) === 1 && Number(statsViews.json?.products?.missingPhotos) === 0, JSON.stringify(statsViews.json?.products || {}));
+
+    // Vente réelle : 2 × 33 000 F encaissés (le vendeur reçoit 2 × 30 000 F)
     const zoneForOrder = (catWithVendor.json?.settings?.deliveryZones || DELIVERY_ZONES)[0];
     const slotsForOrder = catWithVendor.json?.deliverySlots || DELIVERY_SLOTS;
     const sale = await req('/api/orders', {
@@ -666,15 +711,18 @@ async function main() {
     const payout = (vendorPayouts.json?.payouts || []).find((p) => p.orderReference === saleOrder?.reference);
     check('Ligne de commission journalisée pour le vendeur', Boolean(payout), JSON.stringify(vendorPayouts.json || {}).slice(0, 100));
     if (payout) {
-      check('Montant brut = 60 000 F', Number(payout.grossAmount) === 60000, String(payout.grossAmount));
-      check('Commission Pèrokadô = 6 000 F (10 %)', Number(payout.commissionAmount) === 6000, String(payout.commissionAmount));
-      check('Part du vendeur = 54 000 F (90 %)', Number(payout.vendorAmount) === 54000, String(payout.vendorAmount));
-      check('Addition exacte : brut = commission + vendeur', Number(payout.grossAmount) === Number(payout.commissionAmount) + Number(payout.vendorAmount));
-      check('Gain en attente avant livraison', payout.status === 'pending', String(payout.status));
+      check('Montant encaissé = 66 000 F (2 × 33 000 F)', Number(payout.grossAmount) === 66000, String(payout.grossAmount));
+      check('Part Pèrokadô = 6 000 F (10 % ajoutés au prix du vendeur)', Number(payout.commissionAmount) === 6000, String(payout.commissionAmount));
+      check('Le vendeur reçoit son prix = 60 000 F', Number(payout.vendorAmount) === 60000, String(payout.vendorAmount));
+      check('Addition exacte : encaissé = part Pèrokadô + vendeur', Number(payout.grossAmount) === Number(payout.commissionAmount) + Number(payout.vendorAmount));
+      check('Reversement en attente de validation', payout.status === 'pending', String(payout.status));
+      check('Conditions non réunies au départ', payout.moneyReceived === false && payout.parcelReceived === false && payout.conditionsMet === false, JSON.stringify({ m: payout.moneyReceived, p: payout.parcelReceived }));
     }
     const vendorOrders = await req('/api/vendor/orders', { token: vendorToken });
     const vOrder = (vendorOrders.json?.orders || []).find((o) => o.reference === saleOrder?.reference);
     check('Le vendeur voit la commande et le client', Boolean(vOrder?.customerName) && Boolean(vOrder?.customerPhone), JSON.stringify(vOrder || {}).slice(0, 100));
+    check('Dépôt du colis sous 12 heures annoncé au vendeur', Number(vOrder?.parcelDropOffHours) === 12 && Boolean(vOrder?.parcelDropOffDeadline), `${vOrder?.parcelDropOffHours} h`);
+    check('Échéance = commande + 12 heures', vOrder && (new Date(vOrder.parcelDropOffDeadline).getTime() - new Date(vOrder.createdAt).getTime()) === 12 * 3600 * 1000, String(vOrder?.parcelDropOffDeadline));
     const statsBefore = await req('/api/vendor/stats', { token: vendorToken });
     check('Statistiques vendeur → 200', statsBefore.status === 200 && Boolean(statsBefore.json?.sales), `HTTP ${statsBefore.status}`);
     note('Ventes du vendeur (avant livraison)', JSON.stringify(statsBefore.json?.sales || {}));
@@ -685,19 +733,41 @@ async function main() {
     check('Console admin : journal des reversements → 200', adminPayouts.status === 200 && Array.isArray(adminPayouts.json?.payouts), `HTTP ${adminPayouts.status}`);
 
     await req(`/api/admin/orders/${saleOrder.reference}/status`, { method: 'PATCH', token: adminToken, body: { status: 'delivered' } });
-    const payoutsDue = await req('/api/vendor/payouts', { token: vendorToken });
-    const duePayout = (payoutsDue.json?.payouts || []).find((p) => p.id === payout?.id);
-    check('Commande livrée → gain dû au vendeur', duePayout?.status === 'due', String(duePayout?.status));
+    const payoutsAfterDelivery = await req('/api/vendor/payouts', { token: vendorToken });
+    const afterDelivery = (payoutsAfterDelivery.json?.payouts || []).find((p) => p.id === payout?.id);
+    check('La livraison seule ne rend PAS le reversement exigible', afterDelivery?.status === 'pending', String(afterDelivery?.status));
+
+    const adminPayoutList = await req('/api/admin/payouts', { token: adminToken });
+    const adminPayoutRow = (adminPayoutList.json?.payouts || []).find((p) => p.id === payout?.id);
+    check('La console admin voit le numéro Wave du vendeur', Boolean(adminPayoutRow?.payoutPhone), String(adminPayoutRow?.payoutPhone));
+
+    const payTooEarly = await req(`/api/admin/payouts/${payout.id}`, { method: 'PATCH', token: adminToken, body: { status: 'paid' } });
+    check('Payer avant validation → 409', payTooEarly.status === 409 && payTooEarly.json?.code === 'PAYOUT_CONDITIONS_NOT_MET', `HTTP ${payTooEarly.status} ${payTooEarly.json?.code || ''}`);
+
+    const conditionsByVendor = await req(`/api/admin/payouts/${payout.id}/conditions`, { method: 'PATCH', token: vendorToken, body: { moneyReceived: true, parcelReceived: true } });
+    check('Un vendeur ne peut pas valider ses propres conditions → 403', conditionsByVendor.status === 403, `HTTP ${conditionsByVendor.status}`);
+
+    const moneyOnly = await req(`/api/admin/payouts/${payout.id}/conditions`, { method: 'PATCH', token: adminToken, body: { moneyReceived: true } });
+    check('Argent reçu sur le compte Wave Pèrokadô → enregistré', moneyOnly.status === 200 && moneyOnly.json?.payout?.moneyReceived === true, `HTTP ${moneyOnly.status}`);
+    check('Une seule condition : toujours pas exigible', moneyOnly.json?.payout?.status === 'pending', String(moneyOnly.json?.payout?.status));
+
+    const parcelToo = await req(`/api/admin/payouts/${payout.id}/conditions`, { method: 'PATCH', token: adminToken, body: { parcelReceived: true } });
+    check('Colis reçu → les deux conditions sont réunies', parcelToo.status === 200 && parcelToo.json?.payout?.conditionsMet === true, `HTTP ${parcelToo.status}`);
+    check('Reversement validé → exigible', parcelToo.json?.payout?.status === 'due', String(parcelToo.json?.payout?.status));
+    check('Validation tracée (date et auteur)', Boolean(parcelToo.json?.payout?.validatedAt) && Boolean(parcelToo.json?.payout?.validatedBy), String(parcelToo.json?.payout?.validatedBy));
+
     const settle = await req(`/api/admin/vendors/${vendor.id}/settle`, { method: 'POST', token: adminToken, body: {} });
     check('Reversement réglé par l’admin → 200', settle.status === 200, `HTTP ${settle.status} ${settle.json?.error || ''}`);
     const payoutsPaid = await req('/api/vendor/payouts', { token: vendorToken });
     const paidPayout = (payoutsPaid.json?.payouts || []).find((p) => p.id === payout?.id);
     check('Gain marqué payé', paidPayout?.status === 'paid' && Boolean(paidPayout?.paidAt), String(paidPayout?.status));
+    const lockedAfterPay = await req(`/api/admin/payouts/${payout.id}/conditions`, { method: 'PATCH', token: adminToken, body: { moneyReceived: false } });
+    check('Un reversement payé est verrouillé → 409', lockedAfterPay.status === 409 && lockedAfterPay.json?.code === 'PAYOUT_ALREADY_PAID', `HTTP ${lockedAfterPay.status}`);
     const statsAfter = await req('/api/vendor/stats', { token: vendorToken });
-    check('Solde vendeur cohérent après paiement', Number(statsAfter.json?.sales?.paidAmount) === 54000 && Number(statsAfter.json?.sales?.balanceToReceive) === 0, JSON.stringify(statsAfter.json?.sales || {}));
+    check('Solde vendeur cohérent après paiement', Number(statsAfter.json?.sales?.paidAmount) === 60000 && Number(statsAfter.json?.sales?.balanceToReceive) === 0, JSON.stringify(statsAfter.json?.sales || {}));
 
-    // Promotion Pèrokadô sur un article partenaire : la commission et la part du
-    // vendeur doivent porter sur le montant NET réellement payé par le client.
+    // Promotion Pèrokadô : elle ne peut jamais s'appliquer au prix d'un article
+    // partenaire, sinon le vendeur recevrait moins que le prix qu'il a saisi.
     const promoCodeVendor = `MKP${STAMP.slice(-5).toUpperCase()}`;
     const promoCreated = await req('/api/admin/promos', {
       method: 'POST', token: adminToken,
@@ -715,13 +785,37 @@ async function main() {
           items: [{ productId: vProd.id, quantity: 1 }],
         },
       });
-      const promoOrder = promoSale.json?.order;
-      check('Commande partenaire avec code promo → 201', promoSale.status === 201 && Boolean(promoOrder?.reference), `HTTP ${promoSale.status} ${promoSale.json?.error || ''}`);
-      check('Remise appliquée au client (10 % de 30 000 F = 3 000 F)', Number(promoOrder?.discountAmount) === 3000, String(promoOrder?.discountAmount));
-      const promoPayouts = await req('/api/vendor/payouts', { token: vendorToken });
-      const promoPayout = (promoPayouts.json?.payouts || []).find((p) => p.orderReference === promoOrder?.reference);
-      check('Assiette de commission = montant net payé (27 000 F)', Number(promoPayout?.grossAmount) === 27000, String(promoPayout?.grossAmount));
-      check('Commission 10 % du net (2 700 F) et vendeur 90 % (24 300 F)', Number(promoPayout?.commissionAmount) === 2700 && Number(promoPayout?.vendorAmount) === 24300, `${promoPayout?.commissionAmount} / ${promoPayout?.vendorAmount}`);
+      check('Panier 100 % partenaire + code promo → 400', promoSale.status === 400 && promoSale.json?.code === 'PROMO_NOT_ELIGIBLE', `HTTP ${promoSale.status} ${promoSale.json?.code || ''}`);
+
+      const promoValidate = await req('/api/promos/validate', { method: 'POST', body: { code: promoCodeVendor, subtotal: 33000, eligibleSubtotal: 0 } });
+      check('Le panier annonce aussi le refus du code promo', promoValidate.status === 400 && promoValidate.json?.code === 'PROMO_NOT_ELIGIBLE', `HTTP ${promoValidate.status} ${promoValidate.json?.code || ''}`);
+
+      // Panier mixte : la remise porte uniquement sur l'article Pèrokadô.
+      const houseForPromo = (catWithVendor.json?.products || []).find((p) => !p.vendorId && Number(p.stock) >= 2);
+      if (houseForPromo) {
+        const mixedSale = await req('/api/orders', {
+          method: 'POST',
+          body: {
+            requestId: `audit-mixte-${STAMP}`,
+            customerName: 'Cliente Mixte', customerPhone: '0709090909',
+            cityZoneId: zoneForOrder.id, neighborhood: 'Kennedy', deliverySlot: slotsForOrder[0].id,
+            paymentMethod: 'wave', waveSenderPhone: '0709090909', waveTransactionRef: `WVM${STAMP}`,
+            promoCode: promoCodeVendor,
+            items: [{ productId: vProd.id, quantity: 1 }, { productId: houseForPromo.id, quantity: 1 }],
+          },
+        });
+        const mixedOrder = mixedSale.json?.order;
+        check('Panier mixte avec code promo → 201', mixedSale.status === 201 && Boolean(mixedOrder?.reference), `HTTP ${mixedSale.status} ${mixedSale.json?.error || ''}`);
+        const expectedDiscount = Math.round((Number(houseForPromo.price) * 10) / 100);
+        check('Remise limitée à l’article Pèrokadô', Number(mixedOrder?.discountAmount) === expectedDiscount, `${mixedOrder?.discountAmount} attendu ${expectedDiscount}`);
+        const partnerLine = (mixedOrder?.items || []).find((i) => i.productId === vProd.id);
+        check('Aucune remise sur la ligne partenaire', Number(partnerLine?.discountShare) === 0 && Number(partnerLine?.netLineTotal) === 33000, JSON.stringify({ d: partnerLine?.discountShare, net: partnerLine?.netLineTotal }));
+        const mixedPayouts = await req('/api/vendor/payouts', { token: vendorToken });
+        const mixedPayout = (mixedPayouts.json?.payouts || []).find((p) => p.orderReference === mixedOrder?.reference);
+        check('Le vendeur reçoit son prix malgré la promo (30 000 F)', Number(mixedPayout?.vendorAmount) === 30000 && Number(mixedPayout?.commissionAmount) === 3000, `${mixedPayout?.vendorAmount} / ${mixedPayout?.commissionAmount}`);
+      } else {
+        check('Un article Pèrokadô disponible pour le test de panier mixte', false, 'aucun article maison avec stock');
+      }
       await req(`/api/admin/promos/${promoCodeVendor}`, { method: 'DELETE', token: adminToken });
     } else {
       check('Création du code promo pour le test Marketplace', false, `HTTP ${promoCreated.status}`);
@@ -773,6 +867,9 @@ async function main() {
     const commission15 = await req(`/api/admin/vendors/${vendor.id}`, { method: 'PATCH', token: adminToken, body: { status: 'active', commissionPercent: 15 } });
     const vendorAfterRate = await req('/api/vendor/profile', { token: vendorToken });
     check('Commission négociée à 15 % enregistrée', commission15.status === 200 && Number(vendorAfterRate.json?.vendor?.commissionBps) === 1500, String(vendorAfterRate.json?.vendor?.commissionBps));
+    const catAfterRate = await req('/api/catalog');
+    const repricedProduct = (catAfterRate.json?.products || []).find((p) => p.id === vProd?.id);
+    check('Prix affiché recalculé aussitôt au nouveau taux (30 000 + 15 % = 34 500 F)', Number(repricedProduct?.price) === 34500, String(repricedProduct?.price));
     await req(`/api/admin/vendors/${vendor.id}`, { method: 'PATCH', token: adminToken, body: { status: 'active', commissionPercent: 10 } });
 
     const profileUpdate = await req('/api/vendor/profile', {
@@ -792,8 +889,12 @@ async function main() {
     section('12. Nettoyage des données de test');
     const delProduct = await req(`/api/admin/products/${testId}`, { method: 'DELETE', token: adminToken });
     check('Article de test admin supprimé', delProduct.status === 200, `HTTP ${delProduct.status}`);
-    const delVendorProduct = await req(`/api/vendor/products/${vProd.id}`, { method: 'DELETE', token: vendorToken });
-    check('Article de test vendeur supprimé', delVendorProduct.status === 200, `HTTP ${delVendorProduct.status}`);
+    if (vProd?.id && vendorToken) {
+      const delVendorProduct = await req(`/api/vendor/products/${vProd.id}`, { method: 'DELETE', token: vendorToken });
+      check('Article de test vendeur supprimé', delVendorProduct.status === 200, `HTTP ${delVendorProduct.status}`);
+    } else {
+      skipped('Article de test vendeur', 'aucun article partenaire créé par cet audit');
+    }
     const finalCatalog = await req('/api/catalog');
     check('Catalogue final propre (plus aucun article d’audit)', !(finalCatalog.json?.products || []).some((p) => String(p.id).includes('audit')), String((finalCatalog.json?.products || []).length) + ' produits');
   } else if (!WRITE) {

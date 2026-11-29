@@ -151,6 +151,16 @@ function slugify(str) {
     .slice(0, 80);
 }
 
+/**
+ * Normalise les libellés des trois vues d'un article (« Rouge », « Bleu nuit »,
+ * « Inox »…). Facultatif, 40 caractères maximum par vue, toujours renvoyé sous
+ * forme d'un tableau de 3 chaînes pour que l'interface n'ait rien à deviner.
+ */
+function normalizePhotoLabels(input) {
+  const list = Array.isArray(input) ? input : [];
+  return [0, 1, 2].map((i) => String(list[i] ?? '').trim().slice(0, 40));
+}
+
 function mapProductRow(row) {
   const compareAt = row.compare_at_price != null ? Number(row.compare_at_price) : null;
   const hasPhoto = Boolean(row.has_uploaded_photo);
@@ -193,6 +203,9 @@ function mapProductRow(row) {
     specs: Array.isArray(row.specs) ? row.specs : [],
     imageUrl: primaryImage,
     galleryUrls: gallerySlots.filter(Boolean),
+    // Libellé facultatif de chaque vue (ex. « Rouge », « Bleu nuit », « Inox ») :
+    // trois vues = trois variantes de coloris du même article.
+    photoLabels: [row.photo_label_1 || '', row.photo_label_2 || '', row.photo_label_3 || ''],
     generatedGalleryUrls: (curated?.generated || []).filter((url) => gallerySlots.includes(url)),
     imaginedColorUrls: (curated?.imaginedColors || []).filter((url) => gallerySlots.includes(url)),
     photoSlots: gallerySlots.slice(0, 3).map((url) => Boolean(url && !url.endsWith('/placeholder.svg'))),
@@ -204,6 +217,13 @@ function mapProductRow(row) {
     // boutique partenaire qui vend l'article (affiché « Vendu par … »).
     vendorId: row.vendor_id || null,
     vendorStatus: row.vendor_status || 'approved',
+    // Prix fixé par le commerçant (ce qu'il reçoit). NULL pour les articles de
+    // la maison Pèrokadô. Ces deux champs sont retirés des réponses publiques
+    // par sanitizePublicProduct() : le fonctionnement des reversements ne doit
+    // pas apparaître sur les pages du site marchand.
+    vendorBasePrice: row.vendor_base_price != null ? Number(row.vendor_base_price) : null,
+    vendorBaseComparePrice:
+      row.vendor_base_compare_price != null ? Number(row.vendor_base_compare_price) : null,
     vendor: row.vendor_id
       ? {
           id: row.vendor_id,
@@ -243,6 +263,30 @@ const PRODUCT_VENDOR_COLUMNS = `p.*,
  */
 const PUBLIC_PRODUCT_CLAUSE = `(p.vendor_id IS NULL OR (p.vendor_status = 'approved' AND v.status = 'active'))`;
 
+/**
+ * Retire d'un article les informations réservées à la gestion (prix fixé par le
+ * commerçant, taux de commission de sa boutique) avant de l'envoyer sur les
+ * pages publiques du site marchand. Le client ne voit qu'un prix : le
+ * fonctionnement des reversements reste dans l'espace vendeur et la console
+ * d'administration.
+ */
+export function sanitizePublicProduct(product) {
+  if (!product) return product;
+  const { vendorBasePrice, vendorBaseComparePrice, ...rest } = product;
+  if (rest.vendor) {
+    const { commissionBps, commissionPercent, ...vendorRest } = rest.vendor;
+    rest.vendor = vendorRest;
+  }
+  return rest;
+}
+
+/**
+ * Délai accordé au commerçant partenaire pour déposer son colis après une
+ * commande : la livraison est toujours assurée par Pèrokadô, le partenaire
+ * dépose le colis dans les 12 heures.
+ */
+export const PARCEL_DROP_OFF_HOURS = 12;
+
 /** Commission plateforme bornée entre 0 % et 50 % (défaut : 10 % = 1000 pb). */
 export function clampCommissionBps(value) {
   const n = Number(value);
@@ -260,6 +304,44 @@ export function computeCommissionSplit(grossAmount, commissionBps) {
   const bps = Math.min(5000, Math.max(0, Math.round(Number(commissionBps) || 0)));
   const commission = Math.round((gross * bps) / 10000);
   return { gross, commissionBps: bps, commission, vendorAmount: gross - commission };
+}
+
+/**
+ * MODÈLE EN VIGUEUR (29/11/2026) : la commission est AJOUTÉE au prix fixé par
+ * le commerçant partenaire, jamais retirée de sa poche.
+ *
+ *   prix du partenaire (base)  = ce qu'il reçoit, au franc près
+ *   commission Pèrokadô        = base × taux, arrondie au franc SUPÉRIEUR
+ *   prix affiché / payé        = base + commission
+ *
+ * L'arrondi supérieur garantit que la plateforme ne perçoit jamais moins que le
+ * taux annoncé (25 000 F → 2 500 F ; 999 F → 100 F, soit 10,01 %).
+ * Exemple : 25 000 F → commission 2 500 F → prix affiché 27 500 F, et le
+ * vendeur reçoit ses 25 000 F.
+ */
+export function computeMarketplacePrice(basePrice, commissionBps) {
+  const base = Math.max(0, Math.round(Number(basePrice) || 0));
+  const bps = clampCommissionBps(commissionBps);
+  const commission = Math.ceil((base * bps) / 10000);
+  return { basePrice: base, commissionBps: bps, commission, publicPrice: base + commission };
+}
+
+/**
+ * Répartition d'une ligne de commande partenaire au moment de la vente.
+ *
+ * `grossAmount` est le montant NET réellement encaissé sur la ligne (après
+ * répartition d'une éventuelle remise promotionnelle) ; `baseAmount` est le
+ * prix fixé par le vendeur × quantité. Le vendeur reçoit son prix ; la
+ * plateforme garde le reste. Si une remise Pèrokadô fait passer le net sous le
+ * prix du vendeur, la plateforme absorbe la différence et sa commission tombe à
+ * zéro : le reversement vendeur n'est jamais négatif, et `commission +
+ * reversement = net encaissé` reste exact au franc près.
+ */
+export function computeMarketplaceLineSplit(grossAmount, baseAmount) {
+  const gross = Math.max(0, Math.round(Number(grossAmount) || 0));
+  const base = Math.max(0, Math.round(Number(baseAmount) || 0));
+  const vendorAmount = Math.min(gross, base);
+  return { gross, vendorAmount, commission: gross - vendorAmount };
 }
 
 function mapVendorRow(row, stats = {}) {
@@ -326,6 +408,19 @@ function mapPayoutRow(row) {
     status: row.status,
     paidAt: row.paid_at || null,
     createdAt: row.created_at,
+    // Validation administrative : les DEUX conditions doivent être réunies
+    // (argent du client reçu sur le compte Wave de Pèrokadô ET colis du
+    // partenaire reçu) avant que le reversement devienne exigible.
+    moneyReceived: Boolean(row.money_received_at),
+    parcelReceived: Boolean(row.parcel_received_at),
+    conditionsMet: Boolean(row.money_received_at && row.parcel_received_at),
+    moneyReceivedAt: row.money_received_at || null,
+    parcelReceivedAt: row.parcel_received_at || null,
+    validatedAt: row.validated_at || null,
+    validatedBy: row.validated_by || '',
+    // Numéro Wave du vendeur : présent uniquement dans les requêtes
+    // d'administration qui joignent la table vendors.
+    payoutPhone: row.payout_phone || '',
   };
 }
 
@@ -1126,7 +1221,7 @@ export function createStore(adapterPromiseOrInstance) {
        WHERE p.active = TRUE AND ${PUBLIC_PRODUCT_CLAUSE}
        ORDER BY p.featured DESC, p.created_at ASC`
     );
-    return rows.map(mapProductRow);
+    return rows.map((r) => sanitizePublicProduct(mapProductRow(r)));
   }
 
   async function listAllProducts() {
@@ -1150,9 +1245,24 @@ export function createStore(adapterPromiseOrInstance) {
         ? input.isHeavy
         : inferHeavyShipping({ category: input.category, name: input.name, slug });
 
-    const existing = await db.query(`SELECT id, slug, image_url FROM products WHERE id = $1`, [id]);
+    // Libellés des vues : mis à jour seulement s'ils sont fournis, pour qu'une
+    // simple modification de prix ne les efface pas.
+    const labelsProvided = Array.isArray(input.photoLabels);
+    const incomingLabels = normalizePhotoLabels(input.photoLabels);
+
+    const existing = await db.query(
+      `SELECT id, slug, image_url, photo_label_1, photo_label_2, photo_label_3 FROM products WHERE id = $1`,
+      [id]
+    );
     if (existing.rows.length > 0) {
       const imageUrl = input.imageUrl || existing.rows[0].image_url || '/images/products/placeholder.svg';
+      const labels = labelsProvided
+        ? incomingLabels
+        : [
+            existing.rows[0].photo_label_1 || '',
+            existing.rows[0].photo_label_2 || '',
+            existing.rows[0].photo_label_3 || '',
+          ];
       const { rows } = await db.query(
         `UPDATE products SET
           name = $2,
@@ -1168,6 +1278,9 @@ export function createStore(adapterPromiseOrInstance) {
           specs = $12::jsonb,
           image_url = $13,
           is_heavy = $14,
+          photo_label_1 = $15,
+          photo_label_2 = $16,
+          photo_label_3 = $17,
           updated_at = NOW()
         WHERE id = $1
         RETURNING *`,
@@ -1186,6 +1299,9 @@ export function createStore(adapterPromiseOrInstance) {
           JSON.stringify(input.specs || []),
           imageUrl,
           isHeavy,
+          labels[0],
+          labels[1],
+          labels[2],
         ]
       );
       await logAudit(actor, 'product.update', id, { price: input.price, stock: input.stock, isHeavy });
@@ -1195,8 +1311,9 @@ export function createStore(adapterPromiseOrInstance) {
     const { rows } = await db.query(
       `INSERT INTO products (
         id, slug, name, category, price, compare_at_price, stock,
-        badge, featured, active, short_description, description, specs, image_url, is_heavy
-      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::jsonb,$14,$15)
+        badge, featured, active, short_description, description, specs, image_url, is_heavy,
+        photo_label_1, photo_label_2, photo_label_3
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::jsonb,$14,$15,$16,$17,$18)
       RETURNING *`,
       [
         id,
@@ -1214,6 +1331,9 @@ export function createStore(adapterPromiseOrInstance) {
         JSON.stringify(input.specs || []),
         input.imageUrl || '/images/products/placeholder.svg',
         isHeavy,
+        incomingLabels[0],
+        incomingLabels[1],
+        incomingLabels[2],
       ]
     );
     await logAudit(actor, 'product.create', id, { name: input.name, price: input.price, isHeavy });
@@ -1326,14 +1446,27 @@ export function createStore(adapterPromiseOrInstance) {
     };
   }
 
-  async function validatePromoCode(code, subtotal) {
+  async function validatePromoCode(code, subtotal, eligibleSubtotal) {
     const db = await ensureReady();
     const cleanCode = String(code || '').trim().toUpperCase();
     const { rows } = await db.query(`SELECT * FROM promo_codes WHERE code = $1`, [cleanCode]);
     if (rows.length === 0) {
       throw new BusinessError('Code promo introuvable.', 404, 'INVALID_PROMO');
     }
-    return computePromoDiscount(rows[0], subtotal);
+    // Assiette éligible = articles de la maison Pèrokadô uniquement (les prix
+    // des commerçants partenaires ne sont jamais remisés).
+    const eligible =
+      eligibleSubtotal == null || !Number.isFinite(Number(eligibleSubtotal))
+        ? Number(subtotal) || 0
+        : Math.max(0, Math.round(Number(eligibleSubtotal)));
+    if ((Number(subtotal) || 0) > 0 && eligible <= 0) {
+      throw new BusinessError(
+        'Ce code promo ne s’applique pas aux articles des commerçants partenaires : leur prix est fixé par le vendeur.',
+        400,
+        'PROMO_NOT_ELIGIBLE'
+      );
+    }
+    return computePromoDiscount(rows[0], eligible);
   }
 
   async function listPromoCodes() {
@@ -1494,6 +1627,13 @@ export function createStore(adapterPromiseOrInstance) {
         const unitPrice = Number(prod.price);
         const lineTotal = unitPrice * quantity;
         subtotal += lineTotal;
+        // Prix unitaire fixé par le commerçant (ce qui lui revient). Pour un
+        // article de la maison Pèrokadô, ou pour un article partenaire créé
+        // avant le modèle « commission ajoutée », on retombe sur le prix vendu.
+        const vendorUnitBase =
+          prod.vendor_id != null && prod.vendor_base_price != null
+            ? Number(prod.vendor_base_price)
+            : unitPrice;
         orderItems.push({
           productId: prod.id,
           name: String(prod.name || '').replace(/`/g, ''),
@@ -1504,6 +1644,8 @@ export function createStore(adapterPromiseOrInstance) {
           // Marketplace : trace de la boutique partenaire pour cette ligne
           vendorId: prod.vendor_id || null,
           vendorShopName: prod.vendor_id ? vendorMap.get(prod.vendor_id)?.shop_name || '' : '',
+          vendorBasePrice: prod.vendor_id != null ? vendorUnitBase : null,
+          vendorBaseLineTotal: prod.vendor_id != null ? vendorUnitBase * quantity : null,
         });
 
         // Décrémenter le stock atomiquement
@@ -1512,6 +1654,17 @@ export function createStore(adapterPromiseOrInstance) {
           [prod.id, quantity]
         );
       }
+
+      // -------------------------------------------------------------------
+      // Assiette des codes promo : les articles de la maison Pèrokadô
+      // uniquement. Un article partenaire est vendu au prix fixé par son
+      // commerçant, majoré de la commission Pèrokadô : le brader avec un code
+      // promo ferait perdre de l'argent au vendeur, qui doit recevoir
+      // l'intégralité du prix qu'il a saisi.
+      // -------------------------------------------------------------------
+      const promoEligibleSubtotal = orderItems
+        .filter((item) => !item.vendorId)
+        .reduce((sum, item) => sum + item.lineTotal, 0);
 
       // Code promo optionnel
       let discountAmount = 0;
@@ -1525,7 +1678,14 @@ export function createStore(adapterPromiseOrInstance) {
         if (promoRows.length === 0) {
           throw new BusinessError('Code promo introuvable.', 400, 'INVALID_PROMO');
         }
-        const resPromo = computePromoDiscount(promoRows[0], subtotal);
+        if (subtotal > 0 && promoEligibleSubtotal <= 0) {
+          throw new BusinessError(
+            'Ce code promo ne s’applique pas aux articles des commerçants partenaires : leur prix est fixé par le vendeur.',
+            400,
+            'PROMO_NOT_ELIGIBLE'
+          );
+        }
+        const resPromo = computePromoDiscount(promoRows[0], promoEligibleSubtotal);
         discountAmount = resPromo.discountAmount;
         appliedPromo = resPromo.code;
         await tx.query(`UPDATE promo_codes SET used_count = used_count + 1 WHERE code = $1`, [
@@ -1534,18 +1694,20 @@ export function createStore(adapterPromiseOrInstance) {
       }
 
       // -------------------------------------------------------------------
-      // Répartition de la remise promo sur chaque ligne (méthode du plus fort
-      // reste, au franc près). Indispensable à la Marketplace : la commission
-      // de 10 % et la part du vendeur (90 %) doivent porter sur le montant
-      // RÉELLEMENT payé par le client. Sans cette répartition, une promotion
-      // Pèrokadô était intégralement absorbée par la plateforme sur les
-      // articles partenaires (le vendeur était payé sur le prix avant remise).
+      // Répartition de la remise promo sur les lignes éligibles (méthode du
+      // plus fort reste, au franc près) : chaque ligne concernée porte sa part
+      // exacte de la remise, et la somme des parts vaut la remise au franc
+      // près. Les lignes partenaires ne sont jamais remisées (voir ci-dessus) :
+      // leur montant net reste égal au prix affiché, donc le vendeur reçoit
+      // son prix et Pèrokadô ses 10 %.
       // -------------------------------------------------------------------
-      if (discountAmount > 0 && subtotal > 0 && orderItems.length > 0) {
-        const shares = orderItems.map((item) => {
-          const exact = (item.lineTotal * discountAmount) / subtotal;
-          return { item, exact, share: Math.floor(exact) };
-        });
+      if (discountAmount > 0 && promoEligibleSubtotal > 0) {
+        const shares = orderItems
+          .filter((item) => !item.vendorId)
+          .map((item) => {
+            const exact = (item.lineTotal * discountAmount) / promoEligibleSubtotal;
+            return { item, exact, share: Math.floor(exact) };
+          });
         let rest = discountAmount - shares.reduce((acc, s) => acc + s.share, 0);
         // Les centimes restants vont aux lignes les plus lésées par l'arrondi.
         shares.sort((a, b) => b.exact - Math.floor(b.exact) - (a.exact - Math.floor(a.exact)));
@@ -1619,21 +1781,21 @@ export function createStore(adapterPromiseOrInstance) {
       );
 
       // ---------------------------------------------------------------------
-      // MARKETPLACE : journaliser la commission de chaque ligne partenaire.
-      // La plateforme garde sa commission, le vendeur voit immédiatement ce
-      // qui lui revient (statut « pending », puis « due » à la livraison).
-      // L'assiette est le montant NET réellement encaissé sur la ligne
-      // (netLineTotal = lineTotal − part de remise promo) : une promotion
-      // Pèrokadô n'est donc jamais payée par le commerçant partenaire, et
-      // jamais absorbée deux fois par la plateforme.
+      // MARKETPLACE : journaliser le reversement de chaque ligne partenaire.
+      // La commission a déjà été AJOUTÉE au prix lors de la publication : le
+      // montant encaissé (net de remise promo éventuelle) contient donc le prix
+      // du vendeur PLUS la part Pèrokadô. Le vendeur reçoit son prix ; la
+      // plateforme garde le reste. Une remise promotionnelle Pèrokadô est
+      // absorbée par la plateforme (commission réduite, jamais négative) : le
+      // commerçant ne la paie jamais.
+      // Statut « pending » : le reversement ne devient exigible (« due »)
+      // qu'après validation administrative (argent reçu + colis reçu).
       // ---------------------------------------------------------------------
       for (const item of orderItems) {
         if (!item.vendorId) continue;
         const vendor = vendorMap.get(item.vendorId);
-        const split = computeCommissionSplit(
-          Number(item.netLineTotal ?? item.lineTotal),
-          vendor?.commission_bps ?? MARKETPLACE_COMMISSION_BPS
-        );
+        const netLine = Number(item.netLineTotal ?? item.lineTotal);
+        const split = computeMarketplaceLineSplit(netLine, Number(item.vendorBaseLineTotal ?? netLine));
         await tx.query(
           `INSERT INTO vendor_payouts (
             vendor_id, order_reference, product_id, product_name, quantity,
@@ -1647,7 +1809,7 @@ export function createStore(adapterPromiseOrInstance) {
             item.name,
             item.quantity,
             split.gross,
-            split.commissionBps,
+            clampCommissionBps(vendor?.commission_bps ?? MARKETPLACE_COMMISSION_BPS),
             split.commission,
             split.vendorAmount,
           ]
@@ -1937,15 +2099,12 @@ export function createStore(adapterPromiseOrInstance) {
         }
       }
 
-      // Marketplace : le reversement au vendeur devient exigible à la livraison
-      // et est annulé avec la commande (un reversement déjà payé reste payé).
-      if (nextStatus === 'delivered') {
-        await tx.query(
-          `UPDATE vendor_payouts SET status = 'due'
-           WHERE order_reference = $1 AND status IN ('pending', 'due')`,
-          [reference]
-        );
-      } else if (nextStatus === 'cancelled') {
+      // Marketplace : la livraison NE suffit plus à rendre le reversement
+      // exigible. Il faut la validation de l'administration — argent du client
+      // reçu sur le compte Wave de Pèrokadô ET colis du partenaire reçu — pour
+      // passer en « due », puis l'envoi Wave pour passer en « paid ».
+      // Une annulation reste immédiatement annulée (sauf reversement déjà payé).
+      if (nextStatus === 'cancelled') {
         await tx.query(
           `UPDATE vendor_payouts SET status = 'cancelled'
            WHERE order_reference = $1 AND status <> 'paid'`,
@@ -2400,16 +2559,39 @@ export function createStore(adapterPromiseOrInstance) {
       [vendorId, nextStatus, nextBps]
     );
 
-    // Une suspension retire immédiatement tous les articles de la boutique du
-    // site ; une réactivation ne remet en ligne que les articles approuvés.
-    if (nextStatus === 'suspended') {
-      await db.query(`UPDATE products SET active = FALSE, updated_at = NOW() WHERE vendor_id = $1`, [
-        vendorId,
-      ]);
+    // Un changement de taux est répercuté immédiatement sur le prix AFFICHÉ des
+    // articles de la boutique (le commerçant continue de recevoir son propre
+    // prix, inchangé). Les commandes déjà passées gardent les montants
+    // journalisés : le nouveau taux ne s'applique qu'aux ventes suivantes.
+    const previousBps = Number(rows[0].commission_bps);
+    let repriced = 0;
+    if (nextBps !== previousBps) {
+      const { rowCount } = await db.query(
+        `UPDATE products
+            SET price = vendor_base_price + CEIL(vendor_base_price * $2 / 10000.0)::int,
+                compare_at_price = CASE
+                  WHEN vendor_base_compare_price IS NULL THEN NULL
+                  ELSE vendor_base_compare_price + CEIL(vendor_base_compare_price * $2 / 10000.0)::int
+                END,
+                updated_at = NOW()
+          WHERE vendor_id = $1 AND vendor_base_price IS NOT NULL`,
+        [vendorId, nextBps]
+      );
+      repriced = rowCount || 0;
     }
+
+    // Une suspension masque IMMÉDIATEMENT toute la boutique : la visibilité
+    // publique exige déjà un compte vendeur actif (PUBLIC_PRODUCT_CLAUSE), la
+    // page boutique renvoie 404 et toute commande d'un article partenaire est
+    // refusée. On ne touche donc volontairement PAS à products.active :
+    // désactiver les articles en base ferait perdre au commerçant le choix de
+    // ceux qu'il avait masqués lui-même, et sa boutique resterait vide après
+    // une réactivation (il devrait republier chaque article à la main).
 
     await logAudit(actor, `vendor.status.${nextStatus}`, vendorId, {
       commissionBps: nextBps,
+      previousCommissionBps: previousBps,
+      repricedProducts: repriced,
       shopName: updated[0].shop_name,
     });
     return mapVendorRow(updated[0]);
@@ -2448,37 +2630,71 @@ export function createStore(adapterPromiseOrInstance) {
         : null;
     const slug = `${slugify(input.name)}-${id.slice(-6)}`;
 
+    // -----------------------------------------------------------------------
+    // PRIX : le commerçant saisit SON prix (vendor_base_price), c'est-à-dire ce
+    // qu'il recevra. Pèrokadô AJOUTE sa commission au-dessus : le prix affiché
+    // et payé par le client est price = base + commission. Le prix barré
+    // éventuel est majoré dans les mêmes proportions pour rester cohérent.
+    // -----------------------------------------------------------------------
+    const bps = clampCommissionBps(vendor.commissionBps);
+    const priceInfo = computeMarketplacePrice(input.price, bps);
+    const compareInfo = compareAt ? computeMarketplacePrice(compareAt, bps) : null;
+    const labelsProvided = Array.isArray(input.photoLabels);
+    const incomingLabels = normalizePhotoLabels(input.photoLabels);
+    // Création d'un article : aucun libellé existant à préserver.
+    const createLabels = labelsProvided ? incomingLabels : ['', '', ''];
+
     // Statut de modération : un article d'une boutique déjà validée est publié
     // immédiatement ; sinon il attend la validation de l'administration.
     const vendorStatus = vendor.status === 'active' ? 'approved' : 'pending';
 
-    const existing = await db.query(`SELECT id, vendor_id FROM products WHERE id = $1`, [id]);
+    const existing = await db.query(
+      `SELECT id, vendor_id, photo_label_1, photo_label_2, photo_label_3 FROM products WHERE id = $1`,
+      [id]
+    );
     if (existing.rows.length > 0) {
       if (existing.rows[0].vendor_id !== vendorId) {
         throw new BusinessError('Cet article ne fait pas partie de votre boutique.', 403, 'NOT_OWNER');
       }
+      // Libellés des trois vues : conservés tant que le vendeur n'en renvoie pas.
+      const labels = labelsProvided
+        ? incomingLabels
+        : [
+            existing.rows[0].photo_label_1 || '',
+            existing.rows[0].photo_label_2 || '',
+            existing.rows[0].photo_label_3 || '',
+          ];
       const { rows } = await db.query(
         `UPDATE products SET
           name = $2, category = $3, price = $4, compare_at_price = $5, stock = $6,
           short_description = $7, description = $8, specs = $9::jsonb, active = $10,
-          slug = $11, updated_at = NOW()
+          slug = $11, vendor_base_price = $12, vendor_base_compare_price = $13,
+          photo_label_1 = $14, photo_label_2 = $15, photo_label_3 = $16,
+          updated_at = NOW()
          WHERE id = $1 RETURNING *`,
         [
           id,
           input.name,
           input.category,
-          Number(input.price),
-          compareAt,
+          priceInfo.publicPrice,
+          compareInfo ? compareInfo.publicPrice : null,
           Number(input.stock),
           input.shortDescription || '',
           input.description || '',
           JSON.stringify(input.specs || []),
           input.active !== false,
           slug,
+          priceInfo.basePrice,
+          compareAt,
+          labels[0],
+          labels[1],
+          labels[2],
         ]
       );
       await logAudit(`vendor:${vendor.shopName}`, 'vendor.product.update', id, {
-        price: Number(input.price),
+        vendorPrice: priceInfo.basePrice,
+        publicPrice: priceInfo.publicPrice,
+        commission: priceInfo.commission,
         stock: Number(input.stock),
       });
       return withVendorInfo(mapProductRow(rows[0]), vendor);
@@ -2487,16 +2703,17 @@ export function createStore(adapterPromiseOrInstance) {
     const { rows } = await db.query(
       `INSERT INTO products (
         id, slug, name, category, price, compare_at_price, stock, badge, featured, active,
-        short_description, description, specs, image_url, vendor_id, vendor_status
-      ) VALUES ($1,$2,$3,$4,$5,$6,$7,'Partenaire',FALSE,$8,$9,$10,$11::jsonb,'/images/products/placeholder.svg',$12,$13)
+        short_description, description, specs, image_url, vendor_id, vendor_status,
+        vendor_base_price, vendor_base_compare_price, photo_label_1, photo_label_2, photo_label_3
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,'Partenaire',FALSE,$8,$9,$10,$11::jsonb,'/images/products/placeholder.svg',$12,$13,$14,$15,$16,$17,$18)
       RETURNING *`,
       [
         id,
         slug,
         input.name,
         input.category,
-        Number(input.price),
-        compareAt,
+        priceInfo.publicPrice,
+        compareInfo ? compareInfo.publicPrice : null,
         Number(input.stock),
         input.active !== false,
         input.shortDescription || '',
@@ -2504,11 +2721,18 @@ export function createStore(adapterPromiseOrInstance) {
         JSON.stringify(input.specs || []),
         vendorId,
         vendorStatus,
+        priceInfo.basePrice,
+        compareAt,
+        createLabels[0],
+        createLabels[1],
+        createLabels[2],
       ]
     );
     await logAudit(`vendor:${vendor.shopName}`, 'vendor.product.create', id, {
       name: input.name,
-      price: Number(input.price),
+      vendorPrice: priceInfo.basePrice,
+      publicPrice: priceInfo.publicPrice,
+      commission: priceInfo.commission,
       vendorStatus,
     });
     return withVendorInfo(mapProductRow(rows[0]), vendor);
@@ -2579,7 +2803,7 @@ export function createStore(adapterPromiseOrInstance) {
        LIMIT $${params.length}`,
       params
     );
-    return rows.map(mapProductRow);
+    return rows.map((r) => sanitizePublicProduct(mapProductRow(r)));
   }
 
   /** Boutiques partenaires actives (annuaire public de la Marketplace). */
@@ -2660,6 +2884,12 @@ export function createStore(adapterPromiseOrInstance) {
           paymentMethod: r.payment_method,
           createdAt: r.order_created_at,
           orderTotal: Number(r.order_total),
+          // Dépôt du colis : 12 heures après la commande. La livraison est
+          // toujours assurée par Pèrokadô ; le partenaire dépose son colis.
+          parcelDropOffHours: PARCEL_DROP_OFF_HOURS,
+          parcelDropOffDeadline: new Date(
+            new Date(r.order_created_at).getTime() + PARCEL_DROP_OFF_HOURS * 3600 * 1000
+          ).toISOString(),
           lines: [],
           grossAmount: 0,
           commissionAmount: 0,
@@ -2673,10 +2903,19 @@ export function createStore(adapterPromiseOrInstance) {
         commissionAmount: Number(r.commission_amount),
         vendorAmount: Number(r.vendor_amount),
         payoutStatus: r.status,
+        moneyReceived: Boolean(r.money_received_at),
+        parcelReceived: Boolean(r.parcel_received_at),
+        conditionsMet: Boolean(r.money_received_at && r.parcel_received_at),
+        validatedAt: r.validated_at || null,
+        paidAt: r.paid_at || null,
       });
       entry.grossAmount += Number(r.gross_amount);
       entry.commissionAmount += Number(r.commission_amount);
       entry.vendorAmount += Number(r.vendor_amount);
+      // Une commande est prête à être réglée quand toutes ses lignes le sont.
+      entry.parcelReceived =
+        (entry.parcelReceived ?? true) && Boolean(r.parcel_received_at);
+      entry.moneyReceived = (entry.moneyReceived ?? true) && Boolean(r.money_received_at);
     }
     return Array.from(byRef.values());
   }
@@ -2693,7 +2932,15 @@ export function createStore(adapterPromiseOrInstance) {
           COUNT(*)::int AS total,
           COUNT(*) FILTER (WHERE active = TRUE AND vendor_status = 'approved')::int AS live,
           COUNT(*) FILTER (WHERE active = TRUE AND stock = 0)::int AS out_of_stock,
-          COUNT(*) FILTER (WHERE vendor_status <> 'approved')::int AS pending
+          COUNT(*) FILTER (WHERE vendor_status <> 'approved')::int AS pending,
+          COUNT(*) FILTER (WHERE
+            (CASE WHEN has_uploaded_photo THEN 1 ELSE 0 END
+             + CASE WHEN has_photo_2 THEN 1 ELSE 0 END
+             + CASE WHEN has_photo_3 THEN 1 ELSE 0 END) >= 3)::int AS three_photos,
+          COUNT(*) FILTER (WHERE active = TRUE AND
+            (CASE WHEN has_uploaded_photo THEN 1 ELSE 0 END
+             + CASE WHEN has_photo_2 THEN 1 ELSE 0 END
+             + CASE WHEN has_photo_3 THEN 1 ELSE 0 END) < 3)::int AS missing_photos
          FROM products WHERE vendor_id = $1`,
         [vendorId]
       ),
@@ -2706,7 +2953,9 @@ export function createStore(adapterPromiseOrInstance) {
           COALESCE(SUM(vendor_amount) FILTER (WHERE status = 'due'),0)::bigint AS due,
           COALESCE(SUM(vendor_amount) FILTER (WHERE status = 'pending'),0)::bigint AS pending_amount,
           COUNT(DISTINCT order_reference) FILTER (WHERE status <> 'cancelled')::int AS orders_count,
-          COALESCE(SUM(quantity) FILTER (WHERE status <> 'cancelled'),0)::int AS units_sold
+          COALESCE(SUM(quantity) FILTER (WHERE status <> 'cancelled'),0)::int AS units_sold,
+          COUNT(*) FILTER (WHERE status = 'pending')::int AS awaiting_validation,
+          COUNT(*) FILTER (WHERE status = 'due')::int AS ready_to_receive
          FROM vendor_payouts WHERE vendor_id = $1`,
         [vendorId]
       ),
@@ -2721,6 +2970,9 @@ export function createStore(adapterPromiseOrInstance) {
         live: Number(p.live || 0),
         outOfStock: Number(p.out_of_stock || 0),
         pendingModeration: Number(p.pending || 0),
+        // Trois vues par article : couverture réelle de la boutique.
+        withThreePhotos: Number(p.three_photos || 0),
+        missingPhotos: Number(p.missing_photos || 0),
       },
       sales: {
         ordersCount: Number(s.orders_count || 0),
@@ -2732,6 +2984,10 @@ export function createStore(adapterPromiseOrInstance) {
         dueAmount: Number(s.due || 0),
         pendingAmount: Number(s.pending_amount || 0),
         balanceToReceive: Number(s.due || 0) + Number(s.pending_amount || 0),
+        // En attente de la validation Pèrokadô (argent reçu + colis reçu),
+        // puis prêts à être envoyés sur le numéro Wave du vendeur.
+        awaitingValidationCount: Number(s.awaiting_validation || 0),
+        readyToReceiveCount: Number(s.ready_to_receive || 0),
       },
     };
   }
@@ -2774,8 +3030,8 @@ export function createStore(adapterPromiseOrInstance) {
     params.push(Math.min(Math.max(Number(limit) || 300, 1), 1000));
     const whereSql = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
     const { rows } = await db.query(
-      `SELECT vp.*, v.shop_name AS vendor_shop_name, o.status AS order_status,
-              o.customer_name, o.customer_phone
+      `SELECT vp.*, v.shop_name AS vendor_shop_name, v.payout_phone, v.phone AS vendor_phone,
+              o.status AS order_status, o.customer_name, o.customer_phone
        FROM vendor_payouts vp
        JOIN vendors v ON v.id = vp.vendor_id
        LEFT JOIN orders o ON o.reference = vp.order_reference
@@ -2787,18 +3043,97 @@ export function createStore(adapterPromiseOrInstance) {
     return rows.map(mapPayoutRow);
   }
 
-  /** Administration : marquer un reversement comme payé au vendeur (Wave). */
+  /**
+   * Administration : consigner les deux conditions de validation d'un
+   * reversement — argent du client reçu sur le compte Wave de Pèrokadô, et
+   * colis du partenaire reçu. Dès que les deux sont réunies, le reversement
+   * devient exigible (« due ») et peut être envoyé sur le numéro Wave du
+   * vendeur. Retirer une condition le repasse en « pending ».
+   */
+  async function setPayoutConditions(payoutId, { moneyReceived, parcelReceived } = {}, actor = 'admin') {
+    const db = await ensureReady();
+    const { rows: current } = await db.query(`SELECT * FROM vendor_payouts WHERE id = $1`, [
+      Number(payoutId),
+    ]);
+    if (current.length === 0) throw new BusinessError('Reversement introuvable.', 404);
+    if (current[0].status === 'paid') {
+      throw new BusinessError('Reversement déjà payé : les conditions ne peuvent plus être modifiées.', 409, 'PAYOUT_ALREADY_PAID');
+    }
+    if (current[0].status === 'cancelled') {
+      throw new BusinessError('Reversement annulé (commande annulée).', 409, 'PAYOUT_CANCELLED');
+    }
+
+    const money =
+      moneyReceived === undefined ? Boolean(current[0].money_received_at) : Boolean(moneyReceived);
+    const parcel =
+      parcelReceived === undefined ? Boolean(current[0].parcel_received_at) : Boolean(parcelReceived);
+    const both = money && parcel;
+
+    const { rows } = await db.query(
+      `UPDATE vendor_payouts SET
+         money_received_at = CASE WHEN $2::boolean THEN COALESCE(money_received_at, NOW()) ELSE NULL END,
+         parcel_received_at = CASE WHEN $3::boolean THEN COALESCE(parcel_received_at, NOW()) ELSE NULL END,
+         validated_at = CASE WHEN $4::boolean THEN COALESCE(validated_at, NOW()) ELSE NULL END,
+         validated_by = CASE WHEN $4::boolean THEN $5 ELSE '' END,
+         status = $6
+       WHERE id = $1 RETURNING *`,
+      [Number(payoutId), money, parcel, both, String(actor || 'admin'), both ? 'due' : 'pending']
+    );
+    await logAudit(actor, 'vendor.payout.conditions', String(payoutId), {
+      vendorId: rows[0].vendor_id,
+      moneyReceived: money,
+      parcelReceived: parcel,
+      status: rows[0].status,
+    });
+    return mapPayoutRow(rows[0]);
+  }
+
+  /**
+   * Administration : marquer un reversement comme payé au vendeur (Wave).
+   * Refusé tant que les deux conditions de validation ne sont pas réunies ou
+   * que le vendeur n'a pas renseigné son numéro Wave.
+   */
   async function setPayoutStatus(payoutId, status, actor = 'admin') {
     const db = await ensureReady();
+    if (status === 'paid') {
+      const { rows: guard } = await db.query(
+        `SELECT vp.money_received_at, vp.parcel_received_at, vp.status,
+                COALESCE(NULLIF(v.payout_phone, ''), v.phone) AS wave_phone
+         FROM vendor_payouts vp JOIN vendors v ON v.id = vp.vendor_id
+         WHERE vp.id = $1`,
+        [Number(payoutId)]
+      );
+      if (guard.length === 0) throw new BusinessError('Reversement introuvable.', 404);
+      if (guard[0].status === 'cancelled') {
+        throw new BusinessError('Reversement annulé : paiement impossible.', 409, 'PAYOUT_CANCELLED');
+      }
+      if (!guard[0].money_received_at || !guard[0].parcel_received_at) {
+        throw new BusinessError(
+          'Validation incomplète : marquez d’abord l’argent reçu ET le colis reçu avant de payer le vendeur.',
+          409,
+          'PAYOUT_CONDITIONS_NOT_MET'
+        );
+      }
+      if (!String(guard[0].wave_phone || '').trim()) {
+        throw new BusinessError(
+          'Numéro Wave du vendeur manquant : il doit le renseigner dans son espace avant tout paiement.',
+          409,
+          'PAYOUT_PHONE_MISSING'
+        );
+      }
+    }
     const { rows } = await db.query(
-      `UPDATE vendor_payouts SET status = $2, paid_at = ${status === 'paid' ? 'NOW()' : 'NULL'}
+      `UPDATE vendor_payouts SET status = $2, paid_at = ${status === 'paid' ? 'NOW()' : 'NULL'},
+         validated_at = ${status === 'paid' ? 'COALESCE(validated_at, NOW())' : 'validated_at'},
+         validated_by = ${status === 'paid' ? '$3' : 'validated_by'}
        WHERE id = $1 RETURNING *`,
-      [Number(payoutId), status]
+      [Number(payoutId), status, String(actor || 'admin')]
     );
     if (rows.length === 0) throw new BusinessError('Reversement introuvable.', 404);
     await logAudit(actor, `vendor.payout.${status}`, String(payoutId), {
       vendorId: rows[0].vendor_id,
       vendorAmount: Number(rows[0].vendor_amount),
+      commissionAmount: Number(rows[0].commission_amount),
     });
     return mapPayoutRow(rows[0]);
   }
@@ -2809,10 +3144,24 @@ export function createStore(adapterPromiseOrInstance) {
    */
   async function settleVendorPayouts(vendorId, actor = 'admin') {
     const db = await ensureReady();
-    const { rows } = await db.query(
-      `UPDATE vendor_payouts SET status = 'paid', paid_at = NOW()
-       WHERE vendor_id = $1 AND status = 'due' RETURNING id, vendor_amount`,
+    const { rows: vendorRows } = await db.query(
+      `SELECT COALESCE(NULLIF(payout_phone, ''), phone) AS wave_phone FROM vendors WHERE id = $1`,
       [vendorId]
+    );
+    if (vendorRows.length === 0) throw new BusinessError('Boutique introuvable.', 404);
+    if (!String(vendorRows[0].wave_phone || '').trim()) {
+      throw new BusinessError(
+        'Numéro Wave du vendeur manquant : il doit le renseigner dans son espace avant tout paiement.',
+        409,
+        'PAYOUT_PHONE_MISSING'
+      );
+    }
+    const { rows } = await db.query(
+      `UPDATE vendor_payouts SET status = 'paid', paid_at = NOW(),
+         validated_at = COALESCE(validated_at, NOW()),
+         validated_by = CASE WHEN validated_by = '' THEN $2 ELSE validated_by END
+       WHERE vendor_id = $1 AND status = 'due' RETURNING id, vendor_amount`,
+      [vendorId, String(actor || 'admin')]
     );
     const total = rows.reduce((sum, r) => sum + Number(r.vendor_amount), 0);
     await logAudit(actor, 'vendor.payout.settle', vendorId, { count: rows.length, total });
@@ -2948,6 +3297,7 @@ export function createStore(adapterPromiseOrInstance) {
     getVendorStats,
     listVendorPayouts,
     listAllPayouts,
+    setPayoutConditions,
     setPayoutStatus,
     settleVendorPayouts,
     getMarketplaceOverview,

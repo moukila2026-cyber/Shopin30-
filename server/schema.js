@@ -34,6 +34,28 @@ ALTER TABLE products ADD COLUMN IF NOT EXISTS is_heavy BOOLEAN;
 ALTER TABLE products ADD COLUMN IF NOT EXISTS has_photo_2 BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE products ADD COLUMN IF NOT EXISTS has_photo_3 BOOLEAN NOT NULL DEFAULT FALSE;
 
+--
+-- MARKETPLACE — commission AJOUTÉE au prix du partenaire (modèle du 29/11/2026).
+-- Le commerçant fixe SON prix (vendor_base_price) : c'est ce qu'il reçoit.
+-- Pèrokadô ajoute sa commission au-dessus, donc price (le prix affiché et
+-- payé par le client) = vendor_base_price + commission. Les deux colonnes
+-- restent stockées pour que le prix affiché, la commande et le reversement
+-- soient toujours cohérents, sans recalcul à la volée ni délai.
+-- Pour un article de la maison Pèrokadô (vendor_id NULL), vendor_base_price
+-- reste NULL : price est alors le prix définitif, comme avant.
+--
+ALTER TABLE products ADD COLUMN IF NOT EXISTS vendor_base_price INTEGER CHECK (vendor_base_price IS NULL OR vendor_base_price >= 0);
+ALTER TABLE products ADD COLUMN IF NOT EXISTS vendor_base_compare_price INTEGER CHECK (vendor_base_compare_price IS NULL OR vendor_base_compare_price >= 0);
+
+--
+-- Trois vues par article (trois variantes de coloris du MÊME produit) : le
+-- libellé de chaque vue est facultatif (« Rouge », « Bleu nuit », « Inox »…)
+-- et sert de repère dans la galerie publique comme dans les outils de gestion.
+--
+ALTER TABLE products ADD COLUMN IF NOT EXISTS photo_label_1 TEXT NOT NULL DEFAULT '';
+ALTER TABLE products ADD COLUMN IF NOT EXISTS photo_label_2 TEXT NOT NULL DEFAULT '';
+ALTER TABLE products ADD COLUMN IF NOT EXISTS photo_label_3 TEXT NOT NULL DEFAULT '';
+
 CREATE TABLE IF NOT EXISTS product_extra_photos (
   product_id TEXT NOT NULL REFERENCES products(id) ON DELETE CASCADE,
   slot SMALLINT NOT NULL CHECK (slot IN (2, 3)),
@@ -203,6 +225,18 @@ CREATE TABLE IF NOT EXISTS vendor_payouts (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   UNIQUE (order_reference, product_id)
 );
+
+--
+-- Reversement validé par l'administration UNIQUEMENT quand les deux conditions
+-- sont réunies : l'argent du client est reçu sur le compte Wave de Pèrokadô ET
+-- le colis du partenaire est reçu. due = conditions validées, prêt à envoyer
+-- sur le numéro Wave du vendeur ; paid = envoi Wave effectué.
+-- Ces informations ne sont jamais exposées sur les pages publiques du site.
+--
+ALTER TABLE vendor_payouts ADD COLUMN IF NOT EXISTS money_received_at TIMESTAMPTZ;
+ALTER TABLE vendor_payouts ADD COLUMN IF NOT EXISTS parcel_received_at TIMESTAMPTZ;
+ALTER TABLE vendor_payouts ADD COLUMN IF NOT EXISTS validated_at TIMESTAMPTZ;
+ALTER TABLE vendor_payouts ADD COLUMN IF NOT EXISTS validated_by TEXT NOT NULL DEFAULT '';
 
 CREATE INDEX IF NOT EXISTS idx_vendor_payouts_vendor ON vendor_payouts(vendor_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_vendor_payouts_status ON vendor_payouts(status);

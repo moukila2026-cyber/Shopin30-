@@ -204,7 +204,7 @@ export function Footer({
               </li>
               <li>
                 <a href="/vendeur" className="hover:underline hover:text-white">
-                  Vendre sur Pèrokadô (commission 10 %)
+                  Vendre sur Pèrokadô
                 </a>
               </li>
               <li>
@@ -218,7 +218,7 @@ export function Footer({
                   onClick={() => onOpenLegal?.('marketplace')}
                   className="hover:underline hover:text-white text-left cursor-pointer"
                 >
-                  Conditions vendeurs (commission 10 %)
+                  Conditions vendeurs
                 </button>
               </li>
             </ul>
@@ -259,7 +259,7 @@ export function Footer({
                   onClick={() => onOpenLegal?.('marketplace')}
                   className="hover:underline hover:text-white text-left cursor-pointer"
                 >
-                  Marketplace &amp; Vendeurs (commission 10 %)
+                  Marketplace &amp; Vendeurs
                 </button>
               </li>
               <li>

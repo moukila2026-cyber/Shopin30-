@@ -136,12 +136,12 @@ petits cubes de stock s'empilent, et une barre de progression se remplit en vert
 Confettis discrets. Caméra : zoom avant léger, puis recul pour montrer la fiche
 complète. Durée 7 secondes.
 ```
-**Texte à incruster** : `3. J'ajoute mon article` · `Photo` · `Prix : 25 000 F` · `Stock : 3`
-**Voix off** : « Étape 3 : elle ajoute son article. Une photo, un prix, la quantité. Et elle publie. »
+**Texte à incruster** : `3. J'ajoute mon article` · `3 vues : rouge · bleu · jaune` · `Mon prix : 25 000 F` · `Stock : 3`
+**Voix off** : « Étape 3 : elle ajoute son article. Trois photos pour trois couleurs, le prix qu'elle veut, la quantité. Et elle publie. »
 
 ---
 
-## SCÈNE 6 — La règle des 10 % (8 s) ⭐ LE MESSAGE CLÉ
+## SCÈNE 6 — La règle des 10 % ajoutés (8 s) ⭐ LE MESSAGE CLÉ
 
 ```
 Motion design 2D plat vectoriel, style dessin animé moderne très lisible, animation
@@ -149,11 +149,14 @@ pédagogique pour enfant. Palette : bleu nuit #131921, orange #FF9900, blanc, fo
 gris clair #EAEDED, vert succès #12A150. Formes simples, ombres douces, contours
 nets. Caméra fixe, lumière chaude. Aucun texte lisible, pas de lettres déformées,
 pas de logo réel, pas de marque. Rendu net, vertical 9:16.
-Plan : fond uni clair. Au centre, un gros bloc orange se coupe en deux morceaux
-inégaux : un tout petit morceau (10 %) s'envole vers une petite icône de boutique en
-ligne, et un très gros morceau (90 %) tombe dans une main cartoon puis dans une poche.
-Deux petits compteurs animés style tableau montent en même temps. Couleurs orange et
-vert. Caméra : fixe, avec une légère pulsation à chaque découpe. Durée 8 secondes.
+Plan : fond uni clair. Au centre, un gros bloc orange intact représente le prix fixé
+par le vendeur. Un petit bloc orange plus clair vient se poser AU-DESSUS, comme un
+étage ajouté à une maison, et l'ensemble grandit : c'est le prix affiché sur le site.
+Le bloc du bas se détache alors et tombe entier dans une main cartoon puis dans une
+poche, sans qu'aucun morceau en soit retiré ; le petit étage ajouté s'envole vers une
+petite icône de boutique en ligne. Deux petits compteurs animés style tableau montent
+en même temps. Couleurs orange et vert. Caméra : fixe, avec une légère pulsation à
+chaque étape. Durée 8 secondes.
 ```
 **Si ton outil plafonne à 8–10 s** (Veo, Runway, Kling, Pika…), génère cette scène en
 **deux plans** et colle-les bout à bout dans CapCut pour obtenir les 12 s :
@@ -164,10 +167,10 @@ pédagogique pour enfant. Palette : bleu nuit #131921, orange #FF9900, blanc, fo
 gris clair #EAEDED, vert succès #12A150. Formes simples, ombres douces, contours
 nets. Caméra fixe, lumière chaude. Aucun texte lisible, pas de lettres déformées,
 pas de logo réel, pas de marque. Rendu net, vertical 9:16.
-Plan 6a : fond uni clair. Au centre, un gros bloc orange se coupe net en deux
-morceaux inégaux. Le tout petit morceau (10 %) se détache et s'envole doucement vers
-une petite icône de boutique en ligne. Caméra fixe, légère pulsation au moment de la
-coupure. Durée 5 secondes.
+Plan 6a : fond uni clair. Au centre, un gros bloc orange intact représente le prix
+fixé par le vendeur. Un petit bloc orange plus clair descend du haut de l'écran et
+vient se poser AU-DESSUS, comme un étage ajouté à une maison ; l'ensemble grandit
+doucement. Caméra fixe, légère pulsation au moment où l'étage se pose. Durée 5 secondes.
 ```
 
 ```
@@ -176,15 +179,16 @@ pédagogique pour enfant. Palette : bleu nuit #131921, orange #FF9900, blanc, fo
 gris clair #EAEDED, vert succès #12A150. Formes simples, ombres douces, contours
 nets. Caméra fixe, lumière chaude. Aucun texte lisible, pas de lettres déformées,
 pas de logo réel, pas de marque. Rendu net, vertical 9:16.
-Plan 6b : le très gros morceau orange restant (90 %) tombe en douceur dans une main
-cartoon puis dans une poche, pendant que deux petits compteurs animés style tableau
-montent en même temps. Le morceau devient vert succès. Petites étincelles. Caméra
-fixe. Durée 5 secondes.
+Plan 6b : le gros bloc orange du bas se détache et tombe en douceur, entier, dans une
+main cartoon puis dans une poche, pendant que le petit étage ajouté s'envole vers une
+petite icône de boutique en ligne. Deux petits compteurs animés style tableau montent
+en même temps. Le bloc reçu devient vert succès. Petites étincelles. Caméra fixe.
+Durée 5 secondes.
 ```
 
 **Texte à incruster** (en grand, animé ligne par ligne) :
-`Article vendu : 25 000 F` → `Pèrôkadô garde 10 % = 2 500 F` → `TU REÇOIS 90 % = 22 500 F`
-**Voix off** : « Voilà la règle : sur chaque vente, Pèrôkadô prend seulement 10 %. Sur un article de 25 000 francs, elle reçoit 22 500 francs. Pas d'abonnement. Pas de frais cachés. »
+`Tu annonces : 25 000 F` → `Le site affiche : 25 000 F + 10 % = 27 500 F` → `TOI TU REÇOIS : 25 000 F`
+**Voix off** : « Voilà la règle : c'est elle qui fixe son prix. Pèrôkadô ajoute 10 % au prix affiché sur le site, jamais sur ce qu'elle touche. Elle annonce 25 000 francs, le client voit 27 500 francs, et elle reçoit ses 25 000 francs en entier. Pas d'abonnement. Pas de frais cachés. »
 
 ---
 
@@ -245,8 +249,8 @@ avec une icône de personne, une maison et une horloge). Elle pose un article da
 carton, ferme le carton avec du ruban orange et colle une étiquette. Petits cœurs et
 étoiles. Caméra : plan large puis gros plan sur le carton. Durée 6 secondes.
 ```
-**Texte à incruster** : `4. Je vois la commande` · `Nom du client` · `Quartier` · `Heure de livraison`
-**Voix off** : « Étape 4 : dans son espace vendeur, elle voit le nom du client, son quartier et l'heure de livraison. Elle prépare le colis. »
+**Texte à incruster** : `4. Je vois la commande` · `Nom du client` · `Quartier` · `Je dépose le colis sous 12 h`
+**Voix off** : « Étape 4 : dans son espace vendeur, elle voit le nom du client et son quartier. Elle prépare le colis et le dépose chez Pèrôkadô dans les douze heures qui suivent la commande. »
 
 ---
 
@@ -281,14 +285,13 @@ Personnage : Aminata, commerçante ouest-africaine souriante d'une trentaine d'a
 peau brune chaude, cheveux naturels courts, foulard orange vif, blouse blanche simple,
 dessin vectoriel plat aux contours nets — même personnage, même tenue et mêmes
 couleurs sur tous les plans.
-Plan : un tableau de gains cartoon où trois lignes s'additionnent : un gros montant,
-un petit morceau orange prélevé, un gros morceau vert restant. Puis un téléphone
+Plan : un tableau de gains cartoon où deux lignes s'affichent : le prix fixé par la vendeuse, puis le même montant intégralement reversé et devenu vert. Puis un téléphone
 mobile money vibre avec une notification de réception d'argent et une légère pluie de
 pièces. Aminata lève les bras, grand sourire. Caméra : zoom sur le téléphone qui
 vibre. Durée 7 secondes.
 ```
-**Texte à incruster** : `5. Mes gains` · `Vendu : 60 000 F` · `Commission : 6 000 F` · `Je reçois : 54 000 F` · `Payé sur mon numéro Wave`
-**Voix off** : « Étape 5 : dès que la commande est livrée, son argent est prêt. Elle voit exactement ce qu'elle reçoit, et c'est envoyé sur son numéro Wave. »
+**Texte à incruster** : `5. Mes gains` · `Mon prix : 60 000 F` · `Ce que je reçois : 60 000 F` · `Payé sur mon numéro Wave`
+**Voix off** : « Étape 5 : dès que Pèrôkadô a reçu l'argent du client et le colis, il valide et envoie son argent sur le numéro Wave qu'elle a enregistré. Elle voit exactement ce qu'elle reçoit. »
 
 ---
 
@@ -311,8 +314,8 @@ bouton orange en haut à droite qui pulse, et une petite icône de messagerie ve
 Confettis orange, ambiance de réussite. Caméra : léger recul puis arrêt net sur le
 bouton qui pulse. Durée 7 secondes.
 ```
-**Texte à incruster** : `Vends sur PEROKADO` · `10 % de commission — tu gardes 90 %` · `perokado.com/vendeur` · `WhatsApp : 05 01 30 33 43`
-**Voix off** : « Toi aussi, vends sur Pèrôkadô. Tu gardes 90 % de chaque vente. Clique sur Espace vendeur et crée ta boutique maintenant. »
+**Texte à incruster** : `Vends sur PEROKADO` · `Tu fixes ton prix — tu le reçois en entier` · `perokado.com/vendeur` · `WhatsApp : 05 01 30 33 43`
+**Voix off** : « Toi aussi, vends sur Pèrôkadô. Tu fixes ton prix et tu le reçois en entier. Clique sur Espace vendeur et crée ta boutique maintenant. »
 
 ---
 
@@ -327,4 +330,4 @@ bouton qui pulse. Durée 7 secondes.
 7. Export 1080×1920 · 30 fps · qualité élevée. Publie sur WhatsApp Status, Facebook, TikTok avec le lien `perokado.com/vendeur`.
 
 **Version courte 30 s** : scènes 1 (3 s) → 3 (4 s) → 4 (5 s) → 6 (9 s) → 11 (5 s) → 12 (4 s),
-avec cette accroche dès la première seconde : `Arrête de payer la pub. Vends ici et garde 90 %.`
+avec cette accroche dès la première seconde : `Arrête de payer la pub. Vends ici : tu fixes ton prix et tu le reçois en entier.`

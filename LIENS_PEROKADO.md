@@ -31,7 +31,7 @@
 | Alias gestion | https://perokado.com/gestion |
 | **Espace vendeur (Marketplace)** | https://perokado.com/vendeur |
 
-## 🏪 Marketplace — Marché des vendeurs (commission 10 %)
+## 🏪 Marketplace — Marché des vendeurs (10 % ajoutés au prix affiché)
 
 | Page | Lien |
 |---|---|
@@ -40,10 +40,15 @@
 | Une boutique partenaire | https://perokado.com/boutique/{slug-de-la-boutique} |
 | API publique de la Marketplace | https://perokado.com/api/marketplace |
 | API des boutiques partenaires | https://perokado.com/api/marketplace/boutiques |
-| Conditions vendeurs (Centre juridique → « Marketplace & Vendeurs (10 %) ») | https://perokado.com/ (pied de page) |
+| Conditions vendeurs (Centre juridique → onglet « Marketplace & Vendeurs ») | https://perokado.com/ (pied de page) |
 
-> Chaque achat d’un article partenaire génère une commission Pèrôkadô de **10 %** ;
-> le commerçant conserve **90 %** (ex. 25 000 F vendus → 2 500 F de commission, 22 500 F reversés).
+> Le commerçant **fixe son prix** ; Pèrôkadô ajoute **10 % au prix affiché** sur le site — jamais
+> sur ce qu’il touche. Exemple : il annonce 25 000 F → le site affiche 27 500 F → il reçoit
+> **25 000 F**, l’intégralité de son prix. Le client paie tout par Wave sur le numéro de
+> Pèrôkadô, qui reverse ensuite le vendeur sur son propre numéro Wave.
+> Chaque article partenaire montre **au moins 3 vues** (3 coloris). Le vendeur dépose le colis
+> **dans les 12 heures** qui suivent la commande ; c’est Pèrôkadô qui livre, et le reversement
+> est validé une fois **l’argent reçu et le colis reçu**.
 > Les boutiques apparaissent aussi dans la fiche produit (« Vendu par … ») et dans le pied de page.
 
 ## 🗂️ Les 10 rayons

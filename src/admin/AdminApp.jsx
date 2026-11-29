@@ -223,6 +223,31 @@ export default function AdminApp() {
     }
   }
 
+  /**
+   * Validation d'un reversement : l'argent du client est-il reçu sur le compte
+   * Wave Pèrokadô, et le colis du partenaire est-il reçu ? Les deux conditions
+   * réunies rendent le reversement exigible (prêt à envoyer au vendeur).
+   */
+  async function handlePayoutCondition(payout, field, value) {
+    setMkBusyId(`cond-${payout.id}`);
+    try {
+      const updated = await apiFetch(`/api/admin/payouts/${payout.id}/conditions`, {
+        method: 'PATCH',
+        body: { [field]: value },
+      });
+      showToast(
+        updated.payout?.conditionsMet
+          ? 'Reversement validé : prêt à envoyer sur le numéro Wave du vendeur.'
+          : 'Condition enregistrée.'
+      );
+      await loadMarketplace();
+    } catch (err) {
+      showToast(err.message || 'Action impossible.');
+    } finally {
+      setMkBusyId('');
+    }
+  }
+
   async function handleSettleVendor(vendor) {
     if (
       !window.confirm(
@@ -359,6 +384,7 @@ export default function AdminApp() {
       shortDescription: '',
       description: '',
       specsText: '',
+      photoLabels: ['', '', ''],
     });
   }
 
@@ -379,6 +405,8 @@ export default function AdminApp() {
       shortDescription: p.shortDescription || '',
       description: p.description || '',
       specsText: (p.specs || []).join('\n'),
+      // Libellé des trois vues de l'article (trois coloris du même produit).
+      photoLabels: Array.isArray(p.photoLabels) ? [...p.photoLabels] : ['', '', ''],
     });
   }
 
@@ -405,6 +433,7 @@ export default function AdminApp() {
           .split('\n')
           .map((s) => s.trim())
           .filter(Boolean),
+        photoLabels: (editingProduct.photoLabels || ['', '', '']).map((l) => String(l || '').trim()),
       };
 
       if (editingProduct.isNew) {
@@ -1566,6 +1595,7 @@ export default function AdminApp() {
               const pendingVendors = vendors.filter((v) => v.status === 'pending');
               const pendingProducts = vendorProducts.filter((p) => p.vendorStatus !== 'approved');
               const duePayouts = payouts.filter((p) => p.status === 'due');
+              const pendingPayouts = payouts.filter((p) => p.status === 'pending');
 
               return (
                 <>
@@ -1583,9 +1613,9 @@ export default function AdminApp() {
                         hint: `${ov?.products?.pendingModeration ?? 0} à modérer`,
                       },
                       {
-                        label: 'Commission gagnée (10 %)',
+                        label: 'Commission gagnée (10 % ajoutés)',
                         value: formatFcfa(ov?.money?.commissionEarned ?? 0),
-                        hint: `sur ${formatFcfa(ov?.money?.grossAmount ?? 0)} vendus`,
+                        hint: `ajoutée au prix des vendeurs · ${formatFcfa(ov?.money?.grossAmount ?? 0)} encaissés`,
                       },
                       {
                         label: 'À reverser aux vendeurs',
@@ -1763,7 +1793,9 @@ export default function AdminApp() {
                                     className="w-16 px-1.5 py-1 rounded border border-[#E5DEC9] text-right"
                                   />
                                   <span className="text-[11px] text-stone-500"> %</span>
-                                  <p className="text-[11px] text-stone-500">{formatFcfa(v.commissionTotal)} perçus</p>
+                                  <p className="text-[11px] text-stone-500">
+                                    {formatFcfa(v.commissionTotal)} perçus · ajoutés au prix du vendeur
+                                  </p>
                                 </td>
                                 <td className="py-2 pr-3 text-right font-bold text-emerald-700">
                                   {formatFcfa(v.balanceDue)}
@@ -1807,16 +1839,88 @@ export default function AdminApp() {
                     )}
                   </div>
 
-                  {/* Reversements à régler */}
+                  {/* Reversements à valider : argent reçu + colis reçu */}
                   <div className="bg-white rounded-2xl border border-[#E5DEC9] p-4">
                     <h3 className="font-extrabold text-sm">
-                      Reversements exigibles ({duePayouts.length}) — {formatFcfa(
+                      À valider ({pendingPayouts.length}) — {formatFcfa(
+                        pendingPayouts.reduce((sum, p) => sum + p.vendorAmount, 0)
+                      )}
+                    </h3>
+                    <p className="text-xs text-stone-600 mt-1">
+                      Cochez les deux conditions : l’argent du client est reçu sur votre numéro Wave
+                      <strong> ET</strong> le colis du partenaire est reçu (dépôt sous 12 heures après la
+                      commande). Le reversement devient alors exigible et peut être envoyé au vendeur.
+                    </p>
+                    {pendingPayouts.length === 0 ? (
+                      <p className="text-xs text-stone-500 mt-3">Aucun reversement en attente de validation.</p>
+                    ) : (
+                      <div className="mt-3 overflow-x-auto">
+                        <table className="w-full text-xs">
+                          <thead>
+                            <tr className="text-left text-stone-500 border-b border-[#E5DEC9]">
+                              <th className="py-2 pr-3 font-bold">Boutique</th>
+                              <th className="py-2 pr-3 font-bold">Commande</th>
+                              <th className="py-2 pr-3 font-bold">Article</th>
+                              <th className="py-2 pr-3 font-bold text-right">Payé par le client</th>
+                              <th className="py-2 pr-3 font-bold text-right">Part Pèrokadô</th>
+                              <th className="py-2 pr-3 font-bold text-right">Au vendeur</th>
+                              <th className="py-2 pr-3 font-bold">Argent reçu</th>
+                              <th className="py-2 pr-3 font-bold">Colis reçu</th>
+                              <th className="py-2 font-bold">Wave du vendeur</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-[#F0EBDD]">
+                            {pendingPayouts.map((p) => (
+                              <tr key={p.id}>
+                                <td className="py-2 pr-3 font-bold">{p.vendorShopName}</td>
+                                <td className="py-2 pr-3">{p.orderReference}</td>
+                                <td className="py-2 pr-3">{p.quantity}× {p.productName}</td>
+                                <td className="py-2 pr-3 text-right">{formatFcfa(p.grossAmount)}</td>
+                                <td className="py-2 pr-3 text-right text-[#B12704]">{formatFcfa(p.commissionAmount)}</td>
+                                <td className="py-2 pr-3 text-right font-bold text-emerald-700">{formatFcfa(p.vendorAmount)}</td>
+                                <td className="py-2 pr-3">
+                                  <label className="inline-flex items-center gap-1 cursor-pointer font-semibold">
+                                    <input
+                                      type="checkbox"
+                                      className="w-4 h-4 accent-[#0F443E]"
+                                      checked={Boolean(p.moneyReceived)}
+                                      disabled={mkBusyId === `cond-${p.id}`}
+                                      onChange={(e) => handlePayoutCondition(p, 'moneyReceived', e.target.checked)}
+                                    />
+                                    {p.moneyReceived ? 'Reçu' : 'Non'}
+                                  </label>
+                                </td>
+                                <td className="py-2 pr-3">
+                                  <label className="inline-flex items-center gap-1 cursor-pointer font-semibold">
+                                    <input
+                                      type="checkbox"
+                                      className="w-4 h-4 accent-[#0F443E]"
+                                      checked={Boolean(p.parcelReceived)}
+                                      disabled={mkBusyId === `cond-${p.id}`}
+                                      onChange={(e) => handlePayoutCondition(p, 'parcelReceived', e.target.checked)}
+                                    />
+                                    {p.parcelReceived ? 'Reçu' : 'Non'}
+                                  </label>
+                                </td>
+                                <td className="py-2 font-mono">{p.payoutPhone || '—'}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Reversements validés, à envoyer par Wave */}
+                  <div className="bg-white rounded-2xl border border-[#E5DEC9] p-4">
+                    <h3 className="font-extrabold text-sm">
+                      Validés, à envoyer ({duePayouts.length}) — {formatFcfa(
                         duePayouts.reduce((s, p) => s + p.vendorAmount, 0)
                       )}
                     </h3>
                     <p className="text-xs text-stone-600 mt-1">
-                      Un reversement devient exigible dès que la commande est marquée « Livrée ». Payez le vendeur par
-                      Wave puis cliquez sur « Payé ».
+                      Ces reversements ont leurs deux conditions validées (argent reçu + colis reçu).
+                      Envoyez le montant par Wave au numéro indiqué, puis cliquez sur « Payé ».
                     </p>
                     {duePayouts.length === 0 ? (
                       <p className="text-xs text-stone-500 mt-3">Aucun reversement à régler pour le moment.</p>
@@ -1831,6 +1935,7 @@ export default function AdminApp() {
                               <th className="py-2 pr-3 font-bold text-right">Vendu</th>
                               <th className="py-2 pr-3 font-bold text-right">Commission</th>
                               <th className="py-2 pr-3 font-bold text-right">À reverser</th>
+                              <th className="py-2 pr-3 font-bold">Wave du vendeur</th>
                               <th className="py-2 font-bold">Action</th>
                             </tr>
                           </thead>
@@ -1841,8 +1946,9 @@ export default function AdminApp() {
                                 <td className="py-2 pr-3">{p.orderReference}</td>
                                 <td className="py-2 pr-3">{p.quantity}× {p.productName}</td>
                                 <td className="py-2 pr-3 text-right">{formatFcfa(p.grossAmount)}</td>
-                                <td className="py-2 pr-3 text-right text-[#B12704]">−{formatFcfa(p.commissionAmount)}</td>
+                                <td className="py-2 pr-3 text-right text-[#B12704]">{formatFcfa(p.commissionAmount)}</td>
                                 <td className="py-2 pr-3 text-right font-bold text-emerald-700">{formatFcfa(p.vendorAmount)}</td>
+                                <td className="py-2 pr-3 font-mono">{p.payoutPhone || '—'}</td>
                                 <td className="py-2">
                                   <button
                                     type="button"
@@ -2105,8 +2211,14 @@ export default function AdminApp() {
               </div>
               <div>
                 <label className="block text-xs font-bold mb-1">
-                  Numéro Wave dédié aux paiements clients (+225 05 46 69 74 78) *
+                  Mon numéro Wave — toutes les transactions clients y passent *
                 </label>
+                <p className="text-[11px] text-[#6B6252] mb-1.5">
+                  Compte unique d'encaissement de Pèrokadô : chaque commande du site
+                  (articles maison et articles partenaires) est payée sur ce numéro.
+                  C'est depuis ce compte que tu valides ensuite les reversements aux
+                  partenaires, une fois l'argent reçu et le colis reçu.
+                </p>
                 <input
                   type="text"
                   required
@@ -2336,6 +2448,33 @@ export default function AdminApp() {
                 }
                 className="w-full px-3.5 py-2 rounded-xl bg-[#FAF7F0] border border-[#DED6C1] text-sm"
               />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold mb-1">
+                Les 3 vues de l’article (coloris) — affichées sous chaque photo
+              </label>
+              <div className="grid grid-cols-3 gap-2">
+                {[0, 1, 2].map((i) => (
+                  <input
+                    key={i}
+                    type="text"
+                    maxLength={40}
+                    value={(editingProduct.photoLabels || [])[i] || ''}
+                    onChange={(e) => {
+                      const next = [...(editingProduct.photoLabels || ['', '', ''])];
+                      next[i] = e.target.value;
+                      setEditingProduct({ ...editingProduct, photoLabels: next });
+                    }}
+                    placeholder={`Vue ${i + 1} : ex. Rouge`}
+                    className="w-full px-3 py-2 rounded-xl bg-[#FAF7F0] border border-[#DED6C1] text-xs"
+                  />
+                ))}
+              </div>
+              <p className="text-[11px] text-stone-500 mt-1">
+                Les photos se téléversent avec les boutons « Photo 1 / 2 / 3 » sur la fiche produit.
+                Trois vues = trois variantes de coloris du même article.
+              </p>
             </div>
 
             <div>

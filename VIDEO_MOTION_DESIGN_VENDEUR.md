@@ -3,7 +3,7 @@
 
 > Chaque scène correspond à un écran **réel** du site (vérifié le 29/11/2026) :
 > `/vendeur` → création de boutique → publication d'un article → fiche publique
-> « Vendu par … » → commande client payée par Wave → suivi des gains (10 % / 90 %)
+> « Vendu par … » → commande client payée par Wave → suivi des gains (10 % ajoutés au prix affiché)
 > → reversement sur le numéro Wave. Rien d'inventé : tu peux filmer tes propres
 > écrans et les utiliser comme images de référence.
 
@@ -132,7 +132,7 @@ l'icône du milieu. Camera : zoom très doux vers les icônes. Pas de texte.
 quatre champs vides (lignes abstraites) avec de petites icônes — une
 boutique, un visage, un téléphone, un cadenas. Une main cartoon remplit les
 champs, chaque champ validé passe au vert avec un petit « check ». À droite,
-un badge orange rond avec un gros « 90 % » stylisé (formes, pas de texte).
+un badge orange rond avec un symbole de pourcentage stylisé et une petite main qui reçoit des pièces (formes, pas de texte).
 Camera : léger travelling latéral. Pas de texte lisible.
 ```
 **Texte à incruster** :
@@ -150,25 +150,27 @@ tombe avec un petit rebond, un compteur de stock qui monte (3 petits cubes),
 et une barre qui se remplit en vert. Confettis discrets. Camera : zoom avant
 léger, puis recul pour montrer la fiche complète. Pas de texte lisible.
 ```
-**Texte à incruster** : `3. J'ajoute mon article` · `Photo` · `Prix : 25 000 F` · `Stock : 3`
-**Voix off** : « Étape 3 : elle ajoute son article. Une photo, un prix, la quantité. Et elle publie. »
+**Texte à incruster** : `3. J'ajoute mon article` · `3 vues : rouge · bleu · jaune` · `Mon prix : 25 000 F` · `Stock : 3`
+**Voix off** : « Étape 3 : elle ajoute son article. Trois photos pour trois couleurs, le prix qu'elle veut, la quantité. Et elle publie. »
 
 ---
 
-### 🎬 Scène 6 — La règle des 10 % (8 s) ⭐ LE MESSAGE CLÉ
+### 🎬 Scène 6 — La règle des 10 % ajoutés (8 s) ⭐ LE MESSAGE CLÉ
 **Prompt vidéo**
 ```
-[style global] Animation pédagogique très claire : un gros billet/bloc orange
-au centre qui se coupe en deux morceaux inégaux — un tout petit morceau
-(10 %) qui vole vers une petite icône de boutique en ligne, et un très gros
-morceau (90 %) qui tombe dans une main cartoon puis dans une poche. Compteurs
-animés style tableau. Couleurs orange et vert. Camera : fixe, légère pulsation
-à chaque découpe. Pas de texte lisible, uniquement des formes et pourcentages
-stylisés.
+[style global] Animation pédagogique très claire : au centre, un gros bloc orange intact qui
+représente le prix du vendeur. Un petit morceau orange plus clair vient se
+coller AU-DESSUS du bloc, comme un étage ajouté à une maison, et l'ensemble
+grandit : c'est le prix affiché sur le site. Puis le bloc du bas, celui du
+vendeur, se détache et tombe entier dans une main cartoon puis dans une poche,
+sans qu'aucun morceau n'en soit retiré. Le petit étage ajouté, lui, part vers
+une petite icône de boutique en ligne. Compteurs animés style tableau. Couleurs
+orange et vert. Camera : fixe, légère pulsation à chaque étape. Pas de texte
+lisible, uniquement des formes et pourcentages stylisés.
 ```
 **Texte à incruster** (à afficher en grand, animé) :
-`Article vendu : 25 000 F` → `Pèrôkadô garde 10 % = 2 500 F` → `TU REÇOIS 90 % = 22 500 F`
-**Voix off** : « Voilà la règle : sur chaque vente, Pèrôkadô prend seulement 10 %. Sur un article de 25 000 francs, elle reçoit 22 500 francs. Pas d'abonnement. Pas de frais cachés. »
+`Tu annonces : 25 000 F` → `Le site affiche : 25 000 F + 10 % = 27 500 F` → `TOI TU REÇOIS : 25 000 F`
+**Voix off** : « Voilà la règle : c'est elle qui fixe son prix. Pèrôkadô ajoute 10 % au prix affiché sur le site, jamais sur ce qu'elle touche. Elle annonce 25 000 francs, le client voit 27 500 francs, et elle reçoit ses 25 000 francs en entier. Pas d'abonnement. Pas de frais cachés. »
 
 ---
 
@@ -210,8 +212,8 @@ heure). Elle met un article dans un carton, ferme le carton avec du ruban
 orange, colle une étiquette. Petits cœurs et étoiles. Camera : plan large
 puis gros plan sur le carton. Pas de texte lisible.
 ```
-**Texte à incruster** : `4. Je vois la commande` · `Nom du client` · `Quartier` · `Heure de livraison`
-**Voix off** : « Étape 4 : dans son espace vendeur, elle voit le nom du client, son quartier et l'heure de livraison. Elle prépare le colis. »
+**Texte à incruster** : `4. Je vois la commande` · `Nom du client` · `Quartier` · `Je dépose le colis sous 12 h`
+**Voix off** : « Étape 4 : dans son espace vendeur, elle voit le nom du client et son quartier. Elle prépare le colis et le dépose chez Pèrôkadô dans les douze heures qui suivent la commande. »
 
 ---
 
@@ -232,14 +234,13 @@ texte lisible.
 ### 🎬 Scène 11 — L'argent arrive (7 s) ⭐ écran réel « Mes gains »
 **Prompt vidéo**
 ```
-[style global] Un tableau de gains cartoon : trois lignes qui s'additionnent
-(gros montant, petit morceau orange prélevé, gros morceau vert restant), puis
+[style global] Un tableau de gains cartoon : deux lignes — le prix fixé par la vendeuse, puis le même montant reversé en entier et devenu vert, puis
 un téléphone mobile money qui vibre avec une notification de réception
 d'argent, des pièces qui tombent en pluie légère. Aminata lève les bras,
 sourire. Camera : zoom sur le téléphone qui vibre. Pas de texte lisible.
 ```
-**Texte à incruster** : `5. Mes gains` · `Vendu : 60 000 F` · `Commission : 6 000 F` · `Je reçois : 54 000 F` · `Payé sur mon numéro Wave`
-**Voix off** : « Étape 5 : dès que la commande est livrée, son argent est prêt. Elle voit exactement ce qu'elle reçoit, et c'est envoyé sur son numéro Wave. »
+**Texte à incruster** : `5. Mes gains` · `Mon prix : 60 000 F` · `Ce que je reçois : 60 000 F` · `Payé sur mon numéro Wave`
+**Voix off** : « Étape 5 : dès que Pèrôkadô a reçu l'argent du client et le colis, il valide et envoie son argent sur le numéro Wave qu'elle a enregistré. Elle voit exactement ce qu'elle reçoit. »
 
 ---
 
@@ -254,8 +255,8 @@ Camera : léger recul puis arrêt net sur le bouton qui pulse. Pas de texte
 lisible.
 ```
 **Texte à incruster** :
-`Vends sur PEROKADO` · `10 % de commission — tu gardes 90 %` · `Espace vendeur : perokado.com/vendeur` · `WhatsApp : 05 01 30 33 43`
-**Voix off** : « Toi aussi, vends sur Pèrôkadô. Tu gardes 90 % de chaque vente. Clique sur Espace vendeur et crée ta boutique maintenant. »
+`Vends sur PEROKADO` · `Tu fixes ton prix — tu le reçois en entier` · `Espace vendeur : perokado.com/vendeur` · `WhatsApp : 05 01 30 33 43`
+**Voix off** : « Toi aussi, vends sur Pèrôkadô. Tu fixes ton prix et tu le reçois en entier. Clique sur Espace vendeur et crée ta boutique maintenant. »
 
 ---
 
@@ -269,14 +270,14 @@ Voilà Aminata. Elle paie des publicités chaque semaine, mais ses articles ne s
 Un jour, elle découvre Pèrôkadô : une boutique en ligne pour vendre à Daloa et partout en Côte d'Ivoire.
 Étape 1 : sur Pèrôkadô, elle clique sur le bouton Espace vendeur, en haut à droite, juste avant le panier.
 Étape 2 : elle crée sa boutique. Le nom, son numéro, un mot de passe. C'est gratuit, ça prend une minute.
-Étape 3 : elle ajoute son article. Une photo, un prix, la quantité. Et elle publie.
-Voilà la règle : sur chaque vente, Pèrôkadô prend seulement 10 %. Sur un article de 25 000 francs, elle reçoit 22 500 francs. Pas d'abonnement. Pas de frais cachés.
+Étape 3 : elle ajoute son article. Trois photos pour trois couleurs, le prix qu'elle veut, la quantité. Et elle publie.
+Voilà la règle : c'est elle qui fixe son prix. Pèrôkadô ajoute 10 % au prix affiché sur le site, jamais sur ce qu'elle touche. Elle annonce 25 000 francs, le client voit 27 500 francs, et elle reçoit ses 25 000 francs en entier. Pas d'abonnement. Pas de frais cachés.
 Son article est maintenant visible par tout le monde, à Daloa et dans toute la Côte d'Ivoire.
 Un client commande et paie avec Wave. Aminata reçoit la commande tout de suite.
-Étape 4 : dans son espace vendeur, elle voit le nom du client, son quartier et l'heure de livraison. Elle prépare le colis.
+Étape 4 : dans son espace vendeur, elle voit le nom du client et son quartier. Elle prépare le colis et le dépose chez Pèrôkadô dans les douze heures qui suivent la commande.
 C'est Pèrôkadô qui livre. Le client suit son colis avec son code QR.
-Étape 5 : dès que la commande est livrée, son argent est prêt. Elle voit exactement ce qu'elle reçoit, et c'est envoyé sur son numéro Wave.
-Toi aussi, vends sur Pèrôkadô. Tu gardes 90 % de chaque vente. Clique sur Espace vendeur et crée ta boutique maintenant.
+Étape 5 : dès que Pèrôkadô a reçu l'argent du client et le colis, il valide et envoie son argent sur le numéro Wave qu'elle a enregistré. Elle voit exactement ce qu'elle reçoit.
+Toi aussi, vends sur Pèrôkadô. Tu fixes ton prix et tu le reçois en entier. Clique sur Espace vendeur et crée ta boutique maintenant.
 ```
 
 ---
@@ -298,10 +299,10 @@ background, too many elements, flickering, jittery motion, realistic children
 ## 6. Version courte 30 secondes (pour WhatsApp Status / pub payante)
 
 Garde uniquement : **scène 1** (3 s) → **scène 3** (4 s) → **scène 4** (5 s) →
-**scène 6** (9 s, le message 10 %/90 %) → **scène 11** (5 s) → **scène 12** (4 s).
+**scène 6** (9 s, le message « tu fixes ton prix ») → **scène 11** (5 s) → **scène 12** (4 s).
 
 Phrase d'accroche à afficher dès la première seconde :
-`Arrête de payer la pub. Vends ici et garde 90 %.`
+`Arrête de payer la pub. Vends ici : tu fixes ton prix et tu le reçois en entier.`
 
 ---
 
@@ -333,10 +334,10 @@ Tout ce que la vidéo affirme est **exact et vérifié** sur perokado.com :
 | Promesse de la vidéo | Réalité du site |
 |---|---|
 | Bouton « Espace vendeur » en haut à droite, avant le panier | `perokado.com/vendeur` — bouton présent sur ordinateur et mobile |
-| Inscription gratuite en 1 minute | Nom de boutique + numéro + mot de passe, boutique active immédiatement |
-| Commission 10 %, vendeur garde 90 % | 10 % par défaut, négociable jusqu'à 50 %, affichée dans l'espace vendeur |
-| 25 000 F → 2 500 F / 22 500 F | Calcul exact du serveur, arrondi au franc près |
+| Inscription gratuite en 1 minute | Nom de boutique + numéro + mot de passe, boutique active immédiatement ; le numéro Wave de reversement se renseigne dans le profil |
+| Tu fixes ton prix, Pèrôkadô ajoute 10 % au prix affiché | 10 % par défaut (`MARKETPLACE_COMMISSION_BPS = 1000`), négociable de 0 à 50 %, jamais déduits du prix du vendeur |
+| 25 000 F annoncés → 27 500 F affichés → 25 000 F reversés | Calcul exact du serveur, commission arrondie au franc supérieur |
 | Le client paie par Wave | Wave Côte d'Ivoire uniquement, suivi par code QR |
-| Elle voit le client, le quartier, le créneau | Onglet « Commandes » de l'espace vendeur |
-| L'argent arrive sur son numéro Wave | Onglet « Mes gains », statut payé après livraison, numéro modifiable |
+| Elle voit le client, le quartier et le délai de dépôt du colis | Onglet « Commandes » : limite de dépôt affichée à **12 h** après la commande |
+| L'argent arrive sur son numéro Wave | Onglet « Mes gains » : reversement validé par Pèrôkadô **une fois l'argent du client reçu ET le colis reçu**, puis envoyé sur le numéro Wave enregistré |
 | Visible à Daloa et dans toute la Côte d'Ivoire | 8 villes desservies : Daloa, Issia, Vavoua, Zoukougbeu, Bouaflé, Sinfra, Gagnoa, Soubré |
