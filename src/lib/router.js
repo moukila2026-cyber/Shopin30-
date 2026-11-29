@@ -6,16 +6,23 @@
 import { SITE_URL } from './seo.js';
 
 /**
- * @returns {{name: 'home'|'product'|'rayon'|'ville', param?: string}}
+ * @returns {{name: 'home'|'product'|'rayon'|'ville'|'marketplace'|'boutique', param?: string}}
  */
 export function parseRoute(pathname = typeof window !== 'undefined' ? window.location.pathname : '/') {
   const clean = String(pathname || '/').replace(/\/+$/, '').replace(/\.html$/, '') || '/';
   const segments = clean.split('/').filter(Boolean);
+  // Marketplace des commerçants partenaires : /marketplace et /boutique/:slug
+  if (segments.length === 1 && (segments[0] === 'marketplace' || segments[0] === 'marche-vendeurs')) {
+    return { name: 'marketplace' };
+  }
   if (segments.length >= 2) {
     const [kind, param] = segments;
     if (kind === 'produit' && param) return { name: 'product', param: decodeURIComponent(param) };
     if (kind === 'rayon' && param) return { name: 'rayon', param: decodeURIComponent(param) };
     if (kind === 'ville' && param) return { name: 'ville', param: decodeURIComponent(param) };
+    if ((kind === 'boutique' || kind === 'vendeur') && param) {
+      return { name: 'boutique', param: decodeURIComponent(param) };
+    }
   }
   return { name: 'home' };
 }
@@ -28,6 +35,14 @@ export function rayonPath(id) {
 }
 export function cityPath(slug) {
   return `/ville/${slug}`;
+}
+/** Vitrine publique de la Marketplace (commerçants partenaires). */
+export function marketplacePath() {
+  return '/marketplace';
+}
+/** Page boutique d'un vendeur partenaire. */
+export function boutiquePath(slug) {
+  return `/boutique/${encodeURIComponent(slug)}`;
 }
 
 /** Pousse une URL dans l'historique sans recharger la page. */

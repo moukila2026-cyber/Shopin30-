@@ -44,6 +44,8 @@ app.use((req, res, next) => {
     req.path.startsWith('/admin/') ||
     req.path === '/gestion' ||
     req.path.startsWith('/gestion/');
+  // Espace vendeur Marketplace : troisième application distincte (vendor.html)
+  const isVendorPath = req.path === '/vendeur' || req.path.startsWith('/vendeur/');
 
   if (
     !req.path.startsWith('/api') &&
@@ -55,6 +57,9 @@ app.use((req, res, next) => {
     if (isAdminHost || isAdminPath) {
       res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
       req.url = '/admin.html';
+    } else if (isVendorPath) {
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+      req.url = '/vendor.html';
     } else {
       req.url = '/index.html';
     }

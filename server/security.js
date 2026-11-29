@@ -47,8 +47,9 @@ export function signSessionToken(payload) {
   if (!secret) throw new Error('SESSION_SECRET / ADMIN_PASSWORD non configuré.');
   const now = Date.now();
   const data = {
-    role: payload.role, // 'admin' | 'agent'
+    role: payload.role, // 'admin' | 'agent' | 'vendor'
     agentId: payload.agentId || null,
+    vendorId: payload.vendorId || null,
     name: payload.name || (payload.role === 'admin' ? 'Administrateur' : 'Agent'),
     iat: now,
     exp: now + SESSION_TTL_MS,
@@ -77,10 +78,43 @@ export function verifySessionToken(token) {
     if (!data || typeof data.exp !== 'number' || Date.now() > data.exp) {
       return null;
     }
-    if (data.role !== 'admin' && data.role !== 'agent') return null;
+    if (data.role !== 'admin' && data.role !== 'agent' && data.role !== 'vendor') return null;
     return data;
   } catch {
     return null;
+  }
+}
+
+// -----------------------------------------------------------------------------
+// Mots de passe vendeurs : scrypt (sel aléatoire, comparaison à temps constant).
+// Aucun mot de passe n'est stocké en clair ni réversible.
+// -----------------------------------------------------------------------------
+const SCRYPT_KEYLEN = 64;
+const SCRYPT_COST = 16384;
+
+export function hashPassword(plain) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto
+    .scryptSync(String(plain ?? ''), salt, SCRYPT_KEYLEN, { N: SCRYPT_COST, r: 8, p: 1 })
+    .toString('hex');
+  return `scrypt$${SCRYPT_COST}$${salt}$${derived}`;
+}
+
+export function verifyPassword(plain, stored) {
+  try {
+    const parts = String(stored || '').split('$');
+    if (parts.length !== 4 || parts[0] !== 'scrypt') return false;
+    const cost = Number(parts[1]);
+    if (!Number.isFinite(cost) || cost < 1024) return false;
+    const expected = Buffer.from(parts[3], 'hex');
+    const derived = crypto.scryptSync(String(plain ?? ''), parts[2], expected.length, {
+      N: cost,
+      r: 8,
+      p: 1,
+    });
+    return crypto.timingSafeEqual(derived, expected);
+  } catch {
+    return false;
   }
 }
 

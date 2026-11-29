@@ -28,14 +28,16 @@ self.addEventListener('fetch', (event) => {
     event.respondWith((async () => {
       try {
         const response = await fetch(request);
-        // Seul le shell de la boutique est mis en cache, jamais l'administration.
-        if (response.ok && !/^\/(admin|gestion)(\/|$)/.test(url.pathname)) {
+        // Seul le shell de la boutique est mis en cache : jamais l'administration
+        // (/admin, /gestion) ni l'Espace vendeur Marketplace (/vendeur), sinon
+        // leur HTML écraserait la page d'accueil hors ligne.
+        if (response.ok && !/^\/(admin|gestion|vendeur)(\/|$)/.test(url.pathname)) {
           const cache = await caches.open(SHELL_CACHE);
           await cache.put('/', response.clone()).catch(() => {});
         }
         return response;
       } catch {
-        if (/^\/(admin|gestion)(\/|$)/.test(url.pathname)) return Response.error();
+        if (/^\/(admin|gestion|vendeur)(\/|$)/.test(url.pathname)) return Response.error();
         return (await (await caches.open(SHELL_CACHE)).match('/')) || Response.error();
       }
     })());

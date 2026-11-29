@@ -141,6 +141,72 @@ CREATE INDEX IF NOT EXISTS idx_cart_abandonments_status ON cart_abandonments(sta
 CREATE INDEX IF NOT EXISTS idx_orders_phone_norm ON orders(customer_phone_norm);
 CREATE INDEX IF NOT EXISTS idx_orders_wave_session ON orders(wave_session_id);
 
+-- ============================================================================
+-- MARKETPLACE PÈRÔKADÔ — Vendeurs tiers (commerçants partenaires)
+-- ============================================================================
+-- Un vendeur s'inscrit avec son numéro de téléphone + un mot de passe, gère
+-- lui-même ses produits dans son « Espace vendeur » (/vendeur). Ses articles
+-- sont vendus sur Pèrokadô : la plateforme prélève une commission (10 % par
+-- défaut, paramétrable par vendeur) sur CHAQUE transaction et reverse le
+-- reste au vendeur (journalisé dans vendor_payouts).
+CREATE TABLE IF NOT EXISTS vendors (
+  id TEXT PRIMARY KEY,
+  shop_name TEXT NOT NULL,
+  slug TEXT NOT NULL UNIQUE,
+  owner_name TEXT NOT NULL DEFAULT '',
+  phone TEXT NOT NULL,
+  phone_norm TEXT NOT NULL UNIQUE,
+  email TEXT NOT NULL DEFAULT '',
+  city TEXT NOT NULL DEFAULT 'Daloa',
+  country TEXT NOT NULL DEFAULT 'CI',
+  description TEXT NOT NULL DEFAULT '',
+  logo_url TEXT NOT NULL DEFAULT '',
+  password_hash TEXT NOT NULL,
+  commission_bps INTEGER NOT NULL DEFAULT 1000 CHECK (commission_bps >= 0 AND commission_bps <= 5000),
+  payout_phone TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'active', 'suspended')),
+  approved_at TIMESTAMPTZ,
+  last_login_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_vendors_status ON vendors(status, created_at DESC);
+
+-- Les articles des vendeurs vivent dans la table products (panier, stock,
+-- photos, livraison et paiement Wave déjà opérationnels). vendor_id NULL =
+-- article de la maison Pèrokadô ; vendor_status permet à l'administration de
+-- masquer un article partenaire sans le supprimer.
+ALTER TABLE products ADD COLUMN IF NOT EXISTS vendor_id TEXT REFERENCES vendors(id) ON DELETE CASCADE;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS vendor_status TEXT NOT NULL DEFAULT 'approved'
+  CHECK (vendor_status IN ('pending', 'approved', 'rejected'));
+
+CREATE INDEX IF NOT EXISTS idx_products_vendor ON products(vendor_id) WHERE vendor_id IS NOT NULL;
+
+-- Journal des reversements : une ligne par article vendeur de chaque commande.
+-- gross = montant payé par le client, commission = part Pèrokadô (10 %),
+-- vendor_amount = part reversée au vendeur (90 %).
+CREATE TABLE IF NOT EXISTS vendor_payouts (
+  id SERIAL PRIMARY KEY,
+  vendor_id TEXT NOT NULL REFERENCES vendors(id) ON DELETE CASCADE,
+  order_reference TEXT NOT NULL,
+  product_id TEXT NOT NULL DEFAULT '',
+  product_name TEXT NOT NULL DEFAULT '',
+  quantity INTEGER NOT NULL DEFAULT 1 CHECK (quantity >= 0),
+  gross_amount INTEGER NOT NULL DEFAULT 0 CHECK (gross_amount >= 0),
+  commission_bps INTEGER NOT NULL DEFAULT 1000,
+  commission_amount INTEGER NOT NULL DEFAULT 0 CHECK (commission_amount >= 0),
+  vendor_amount INTEGER NOT NULL DEFAULT 0 CHECK (vendor_amount >= 0),
+  status TEXT NOT NULL DEFAULT 'pending'
+    CHECK (status IN ('pending', 'due', 'paid', 'cancelled')),
+  paid_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (order_reference, product_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_vendor_payouts_vendor ON vendor_payouts(vendor_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_vendor_payouts_status ON vendor_payouts(status);
+
 CREATE TABLE IF NOT EXISTS agents (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,

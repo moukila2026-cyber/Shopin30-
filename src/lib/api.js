@@ -3,6 +3,7 @@
 // ==============================================================================
 
 const TOKEN_KEY = 'pkd_admin_token';
+const VENDOR_TOKEN_KEY = 'pkd_vendor_token';
 
 export function getStoredAdminToken() {
   try {
@@ -21,11 +22,34 @@ export function setStoredAdminToken(token) {
   }
 }
 
+/** Jeton de session d'un commerçant partenaire (Espace vendeur /vendeur). */
+export function getStoredVendorToken() {
+  try {
+    return sessionStorage.getItem(VENDOR_TOKEN_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+export function setStoredVendorToken(token) {
+  try {
+    if (token) sessionStorage.setItem(VENDOR_TOKEN_KEY, token);
+    else sessionStorage.removeItem(VENDOR_TOKEN_KEY);
+  } catch {
+    // ignore
+  }
+}
+
 export async function apiFetch(path, options = {}) {
   const headers = new Headers(options.headers || {});
-  const token = getStoredAdminToken();
-  if (token && path.startsWith('/api/admin')) {
-    headers.set('Authorization', `Bearer ${token}`);
+  // Jeton admin (/api/admin) ou jeton vendeur Marketplace (/api/vendor) : le
+  // cookie HttpOnly pkd_session suffit, l'en-tête est un renfort explicite.
+  if (path.startsWith('/api/admin')) {
+    const token = getStoredAdminToken();
+    if (token) headers.set('Authorization', `Bearer ${token}`);
+  } else if (path.startsWith('/api/vendor')) {
+    const vendorToken = getStoredVendorToken();
+    if (vendorToken) headers.set('Authorization', `Bearer ${vendorToken}`);
   }
   if (
     options.body &&

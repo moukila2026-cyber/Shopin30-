@@ -42,6 +42,16 @@ import {
   PromoValidateSchema,
   StoreSettingsUpdateSchema,
   TrackOrderSchema,
+  // Marketplace — vendeurs partenaires
+  MARKETPLACE_COMMISSION_BPS,
+  VendorRegisterSchema,
+  VendorLoginSchema,
+  VendorProfileUpdateSchema,
+  VendorPasswordSchema,
+  VendorProductSchema,
+  VendorStatusSchema,
+  VendorProductModerationSchema,
+  PayoutStatusSchema,
 } from './validation.js';
 import {
   createWaveCheckoutSession,
@@ -144,7 +154,9 @@ export function createApp({ store, production = false, serveStatic = false } = {
   // Limiteurs de débit (anti-abus, anti-spam commandes, anti-force brute)
   const generalApiLimiter = rateLimit({
     windowMs: 60 * 1000,
-    limit: 180,
+    // Production : 180 requêtes/min/IP. Hors production la limite est large
+    // pour que les suites de tests automatisées enchaînent sans être bridées.
+    limit: production ? 180 : 2000,
     standardHeaders: 'draft-7',
     legacyHeaders: false,
     message: { error: 'Trop de requêtes. Veuillez patienter quelques secondes.' },
@@ -166,6 +178,34 @@ export function createApp({ store, production = false, serveStatic = false } = {
     legacyHeaders: false,
     message: {
       error: 'Trop de tentatives de connexion échouées. Accès bloqué temporairement pendant 15 minutes.',
+    },
+  });
+
+  // Inscriptions à la Marketplace : assez permissif pour un commerçant qui
+  // crée sa boutique (et pour les tests automatisés), mais borné contre le
+  // spam de comptes. Les connexions vendeur partagent le limiteur strict.
+  const vendorRegisterLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: production ? 25 : 500,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    message: {
+      error: 'Trop d’inscriptions depuis cette connexion. Réessayez dans quelques minutes.',
+    },
+  });
+
+  // Authentification Marketplace (inscription + connexion des commerçants) :
+  // séparée du limiteur admin afin qu'un pic d'inscriptions ne verrouille pas
+  // la console /gestion, tout en restant bornée contre la création de comptes
+  // en masse et la force brute.
+  const vendorAuthLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: production ? 60 : 500,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    message: {
+      error:
+        'Trop de tentatives d’inscription ou de connexion vendeur. Réessayez dans quelques minutes.',
     },
   });
 
@@ -264,6 +304,37 @@ export function createApp({ store, production = false, serveStatic = false } = {
     }
   );
 
+  // Marketplace : un commerçant téléverse la photo de SON article (mêmes
+  // garde-fous binaires que l'admin, propriété de la fiche vérifiée en base).
+  app.put(
+    '/api/vendor/products/:id/photo',
+    express.raw({ type: ['image/jpeg', 'image/png', 'image/webp'], limit: '4mb' }),
+    requireVendorAuth(),
+    async (req, res, next) => {
+      try {
+        const buf = req.body;
+        const detectedMime = detectSafeImageMime(buf);
+        if (!detectedMime) {
+          throw new BusinessError(
+            'Format d’image non reconnu ou corrompu. Utilisez uniquement JPG, PNG ou WebP.',
+            400,
+            'INVALID_IMAGE'
+          );
+        }
+        const product = await store.saveVendorProductPhoto(
+          req.vendor.id,
+          req.params.id,
+          detectedMime,
+          buf,
+          photoSlot(req)
+        );
+        res.json({ product });
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
   // Parseur JSON borné à 256 Ko pour toutes les autres routes API
   app.use('/api', express.json({ limit: '256kb' }));
 
@@ -282,6 +353,16 @@ export function createApp({ store, production = false, serveStatic = false } = {
         const session = verifySessionToken(token);
         if (!session) {
           return res.status(401).json({ error: 'Session expirée ou non authentifiée.' });
+        }
+
+        // Barrière stricte : une session de commerçant partenaire (Marketplace)
+        // n'ouvre JAMAIS la console d'administration, même si son jeton est
+        // valide. Son espace est /vendeur, avec ses propres routes.
+        if (session.role === 'vendor') {
+          return res.status(403).json({
+            error: 'Accès réservé à l’équipe Pèrokadô. Utilisez votre Espace vendeur.',
+            code: 'VENDOR_FORBIDDEN',
+          });
         }
 
         // Si c'est un agent, vérifier en temps réel en base que son code n'a pas été révoqué
@@ -306,6 +387,39 @@ export function createApp({ store, production = false, serveStatic = false } = {
             error: 'Action réservée à l’administrateur principal.',
           });
         }
+        next();
+      } catch (err) {
+        next(err);
+      }
+    };
+  }
+
+  /**
+   * Authentification d'un commerçant partenaire (Espace vendeur /vendeur).
+   * Le statut du compte est revérifié en base à chaque appel : une suspension
+   * décidée par l'administration coupe l'accès immédiatement.
+   */
+  function requireVendorAuth() {
+    return async (req, res, next) => {
+      try {
+        const token = extractToken(req);
+        const session = verifySessionToken(token);
+        if (!session || session.role !== 'vendor' || !session.vendorId) {
+          return res.status(401).json({ error: 'Session vendeur expirée. Reconnectez-vous.' });
+        }
+        const vendor = await store.getVendorById(session.vendorId);
+        if (!vendor) {
+          return res.status(401).json({ error: 'Boutique introuvable. Reconnectez-vous.' });
+        }
+        if (vendor.status === 'suspended') {
+          res.setHeader('Set-Cookie', clearSessionCookie(isSecureRequest(req, production)));
+          return res.status(403).json({
+            error: 'Votre boutique est suspendue. Contactez Pèrokadô sur WhatsApp.',
+            code: 'VENDOR_SUSPENDED',
+          });
+        }
+        req.vendor = vendor;
+        req.actorLabel = `vendor:${vendor.shopName}`;
         next();
       } catch (err) {
         next(err);
@@ -844,6 +958,317 @@ export function createApp({ store, production = false, serveStatic = false } = {
     }
   });
 
+  // ===========================================================================
+  // MARKETPLACE — Vitrine publique (articles & boutiques des commerçants)
+  // ===========================================================================
+
+  app.get('/api/marketplace', async (req, res, next) => {
+    try {
+      const settings = await store.getSettings();
+      const enabled = settings.marketplaceEnabled !== false;
+      const [products, vendors] = enabled
+        ? await Promise.all([
+            store.listMarketplaceProducts({
+              category: String(req.query.category || 'all'),
+              city: String(req.query.city || 'all'),
+            }),
+            store.listMarketplaceVendors(),
+          ])
+        : [[], []];
+
+      // Aucune mise en cache : un article partenaire publié ou retiré doit
+      // apparaître/disparaître immédiatement sur la vitrine.
+      res.setHeader('Cache-Control', 'no-store, max-age=0');
+      res.json({
+        enabled,
+        commissionPercent: Math.round((settings.marketplaceCommissionBps / 100) * 100) / 100,
+        commissionBps: settings.marketplaceCommissionBps,
+        categories: CATEGORIES,
+        cities: Array.from(new Set(vendors.map((v) => v.city).filter(Boolean))).sort(),
+        vendors,
+        products,
+        counts: { vendors: vendors.length, products: products.length },
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.get('/api/marketplace/boutiques', async (_req, res, next) => {
+    try {
+      const vendors = await store.listMarketplaceVendors();
+      res.setHeader('Cache-Control', 'no-store, max-age=0');
+      res.json({ vendors });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.get('/api/marketplace/boutiques/:slug', async (req, res, next) => {
+    try {
+      const shop = await store.getVendorShop(req.params.slug);
+      if (!shop) {
+        return res.status(404).json({ error: 'Boutique introuvable ou indisponible.' });
+      }
+      res.setHeader('Cache-Control', 'no-store, max-age=0');
+      res.json(shop);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // ===========================================================================
+  // ESPACE VENDEUR (/vendeur) — inscription, connexion, gestion autonome
+  // ===========================================================================
+
+  app.post('/api/vendor/register', vendorAuthLimiter, async (req, res, next) => {
+    try {
+      const payload = VendorRegisterSchema.parse(req.body);
+      const { vendor, status } = await store.registerVendor(payload);
+
+      // Connexion immédiate : le commerçant arrive directement dans son espace.
+      const token = signSessionToken({
+        role: 'vendor',
+        vendorId: vendor.id,
+        name: vendor.shopName,
+      });
+      res.setHeader('Set-Cookie', serializeSessionCookie(token, isSecureRequest(req, production)));
+      res.status(201).json({
+        registered: true,
+        token,
+        vendor,
+        pendingApproval: status !== 'active',
+        message:
+          status === 'active'
+            ? 'Bienvenue ! Votre boutique est active : publiez vos articles, ils sont en ligne immédiatement.'
+            : 'Votre boutique est créée. L’équipe Pèrokadô la valide sous 24 h ; vous pouvez déjà préparer vos articles.',
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.post('/api/vendor/login', vendorAuthLimiter, async (req, res, next) => {
+    try {
+      const { phone, password } = VendorLoginSchema.parse(req.body);
+      const vendor = await store.authenticateVendor(phone, password);
+      if (!vendor) {
+        return res.status(401).json({
+          error: 'Numéro de téléphone ou mot de passe incorrect.',
+          code: 'BAD_CREDENTIALS',
+        });
+      }
+      const token = signSessionToken({
+        role: 'vendor',
+        vendorId: vendor.id,
+        name: vendor.shopName,
+      });
+      res.setHeader('Set-Cookie', serializeSessionCookie(token, isSecureRequest(req, production)));
+      res.json({ authenticated: true, token, vendor });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.post('/api/vendor/logout', (req, res) => {
+    res.setHeader('Set-Cookie', clearSessionCookie(isSecureRequest(req, production)));
+    res.json({ ok: true });
+  });
+
+  app.get('/api/vendor/session', async (req, res) => {
+    const token = extractToken(req);
+    const session = verifySessionToken(token);
+    if (!session || session.role !== 'vendor' || !session.vendorId) {
+      return res.json({ authenticated: false });
+    }
+    try {
+      const vendor = await store.getVendorById(session.vendorId);
+      if (!vendor) return res.json({ authenticated: false });
+      return res.json({ authenticated: true, vendor });
+    } catch {
+      return res.json({ authenticated: false });
+    }
+  });
+
+  app.get('/api/vendor/stats', requireVendorAuth(), async (req, res, next) => {
+    try {
+      const [stats, settings] = await Promise.all([
+        store.getVendorStats(req.vendor.id),
+        store.getSettings(),
+      ]);
+      res.json({ ...stats, marketplaceCommissionBps: settings.marketplaceCommissionBps });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.get('/api/vendor/profile', requireVendorAuth(), async (req, res) => {
+    res.json({ vendor: req.vendor });
+  });
+
+  app.put('/api/vendor/profile', requireVendorAuth(), async (req, res, next) => {
+    try {
+      const payload = VendorProfileUpdateSchema.parse(req.body);
+      const vendor = await store.updateVendorProfile(req.vendor.id, payload);
+      res.json({ vendor });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.put('/api/vendor/password', requireVendorAuth(), async (req, res, next) => {
+    try {
+      const { currentPassword, newPassword } = VendorPasswordSchema.parse(req.body);
+      await store.changeVendorPassword(req.vendor.id, currentPassword, newPassword);
+      res.json({ updated: true });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.get('/api/vendor/products', requireVendorAuth(), async (req, res, next) => {
+    try {
+      const products = await store.listVendorProducts(req.vendor.id);
+      res.json({ products });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.post('/api/vendor/products', requireVendorAuth(), async (req, res, next) => {
+    try {
+      const payload = VendorProductSchema.parse(req.body);
+      const product = await store.saveVendorProduct(req.vendor.id, { ...payload, id: undefined });
+      res.status(201).json({ product });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.put('/api/vendor/products/:id', requireVendorAuth(), async (req, res, next) => {
+    try {
+      const payload = VendorProductSchema.parse({ ...req.body, id: req.params.id });
+      const product = await store.saveVendorProduct(req.vendor.id, payload);
+      res.json({ product });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.delete('/api/vendor/products/:id', requireVendorAuth(), async (req, res, next) => {
+    try {
+      await store.deleteVendorProduct(req.vendor.id, req.params.id);
+      res.json({ deleted: true });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.get('/api/vendor/orders', requireVendorAuth(), async (req, res, next) => {
+    try {
+      const orders = await store.listVendorOrders(req.vendor.id);
+      res.json({ orders });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.get('/api/vendor/payouts', requireVendorAuth(), async (req, res, next) => {
+    try {
+      const payouts = await store.listVendorPayouts(req.vendor.id, {
+        status: String(req.query.status || 'all'),
+      });
+      const stats = await store.getVendorStats(req.vendor.id);
+      res.json({ payouts, sales: stats.sales, commissionBps: req.vendor.commissionBps });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // ===========================================================================
+  // ADMINISTRATION DE LA MARKETPLACE (validation boutiques, modération, paie)
+  // ===========================================================================
+
+  app.get('/api/admin/marketplace', requireAuth('any'), async (_req, res, next) => {
+    try {
+      const [overview, vendors, payouts, allProducts] = await Promise.all([
+        store.getMarketplaceOverview(),
+        store.listVendors(),
+        store.listAllPayouts({ limit: 300 }),
+        store.listAllProducts(),
+      ]);
+      // Articles des partenaires uniquement (modération : approuver / retirer)
+      const vendorProducts = allProducts
+        .filter((p) => p.vendorId)
+        .sort((a, b) => {
+          const rank = (p) => (p.vendorStatus !== 'approved' ? 0 : p.active ? 1 : 2);
+          return rank(a) - rank(b);
+        });
+      res.json({ overview, vendors, payouts, vendorProducts });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.patch('/api/admin/vendors/:id', requireAuth('admin'), async (req, res, next) => {
+    try {
+      const { status, commissionPercent } = VendorStatusSchema.parse(req.body);
+      const vendor = await store.setVendorStatus(
+        req.params.id,
+        {
+          status,
+          commissionBps:
+            commissionPercent == null ? null : Math.round(Number(commissionPercent) * 100),
+        },
+        req.actorLabel
+      );
+      res.json({ vendor });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.patch('/api/admin/vendor-products/:id', requireAuth('admin'), async (req, res, next) => {
+    try {
+      const { vendorStatus } = VendorProductModerationSchema.parse(req.body);
+      const product = await store.moderateVendorProduct(req.params.id, vendorStatus, req.actorLabel);
+      res.json({ product });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.get('/api/admin/payouts', requireAuth('any'), async (req, res, next) => {
+    try {
+      const payouts = await store.listAllPayouts({
+        status: String(req.query.status || 'all'),
+        vendorId: req.query.vendorId ? String(req.query.vendorId) : undefined,
+      });
+      res.json({ payouts });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.patch('/api/admin/payouts/:id', requireAuth('admin'), async (req, res, next) => {
+    try {
+      const { status } = PayoutStatusSchema.parse(req.body);
+      const payout = await store.setPayoutStatus(req.params.id, status, req.actorLabel);
+      res.json({ payout });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.post('/api/admin/vendors/:id/settle', requireAuth('admin'), async (req, res, next) => {
+    try {
+      const result = await store.settleVendorPayouts(req.params.id, req.actorLabel);
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  });
+
   // 404 propre sur toute route API inconnue
   app.use('/api', (_req, res) => {
     res.status(404).json({ error: 'Point d’accès API introuvable.' });
@@ -857,6 +1282,11 @@ export function createApp({ store, production = false, serveStatic = false } = {
       app.get(['/admin', '/admin/{*splat}', '/gestion', '/gestion/{*splat}'], (_req, res) => {
         res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
         res.sendFile(path.join(distDir, 'admin.html'));
+      });
+      // Espace vendeur (Marketplace) : application dédiée, non indexée
+      app.get(['/vendeur', '/vendeur/{*splat}'], (_req, res) => {
+        res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+        res.sendFile(path.join(distDir, 'vendor.html'));
       });
       app.get('/{*splat}', (req, res) => {
         const host = String(req.headers['x-forwarded-host'] || req.headers.host || '')

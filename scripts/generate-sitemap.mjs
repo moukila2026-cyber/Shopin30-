@@ -38,6 +38,11 @@ const parts = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://
 // Accueil
 parts.push(url(SITE + '/', { changefreq: 'daily', priority: '1.0' }));
 
+// Marketplace : vitrine publique des commerçants partenaires (indexable).
+// L'Espace vendeur (/vendeur) et les pages /boutique/:slug restent volontairement
+// hors sitemap : accès privé pour le premier, contenu dynamique pour les autres.
+parts.push(url(SITE + '/marketplace', { changefreq: 'daily', priority: '0.9' }));
+
 // Pages villes (SEO local : « livraison Daloa », « acheter à Issia »…)
 for (const [slug] of VILLES) {
   parts.push(url(`${SITE}/ville/${slug}`, { changefreq: 'weekly', priority: '0.8' }));

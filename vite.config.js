@@ -39,12 +39,14 @@ export default defineConfig({
           return 'vendor';
         },
       },
-      // Deux applications web totalement distinctes :
-      // 1) index.html -> Boutique publique client
-      // 2) admin.html -> Console Seller Central / Administration isolée
+      // Trois applications web totalement distinctes :
+      // 1) index.html  -> Boutique publique client (+ Marché des vendeurs)
+      // 2) admin.html  -> Console Seller Central / Administration isolée
+      // 3) vendor.html -> Espace vendeur Marketplace (commerçants partenaires)
       input: {
         storefront: path.resolve(__dirname, 'index.html'),
         admin: path.resolve(__dirname, 'admin.html'),
+        vendor: path.resolve(__dirname, 'vendor.html'),
       },
     },
   },

@@ -12,6 +12,7 @@ import {
   Check,
   ChevronDown,
   ShieldCheck,
+  Store,
 } from 'lucide-react';
 import { formatFcfa, matchesProductSearch } from '../../shared/catalog.js';
 import { buildWhatsappServiceUrl } from '../lib/api.js';
@@ -255,6 +256,23 @@ export function Header({
                 </span>
               </button>
 
+              {/* ESPACE VENDEUR — Marketplace : accès direct à la console du
+                  commerçant partenaire, placé juste avant le chariot. */}
+              <a
+                href="/vendeur"
+                className="flex flex-col justify-center px-2 sm:px-2.5 py-1 rounded-sm border border-[#FF9900]/60 bg-[#232F3E] hover:bg-[#FF9900] hover:border-[#FF9900] group text-left transition"
+                title="Marketplace Pèrokadô — vendez vos produits, gérez votre boutique (commission 10 %)"
+              >
+                <span className="hidden sm:block text-[11px] text-[#FF9900] group-hover:text-[#131921] leading-none font-semibold">
+                  Marketplace
+                </span>
+                <span className="text-[11px] sm:text-xs font-bold text-white group-hover:text-[#131921] flex items-center gap-1 mt-0.5 whitespace-nowrap">
+                  <Store className="w-4 h-4 text-[#FF9900] group-hover:text-[#131921] shrink-0" />
+                  <span className="hidden min-[400px]:inline">Espace vendeur</span>
+                  <span className="min-[400px]:hidden">Vendre</span>
+                </span>
+              </a>
+
               {/* Panier Amazon emblématique avec compteur orange */}
               <button
                 type="button"
@@ -361,6 +379,24 @@ export function Header({
               Suivre mon colis (QR)
             </button>
 
+            {/* Marketplace : vitrine des commerçants partenaires + accès vendeur.
+                Visible aussi sur mobile, où la barre d'icônes est plus étroite. */}
+            <a
+              href="/marketplace"
+              className="px-2.5 py-1.5 rounded-sm border border-transparent hover:border-white text-white/95 shrink-0 inline-flex items-center gap-1"
+            >
+              <Store className="w-3.5 h-3.5 text-[#FF9900]" />
+              <span>Marché des vendeurs</span>
+            </a>
+
+            <a
+              href="/vendeur"
+              className="md:hidden px-2.5 py-1.5 rounded-sm border border-[#FF9900] text-[#FF9900] font-bold shrink-0 inline-flex items-center gap-1"
+            >
+              <Store className="w-3.5 h-3.5" />
+              <span>Espace vendeur</span>
+            </a>
+
             <a
               href={buildWhatsappServiceUrl(whatsappNumber)}
               target="_blank"
@@ -425,6 +461,33 @@ export function Header({
               >
                 <X className="w-6 h-6" />
               </button>
+            </div>
+
+            <div className="p-4 border-b border-[#EAEDED] bg-[#FFF8EF]">
+              <p className="text-xs font-bold uppercase tracking-wider text-[#565959] mb-2">
+                Marketplace Pèrokadô
+              </p>
+              <a
+                href="/vendeur"
+                onClick={() => setDrawerOpen(false)}
+                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-md bg-[#FF9900] text-[#131921] font-bold text-sm"
+              >
+                <Store className="w-4 h-4 shrink-0" />
+                <span className="text-left leading-tight">
+                  Espace vendeur
+                  <span className="block text-[11px] font-semibold opacity-80">
+                    Vendez vos produits · commission 10 %
+                  </span>
+                </span>
+              </a>
+              <a
+                href="/marketplace"
+                onClick={() => setDrawerOpen(false)}
+                className="mt-2 w-full flex items-center gap-2 px-3 py-2 rounded-md border border-[#FF9900]/50 text-[#0F1111] text-sm font-semibold"
+              >
+                <Store className="w-4 h-4 text-[#FF9900] shrink-0" />
+                Voir le Marché des vendeurs
+              </a>
             </div>
 
             <div className="p-4 border-b border-[#EAEDED]">

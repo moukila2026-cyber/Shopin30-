@@ -9,6 +9,7 @@ import {
   QrCode,
   MessageCircle,
   Lock,
+  Store,
 } from 'lucide-react';
 import {
   formatFcfa,
@@ -162,6 +163,19 @@ export function ProductCard({
           >
             {product.name}
           </h3>
+
+          {/* Marketplace : article vendu par un commerçant partenaire */}
+          {product.vendor?.shopName && (
+            <a
+              href={`/boutique/${product.vendor.slug}`}
+              onClick={(e) => e.stopPropagation()}
+              className="inline-flex items-center gap-1 text-[11px] text-[#007185] hover:text-[#C7511F] hover:underline"
+              title={`Voir la boutique ${product.vendor.shopName}`}
+            >
+              <Store className="w-3 h-3 shrink-0" />
+              <span className="truncate max-w-[190px]">Vendu par {product.vendor.shopName}</span>
+            </a>
+          )}
 
           {count > 0 ? (
             <StarRating rating={rating} count={count} />
@@ -371,6 +385,29 @@ export function ProductDetailModal({
             <h2 className="text-lg sm:text-xl font-semibold text-[#0F1111] leading-snug">
               {product.name}
             </h2>
+
+            {/* Marketplace : boutique partenaire qui vend cet article */}
+            {product.vendor?.shopName && (
+              <div className="flex flex-wrap items-center gap-2 px-3 py-2 rounded-md bg-[#FFF8EF] border border-[#FF9900]/40">
+                <Store className="w-4 h-4 text-[#FF9900] shrink-0" />
+                <div className="text-xs min-w-0">
+                  <p className="font-bold text-[#0F1111]">
+                    Vendu par{' '}
+                    <a
+                      href={`/boutique/${product.vendor.slug}`}
+                      className="text-[#007185] hover:text-[#C7511F] hover:underline"
+                    >
+                      {product.vendor.shopName}
+                    </a>
+                    {product.vendor.city ? ` · ${product.vendor.city}` : ''}
+                  </p>
+                  <p className="text-[11px] text-[#565959]">
+                    Commerçant partenaire de la Marketplace Pèrokadô — expédition et paiement
+                    sécurisés par Pèrokadô.
+                  </p>
+                </div>
+              </div>
+            )}
 
             <div className="pb-2 border-b border-[#EAEDED]">
               {count > 0 ? (

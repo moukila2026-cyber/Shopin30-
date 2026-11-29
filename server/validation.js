@@ -144,6 +144,12 @@ export const StoreSettingsUpdateSchema = z.object({
   shippingDisclaimer: z.string().trim().min(10).max(400),
   announcementBanner: z.string().trim().max(220),
   storeOpen: z.boolean(),
+  // Marketplace des commerçants partenaires (commission en points de base :
+  // 1000 = 10 %). Les trois champs sont optionnels pour ne pas casser les
+  // enregistrements de réglages déjà envoyés par la console /gestion.
+  marketplaceEnabled: z.boolean().optional(),
+  marketplaceAutoApproveVendors: z.boolean().optional(),
+  marketplaceCommissionBps: z.coerce.number().int().min(0).max(5000).optional(),
   deliveryZones: z
     .array(
       z.object({
@@ -194,4 +200,119 @@ export const CartAbandonmentSchema = z.object({
 
 export const CartAbandonmentStatusSchema = z.object({
   status: z.enum(['open', 'reminded', 'converted', 'ignored']),
+});
+
+// ==============================================================================
+// MARKETPLACE — Vendeurs partenaires (Espace vendeur /vendeur)
+// ==============================================================================
+
+/** Commission plateforme par défaut : 10 % de chaque transaction. */
+export const MARKETPLACE_COMMISSION_BPS = 1000;
+
+export const VendorRegisterSchema = z.object({
+  shopName: z
+    .string()
+    .trim()
+    .min(2, 'Indiquez le nom de votre boutique (2 caractères minimum).')
+    .max(80, 'Nom de boutique trop long (80 caractères maximum).'),
+  ownerName: z.string().trim().min(2, 'Indiquez votre nom complet.').max(80),
+  phone: z
+    .string()
+    .trim()
+    .min(8, 'Numéro de téléphone trop court.')
+    .max(25, 'Numéro de téléphone trop long.')
+    .regex(/^[0-9+ ().-]+$/, 'Numéro de téléphone invalide.'),
+  password: z
+    .string()
+    .min(6, 'Mot de passe trop court (6 caractères minimum).')
+    .max(128, 'Mot de passe trop long.'),
+  city: z.string().trim().max(60).optional().default('Daloa'),
+  country: z.string().trim().max(4).optional().default('CI'),
+  email: z
+    .string()
+    .trim()
+    .max(160)
+    .optional()
+    .default('')
+    .refine((v) => !v || /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v), {
+      message: 'Adresse e-mail invalide.',
+    }),
+  description: z.string().trim().max(600).optional().default(''),
+  payoutPhone: z.string().trim().max(25).optional().default(''),
+});
+
+export const VendorLoginSchema = z.object({
+  phone: z.string().trim().min(6).max(25),
+  password: z.string().min(1).max(128),
+});
+
+export const VendorProfileUpdateSchema = z.object({
+  shopName: z.string().trim().min(2).max(80),
+  ownerName: z.string().trim().min(2).max(80),
+  phone: z.string().trim().min(8).max(25).regex(/^[0-9+ ().-]+$/),
+  city: z.string().trim().max(60).optional().default('Daloa'),
+  country: z.string().trim().max(4).optional().default('CI'),
+  email: z
+    .string()
+    .trim()
+    .max(160)
+    .optional()
+    .default('')
+    .refine((v) => !v || /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v), {
+      message: 'Adresse e-mail invalide.',
+    }),
+  description: z.string().trim().max(600).optional().default(''),
+  payoutPhone: z.string().trim().max(25).optional().default(''),
+});
+
+export const VendorPasswordSchema = z.object({
+  currentPassword: z.string().min(1).max(128),
+  newPassword: z.string().min(6, 'Nouveau mot de passe trop court (6 caractères minimum).').max(128),
+});
+
+/**
+ * Article publié par un vendeur. Même structure que ProductUpsertSchema, sans
+ * les champs réservés à l'administration (featured, badge libre, isHeavy).
+ * Le prix est libre mais plafonné ; la commission est calculée côté serveur.
+ */
+export const VendorProductSchema = z.object({
+  id: z
+    .string()
+    .trim()
+    .min(2)
+    .max(100)
+    .regex(/^[a-z0-9-]+$/, 'Identifiant invalide (lettres minuscules, chiffres et tirets uniquement).')
+    .optional(),
+  name: z.string().trim().min(2, 'Nom de l’article trop court.').max(160),
+  category: z.string().refine((v) => validCategoryIds.includes(v), {
+    message: 'Rayon invalide.',
+  }),
+  price: z.coerce
+    .number()
+    .int('Le prix doit être un nombre entier de francs CFA.')
+    .min(100, 'Prix minimum : 100 F CFA.')
+    .max(50000000, 'Prix maximum dépassé.'),
+  compareAtPrice: z.coerce.number().int().min(0).max(50000000).nullable().optional(),
+  stock: z.coerce.number().int().min(0).max(100000),
+  shortDescription: z.string().trim().max(260).optional().default(''),
+  description: z.string().trim().max(2500).optional().default(''),
+  specs: z.array(z.string().trim().min(1).max(160)).max(10).optional().default([]),
+  active: z.boolean().optional().default(true),
+});
+
+export const VendorStatusSchema = z.object({
+  status: z.enum(['pending', 'active', 'suspended']),
+  commissionPercent: z.coerce
+    .number()
+    .min(0, 'Commission négative impossible.')
+    .max(50, 'Commission maximum : 50 %.')
+    .optional(),
+});
+
+export const VendorProductModerationSchema = z.object({
+  vendorStatus: z.enum(['pending', 'approved', 'rejected']),
+});
+
+export const PayoutStatusSchema = z.object({
+  status: z.enum(['due', 'paid', 'cancelled']),
 });
