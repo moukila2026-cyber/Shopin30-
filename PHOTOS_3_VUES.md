@@ -19,6 +19,32 @@ Chaque emplacement accepte **JPG, PNG ou WebP, 4 Mo maximum**. Le libellé
 s'affiche **sous la vignette** sur la fiche publique, avec le titre
 « 3 vues — coloris disponibles ».
 
+### Voir ce qui reste à faire
+
+L'onglet **Catalogue** de `/admin` ouvre sur un compteur de couverture :
+
+```
+3 vues : 8/294 articles — 286 à compléter
+[ Ne montrer que les 286 articles à compléter ]
+```
+
+Le bouton ne garde à l'écran que les articles auxquels il manque des vues : tu
+travailles la liste, et elle se vide au fur et à mesure. Chaque fiche affiche
+deux nombres, parce qu'ils ne mesurent pas la même chose :
+
+```
+Vues affichées : 1/3 · téléversées : 0/3 — 2 vues à ajouter
+```
+
+- **Vues affichées** — ce que voit le client (image principale + galerie). C'est
+  le chiffre du statut CI `audit-marketplace`. Il peut être ≥ 1 sans aucun
+  téléversement : 8 articles montrent déjà 3 vues venues du catalogue (les
+  coloris des arrivages chaussures, par exemple).
+- **Téléversées** — les photos que **toi** as posées sur les 3 emplacements.
+
+Un article est conforme dès que **Vues affichées** atteint 3 ; poser tes propres
+photos reste le moyen de garantir 3 vrais coloris **libellés**.
+
 ### Pourquoi c'est instantané
 
 - `/api/catalog` et `/api/marketplace` sont servis en **`no-store`** : ni le

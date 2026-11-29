@@ -94,6 +94,10 @@ export default function AdminApp() {
   const [marketplace, setMarketplace] = React.useState(null);
   const [mkBusyId, setMkBusyId] = React.useState('');
 
+  // Catalogue : n'afficher que les articles auxquels il manque des vues, pour
+  // pouvoir les compléter sans parcourir les ~300 fiches une à une.
+  const [seulementACompleter, setSeulementACompleter] = React.useState(false);
+
   function showToast(msg) {
     setToast(msg);
     setTimeout(() => setToast(''), 3500);
@@ -721,6 +725,17 @@ export default function AdminApp() {
   const stats = overview?.stats || {};
   const orders = overview?.orders || [];
   const products = overview?.products || [];
+  // Couverture de l'exigence « au moins 3 vues par article ». La définition est
+  // exactement celle du statut CI `audit-marketplace` : les URL DISTINCTES vues
+  // par le client (image principale + galerie), `galleryUrls` contenant déjà
+  // l'image principale — compter les deux reviendrait à compter une vue deux
+  // fois. Le nombre de photos TÉLÉVERSÉES est affiché à part : un article peut
+  // montrer 3 vues venues du catalogue sans aucun téléversement, et l'inverse
+  // serait un faux « 3/3 » dans une console où l'on vient poser ses photos.
+  const nbVues = (p) => new Set([p.imageUrl, ...(p.galleryUrls || [])].filter(Boolean)).size;
+  const nbTeleversees = (p) => (p.uploadedPhotoSlots || []).filter(Boolean).length;
+  const aCompleter = products.filter((p) => nbVues(p) < 3);
+  const produitsAffiches = seulementACompleter ? aCompleter : products;
   const promos = overview?.promos || [];
   const agents = overview?.agents || [];
 
@@ -1110,6 +1125,24 @@ export default function AdminApp() {
                     ? 'Ajoutez tout type de produit, modifiez vos stocks, promotions et téléversez vos vraies photos.'
                     : 'Mode lecture seule (réservé à l’administrateur pour les modifications).'}
                 </p>
+                <p className="text-xs font-semibold text-[#0F443E] mt-1">
+                  3 vues : {products.length - aCompleter.length}/{products.length} article{products.length > 1 ? 's' : ''}
+                  {' '}— {aCompleter.length} à compléter
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setSeulementACompleter((v) => !v)}
+                  aria-pressed={seulementACompleter}
+                  className={`mt-2 px-3 py-1.5 rounded-full text-xs font-bold border cursor-pointer ${
+                    seulementACompleter
+                      ? 'bg-[#D95D24] border-[#D95D24] text-white'
+                      : 'bg-[#FAF7F0] border-[#E5DEC9] text-[#0F443E] hover:bg-[#EFE9D8]'
+                  }`}
+                >
+                  {seulementACompleter
+                    ? `Tout afficher (${products.length})`
+                    : `Ne montrer que les ${aCompleter.length} articles à compléter`}
+                </button>
               </div>
               {isAdmin && (
                 <button
@@ -1123,8 +1156,16 @@ export default function AdminApp() {
               )}
             </div>
 
+            {seulementACompleter && produitsAffiches.length === 0 && (
+              <div className="bg-white rounded-2xl border border-[#E5DEC9] p-6 text-center">
+                <p className="text-sm font-bold text-[#0F443E]">
+                  Tous les {products.length} articles montrent au moins 3 vues.
+                </p>
+              </div>
+            )}
+
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {products.map((p) => (
+              {produitsAffiches.map((p) => (
                 <div
                   key={p.id}
                   className={`bg-white rounded-3xl p-4 border border-[#E5DEC9] flex flex-col justify-between gap-3 ${
@@ -1164,7 +1205,12 @@ export default function AdminApp() {
 
                   {isAdmin && (
                     <div className="pt-2 border-t border-[#EFE9D8] space-y-2">
-                      <p className="text-xs text-stone-600">Photos du même produit : {(p.photoSlots || [true]).filter(Boolean).length}/3</p>
+                      <p className="text-xs text-stone-600">
+                        Vues affichées : {nbVues(p)}/3 · téléversées : {nbTeleversees(p)}/3
+                        {nbVues(p) >= 3
+                          ? ' ✓'
+                          : ` — ${3 - nbVues(p)} vue${3 - nbVues(p) > 1 ? 's' : ''} à ajouter`}
+                      </p>
                       <div className="flex flex-wrap gap-1.5">
                         {[1, 2, 3].map((slot) => (
                           <div key={slot} className="flex items-center gap-1">
