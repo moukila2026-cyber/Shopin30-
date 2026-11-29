@@ -276,9 +276,13 @@ async function main() {
   // qu'aucun réglage ne le fasse dériver silencieusement. Les numéros Wave sont
   // normalisés en chiffres à l'enregistrement : la comparaison porte donc sur les
   // chiffres seuls, jamais sur la mise en forme.
-  const waveAttendu = '2250546697478';
+  // Comparaison tolérante à la mise en forme — l'indicatif +225 peut être
+  // présent ou absent — mais stricte sur les chiffres du compte : c'est le même
+  // numéro Wave qui doit encaisser toutes les transactions du site.
+  const waveAttendu = '0546697478';
   const wavePublic = String(cat.settings?.wavePhone || cat.brand?.defaultWavePhone || '').replace(/\D/g, '');
-  check('Numéro Wave d’encaissement unique = +225 05 46 69 74 78', wavePublic === waveAttendu, wavePublic || 'absent du catalogue public');
+  const waveLocal = wavePublic.startsWith('225') ? wavePublic.slice(3) : wavePublic;
+  check('Numéro Wave d’encaissement unique = 05 46 69 74 78', waveLocal === waveAttendu, wavePublic || 'absent du catalogue public');
   check('Créneaux de livraison servis', Array.isArray(cat.deliverySlots) && cat.deliverySlots.length >= 2, `${(cat.deliverySlots || []).length} créneaux`);
   check('Zones de livraison servies', Array.isArray(cat.settings?.deliveryZones) && cat.settings.deliveryZones.length >= DELIVERY_ZONES.length, `${(cat.settings?.deliveryZones || []).length} zones (code : ${DELIVERY_ZONES.length})`);
   check('Marque + WhatsApp servis', Boolean(cat.brand?.name) && Boolean(cat.brand?.defaultWhatsapp || cat.settings?.whatsappNumber));
@@ -945,7 +949,10 @@ async function main() {
   console.log(`RÉSULTAT : ${pass} vérifications OK · ${fail} en échec · ${skip} ignorées`);
   if (failures.length) {
     console.log('\nPoints à corriger :');
-    for (const f of failures) console.log(`  ✗ ${f}`);
+    // Préfixe distinct de celui du contrôle en ligne : la CI compte les échecs
+    // avec grep '^  ✗', et un récapitulatif utilisant le même préfixe faisait
+    // annoncer « 2 echecs » pour un seul échec réel.
+    for (const f of failures) console.log(`  ↳ ${f}`);
   }
   console.log('='.repeat(72));
   process.exitCode = fail > 0 ? 1 : 0;

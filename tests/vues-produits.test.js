@@ -178,17 +178,23 @@ test('V3. Numéro Wave d’encaissement unique : +225 05 46 69 74 78', async () 
   // passent par ce seul numéro, confirmé par le propriétaire le 29/11/2026. Les
   // numéros Wave sont normalisés en chiffres à l'enregistrement : la comparaison
   // porte sur les chiffres, jamais sur la mise en forme.
+  // Les numéros Wave sont comparés sur leurs chiffres, l'indicatif +225 pouvant
+  // être présent ou absent : c'est le même compte.
+  const chiffresLocaux = (v) => {
+    const d = String(v).replace(/\D/g, '');
+    return d.startsWith('225') ? d.slice(3) : d;
+  };
   assert.equal(
-    String(BRAND.defaultWavePhone).replace(/\D/g, ''),
-    '2250546697478',
+    chiffresLocaux(BRAND.defaultWavePhone),
+    '0546697478',
     'la valeur par défaut du code ne doit pas dériver'
   );
 
   const catalogue = await reqJson('/api/catalog');
   const reglages = catalogue.data.settings || {};
   assert.equal(
-    String(reglages.wavePhone || '').replace(/\D/g, ''),
-    '2250546697478',
+    chiffresLocaux(reglages.wavePhone),
+    '0546697478',
     'le compte d’encaissement servi à la boutique doit rester le numéro confirmé'
   );
 

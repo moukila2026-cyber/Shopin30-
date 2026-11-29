@@ -1013,6 +1013,43 @@ export function createStore(adapterPromiseOrInstance) {
           }
         });
 
+        // ------------------------------------------------------------------
+        // Numéro Wave d'encaissement unique — confirmé par le propriétaire le
+        // 29/11/2026 : +225 05 46 69 74 78. TOUTES les transactions du site y
+        // passent, articles maison comme articles partenaires, et c'est depuis
+        // ce compte que les reversements aux partenaires sont validés.
+        //
+        // Ce second passage (marqueur distinct) remet la valeur canonique en
+        // base quelle que soit la forme enregistrée auparavant : la valeur
+        // stockée prime sur WAVE_PHONE et sur la valeur par défaut du code,
+        // donc c'est elle qui est servie à la boutique et au paiement.
+        // ------------------------------------------------------------------
+        const { rows: waveConfirmeRows } = await adapter.query(
+          `SELECT 1 FROM store_settings WHERE key = 'wave_phone_confirme_2026_11_29_v1'`
+        );
+        if (waveConfirmeRows.length === 0) {
+          await adapter.query(
+            `UPDATE store_settings
+             SET value = jsonb_set(value, '{wavePhone}', to_jsonb($1::text), true),
+                 updated_at = NOW()
+             WHERE key = 'general'`,
+            [BRAND.defaultWavePhone]
+          );
+          // jsonb_build_object, et surtout pas un $1 glissé dans un littéral
+          // JSON : à l'intérieur d'une chaîne le marqueur n'est pas substitué et
+          // Postgres rejette le JSON (« invalid input syntax for type json »).
+          await adapter.query(
+            `INSERT INTO store_settings (key, value)
+             VALUES ('wave_phone_confirme_2026_11_29_v1',
+                     jsonb_build_object('done', true, 'wavePhone', $1::text))
+             ON CONFLICT (key) DO NOTHING`,
+            [BRAND.defaultWavePhone]
+          );
+          console.log(
+            `[Pèrôkadô] Numéro Wave d'encaissement unique verrouillé sur ${BRAND.defaultWavePhone}.`
+          );
+        }
+
         // Migration idempotente unique du numéro Wave marchand officiel (+225 05 46 69 74 78),
         // distinct du numéro WhatsApp Service Client (+225 05 01 30 33 43)
         const { rows: wavePhoneMigRows } = await adapter.query(
