@@ -155,6 +155,33 @@ ligne, et un très gros morceau (90 %) tombe dans une main cartoon puis dans une
 Deux petits compteurs animés style tableau montent en même temps. Couleurs orange et
 vert. Caméra : fixe, avec une légère pulsation à chaque découpe. Durée 8 secondes.
 ```
+**Si ton outil plafonne à 8–10 s** (Veo, Runway, Kling, Pika…), génère cette scène en
+**deux plans** et colle-les bout à bout dans CapCut pour obtenir les 12 s :
+
+```
+Motion design 2D plat vectoriel, style dessin animé moderne très lisible, animation
+pédagogique pour enfant. Palette : bleu nuit #131921, orange #FF9900, blanc, fond
+gris clair #EAEDED, vert succès #12A150. Formes simples, ombres douces, contours
+nets. Caméra fixe, lumière chaude. Aucun texte lisible, pas de lettres déformées,
+pas de logo réel, pas de marque. Rendu net, vertical 9:16.
+Plan 6a : fond uni clair. Au centre, un gros bloc orange se coupe net en deux
+morceaux inégaux. Le tout petit morceau (10 %) se détache et s'envole doucement vers
+une petite icône de boutique en ligne. Caméra fixe, légère pulsation au moment de la
+coupure. Durée 5 secondes.
+```
+
+```
+Motion design 2D plat vectoriel, style dessin animé moderne très lisible, animation
+pédagogique pour enfant. Palette : bleu nuit #131921, orange #FF9900, blanc, fond
+gris clair #EAEDED, vert succès #12A150. Formes simples, ombres douces, contours
+nets. Caméra fixe, lumière chaude. Aucun texte lisible, pas de lettres déformées,
+pas de logo réel, pas de marque. Rendu net, vertical 9:16.
+Plan 6b : le très gros morceau orange restant (90 %) tombe en douceur dans une main
+cartoon puis dans une poche, pendant que deux petits compteurs animés style tableau
+montent en même temps. Le morceau devient vert succès. Petites étincelles. Caméra
+fixe. Durée 5 secondes.
+```
+
 **Texte à incruster** (en grand, animé ligne par ligne) :
 `Article vendu : 25 000 F` → `Pèrôkadô garde 10 % = 2 500 F` → `TU REÇOIS 90 % = 22 500 F`
 **Voix off** : « Voilà la règle : sur chaque vente, Pèrôkadô prend seulement 10 %. Sur un article de 25 000 francs, elle reçoit 22 500 francs. Pas d'abonnement. Pas de frais cachés. »
