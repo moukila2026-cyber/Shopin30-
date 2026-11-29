@@ -78,8 +78,12 @@ jobs:
             echo "::error::Le déploiement Vercel a échoué (voir la réponse ci-dessus)."
             exit 1
           fi
-          dep_id=$(echo "$resp" | sed -n 's/.*"id":"\([^"]*\)".*/\1/p' | head -1)
-          dep_url=$(echo "$resp" | sed -n 's/.*"url":"\([^"]*\)".*/\1/p' | head -1)
+          dep_id=$(printf '%s' "$resp" | grep -o '"id":"dpl_[A-Za-z0-9]*"' | head -1 | cut -d'"' -f4)
+          dep_url=$(printf '%s' "$resp" | grep -o '"url":"[^"]*"' | head -1 | cut -d'"' -f4)
+          if [ -z "$dep_id" ]; then
+            echo "::error::Identifiant de déploiement introuvable dans la réponse Vercel : $(printf '%s' "$resp" | head -c 220 | tr '\n' ' ')"
+            exit 1
+          fi
           {
             echo "### ✅ Déploiement production de perokado.com déclenché"
             echo "- Commit : \`$COMMIT_SHA\`"
@@ -96,7 +100,7 @@ jobs:
           VERCEL_TEAM_ID: team_hkcZeM9ZQiwld6zErZ9iVC6T
           DEP_ID: ${{ steps.deploy.outputs.dep_id }}
         run: |
-          set -uo pipefail
+          set +e
           dep_id="${DEP_ID:-}"
           if [ -z "$dep_id" ]; then
             echo "::error::Identifiant du déploiement introuvable (pas précédent)"
@@ -104,15 +108,26 @@ jobs:
           fi
           echo "→ Déploiement suivi : $dep_id"
           state=""
+          illisibles=0
           for i in $(seq 1 60); do
             info=$(curl -sS "https://api.vercel.com/v13/deployments/${dep_id}?teamId=${VERCEL_TEAM_ID}" \
               -H "Authorization: Bearer ${VERCEL_TOKEN}")
             state=$(printf '%s' "$info" | grep -o '"readyState":"[A-Za-z_]*"' | head -1 | cut -d'"' -f4)
-            echo "   [$i/60] readyState=$state"
-            case "$state" in
-              READY) echo "✅ perokado.com sert la nouvelle version"; exit 0 ;;
-              ERROR|CANCELED) echo "::error::Déploiement Vercel en échec ($state)"; exit 1 ;;
-            esac
+            if [ -n "$state" ]; then
+              illisibles=0
+              echo "   [$i/60] readyState=$state"
+              case "$state" in
+                READY) echo "✅ perokado.com sert la nouvelle version"; exit 0 ;;
+                ERROR|CANCELED) echo "::error::Déploiement Vercel en échec ($state)"; exit 1 ;;
+              esac
+            else
+              illisibles=$((illisibles + 1))
+              echo "   [$i/60] readyState introuvable dans la réponse"
+              if [ "$illisibles" -ge 3 ]; then
+                echo "::error::Réponse Vercel illisible après 3 essais (dep $dep_id) : $(printf '%s' "$info" | head -c 220 | tr '\n' ' ')"
+                exit 1
+              fi
+            fi
             sleep 5
           done
           echo "::error::Déploiement toujours pas en ligne après 5 minutes (dernier état : $state)"
