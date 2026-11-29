@@ -1033,6 +1033,71 @@ export function createStore(adapterPromiseOrInstance) {
           );
         }
 
+        // ------------------------------------------------------------------
+        // MIGRATION UNIQUE — articles partenaires publiés AVANT le modèle
+        // « commission ajoutée au prix » (29/11/2026).
+        //
+        // Ces articles ont un price saisi par le commerçant mais pas de
+        // vendor_base_price : sans cette migration, la part qui lui revient
+        // serait recalculée à partir d'une base absente et Pèrokadô ne
+        // prendrait aucune commission sur ces ventes.
+        //
+        // 1. Le prix déjà saisi par le partenaire devient SON prix (ce qu'il
+        //    reçoit intégralement), prix barré compris.
+        // 2. Le prix affiché est ensuite recalculé au nouveau modèle :
+        //    price = prix du partenaire + commission du partenaire.
+        //
+        // Garde-fou : un marqueur en base garantit que le passage ne se fait
+        // qu'une fois, puis plus jamais — les prix modifiés ensuite par le
+        // commerçant ou par l'administration ne sont jamais réécrits.
+        // ------------------------------------------------------------------
+        const { rows: additivePricingMigRows } = await adapter.query(
+          `SELECT 1 FROM store_settings WHERE key = 'marketplace_additive_pricing_v1'`
+        );
+        if (additivePricingMigRows.length === 0) {
+          const legacyVendorProducts = await adapter.withTransaction(async (tx) => {
+            const { rows: legacy } = await tx.query(
+              `SELECT COUNT(*)::int AS cnt FROM products
+                WHERE vendor_id IS NOT NULL AND vendor_base_price IS NULL`
+            );
+            if (legacy[0].cnt > 0) {
+              await tx.query(
+                `UPDATE products
+                    SET vendor_base_price = price,
+                        vendor_base_compare_price = compare_at_price
+                  WHERE vendor_id IS NOT NULL
+                    AND vendor_base_price IS NULL`
+              );
+              await tx.query(
+                `UPDATE products p
+                    SET price = p.vendor_base_price
+                              + CEIL(p.vendor_base_price * v.commission_bps / 10000.0)::int,
+                        compare_at_price = CASE
+                          WHEN p.vendor_base_compare_price IS NULL THEN NULL
+                          ELSE p.vendor_base_compare_price
+                               + CEIL(p.vendor_base_compare_price * v.commission_bps / 10000.0)::int
+                        END,
+                        updated_at = NOW()
+                   FROM vendors v
+                  WHERE v.id = p.vendor_id
+                    AND p.vendor_id IS NOT NULL
+                    AND p.vendor_base_price IS NOT NULL`
+              );
+            }
+            await tx.query(
+              `INSERT INTO store_settings (key, value)
+               VALUES ('marketplace_additive_pricing_v1', '{"done":true}'::jsonb)
+               ON CONFLICT (key) DO NOTHING`
+            );
+            return legacy[0].cnt;
+          });
+          if (legacyVendorProducts > 0) {
+            console.log(
+              `[Pèrôkadô] ${legacyVendorProducts} article(s) partenaire(s) migré(s) vers la commission ajoutée au prix.`
+            );
+          }
+        }
+
         // Seed codes promo initiaux si la table est vide
         const { rows: promoCount } = await adapter.query('SELECT COUNT(*)::int AS cnt FROM promo_codes');
         if (promoCount[0].cnt === 0) {
