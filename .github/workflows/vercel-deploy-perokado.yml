@@ -10,6 +10,22 @@
 #   est redéployé en production depuis le dernier commit — de façon fiable et
 #   contrôlée par le dépôt (il ne peut plus s'arrêter en silence).
 #
+#   CE WORKFLOW EST LE SEUL CANAL DE perokado.com. Vérifié le 2026-11-29 dans
+#   le journal d'activité Vercel : le dépôt est relié à DEUX projets, et
+#   l'intégration Git ne déploie que "shopin30-market" (ses événements n'ont
+#   aucun tokenId) ; chaque déploiement "perokado" porte un tokenId, donc vient
+#   d'un appel d'API — celui de ce workflow. Le statut de commit "Vercel:
+#   success" visible sur chaque push concerne shopin30-market, PAS perokado.com.
+#   Ne jamais se fier à ce statut pour conclure que le site est à jour.
+#
+#   Panne du 2026-11-29 : le jeton VERCEL_TOKEN a cessé d'être accepté entre
+#   15:52 et 17:59 UTC (dernier succès : PR #63 ; premier échec : PR #64). Les
+#   PR #64, #65 et #66 n'ont donc pas été mises en ligne, et perokado.com est
+#   resté sur le commit 87be436 jusqu'à un déploiement manuel par l'API. La
+#   cause exacte était invisible parce que les logs d'un run ne sont pas
+#   récupérables ici : ce pas publie désormais chaque refus Vercel comme statut
+#   de commit, avec le code HTTP et le message de Vercel.
+#
 # Pré-requis (à faire une seule fois, par le propriétaire du dépôt) :
 #   Ajouter le secret GitHub Actions `VERCEL_TOKEN` :
 #     1. Créer un token sur https://vercel.com/account/tokens (scope "Full Access").
@@ -29,22 +45,21 @@ concurrency:
   group: vercel-perokado-production
   cancel-in-progress: false
 
+# statuses: write — les refus de Vercel sont publiés comme statuts de
+# commit, seul canal lisible ici (les logs d'un run ne sont pas
+# récupérables). Sans ce bloc, GITHUB_TOKEN peut ne pas avoir le droit
+# d'écrire les statuts : les diagnostics ne publieraient rien du tout.
+permissions:
+  contents: read
+  statuses: write
+
 jobs:
   deploy-perokado:
     name: Redéployer le projet Vercel "perokado" depuis main
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Vérifier la présence du secret VERCEL_TOKEN
-        env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-        run: |
-          if [ -z "$VERCEL_TOKEN" ]; then
-            echo "::error title=Secret manquant::Ajoutez le secret VERCEL_TOKEN (Settings → Secrets and variables → Actions). Token à créer sur https://vercel.com/account/tokens"
-            exit 1
-          fi
-
-      - name: Déclencher le déploiement de production (source Git = main)
+      - name: Vérifier le jeton Vercel et déployer main en production
         id: deploy
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
@@ -52,58 +67,133 @@ jobs:
           VERCEL_PROJECT_ID: prj_1vhlZkCoAYgx7o7VlCkOCQHIMpPk
           REPO_ID: "1452984232"
           COMMIT_SHA: ${{ github.sha }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           # set -e est volontairement absent : chaque échec est traité explicitement
-          # ci-dessous, et un grep ou un python sans résultat (code 1) ne doit pas
-          # interrompre le pas avant le message de diagnostic.
+          # ci-dessous, et un curl, un grep ou un python sans résultat (code non nul)
+          # ne doit pas interrompre le pas avant la publication du diagnostic.
           set -uo pipefail
+          # cut -c compte en caractères, pas en octets : sans cette locale un
+          # accent coupé en deux rendrait la description de statut illisible.
+          export LC_ALL=C.UTF-8
 
-          # L'intégration Git de Vercel déploie déjà chaque push sur main. Créer un
-          # second déploiement pour le même commit est inutile, consomme du quota et
-          # Vercel peut le refuser — ce qui faisait échouer ce pas à chaque push alors
-          # que le site, lui, était bien en ligne. On cherche donc D'ABORD le
-          # déploiement existant pour ce commit, et on ne crée que s'il manque.
+          api="https://api.vercel.com"
+
+          # Les logs d'un run ne sont pas récupérables ici : un refus de Vercel était
+          # donc muet. Tout refus est publié comme statut de commit, avec le code HTTP
+          # et le message de Vercel — la cause se lit depuis la page du commit.
+          publier() {  # publier <etat> <contexte> <description>
+            desc=$(printf '%s' "$3" | tr '\n' ' ' | cut -c1-130)
+            gh api "repos/${GITHUB_REPOSITORY}/statuses/${COMMIT_SHA}" \
+              -f "state=$1" -f "context=$2" -f "description=$desc" \
+              -f "target_url=${RUN_URL}" > /dev/null 2>&1 || true
+          }
+
+          # Vercel renvoie "id" pour une CRÉATION et "uid" pour une LISTE (l'autre
+          # champ étant null). Les deux formes sont acceptées, sinon l'identifiant
+          # passe à travers et le pas échoue alors que le déploiement existe.
+          cat > /tmp/lis_identifiant.py <<'PY'
+          import json, sys
+          try:
+              donnees = json.load(open(sys.argv[1]))
+          except Exception:
+              print("")
+              raise SystemExit(0)
+          for cle in ("id", "uid"):
+              valeur = donnees.get(cle)
+              if isinstance(valeur, str) and valeur.startswith("dpl_"):
+                  print(valeur)
+                  break
+          else:
+              print("")
+          PY
+
+          cat > /tmp/lis_champ.py <<'PY'
+          import json, sys
+          try:
+              donnees = json.load(open(sys.argv[1]))
+          except Exception:
+              print("")
+              raise SystemExit(0)
+          valeur = donnees.get(sys.argv[2])
+          print(valeur if isinstance(valeur, str) else "")
+          PY
+
+          # Extrait « code message » d'une erreur Vercel, ou un extrait du corps brut.
+          cat > /tmp/lis_erreur.py <<'PY'
+          import json, sys
+          brut = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+          try:
+              donnees = json.loads(brut)
+          except Exception:
+              print(" ".join(brut.split())[:110])
+              raise SystemExit(0)
+          erreur = donnees.get("error") or {}
+          texte = f"{erreur.get('code', '')} {erreur.get('message', '')}".strip()
+          if not texte:
+              texte = " ".join(str(donnees)[:110].split())
+          print(texte[:110])
+          PY
+
+          # Le jeton est sondé AVANT de tenter quoi que ce soit : un jeton expiré ou
+          # révoqué est la seule panne qui bloque perokado.com sans laisser de trace.
+          if [ -z "${VERCEL_TOKEN:-}" ]; then
+            publier error "deploiement-perokado-jeton" "secret VERCEL_TOKEN absent du depot — ajoutez-le dans Settings > Secrets"
+            echo "::error title=Secret manquant::Ajoutez le secret VERCEL_TOKEN (Settings → Secrets and variables → Actions). Token à créer sur https://vercel.com/account/tokens"
+            exit 1
+          fi
+
+          echo "→ Sonde du jeton Vercel (GET /v2/user)"
+          code=$(curl -sS -o /tmp/utilisateur.json -w '%{http_code}' \
+            "${api}/v2/user?teamId=${VERCEL_TEAM_ID}" \
+            -H "Authorization: Bearer ${VERCEL_TOKEN}" || echo 000)
+          if [ "$code" != 200 ]; then
+            raison=$(python3 /tmp/lis_erreur.py /tmp/utilisateur.json)
+            publier error "deploiement-perokado-jeton" "jeton Vercel refuse HTTP $code — ${raison:-reponse illisible} — remplacez le secret"
+            echo "::error title=Jeton Vercel refusé (HTTP $code)::${raison} — perokado.com ne peut PAS être redéployé. Créez un nouveau token sur https://vercel.com/account/tokens (scope Full Access), puis remplacez le secret VERCEL_TOKEN du dépôt : Settings → Secrets and variables → Actions. Ne collez jamais le token dans une issue ou un commentaire."
+            exit 1
+          fi
+          compte=$(python3 -c "import json;d=json.load(open('/tmp/utilisateur.json'));u=d.get('user') or {};print(u.get('username') or u.get('email') or '')" 2>/dev/null || true)
+          publier success "deploiement-perokado-jeton" "jeton Vercel accepte (HTTP 200, compte ${compte:-inconnu})"
+          echo "✅ Jeton accepté (compte ${compte:-inconnu})"
+
+          # Recherche d'un déploiement déjà créé pour ce commit : ce workflow est le
+          # seul canal de perokado, mais un run relancé ne doit pas consommer un
+          # second build pour le même commit.
           cat > /tmp/cherche_deploiement.py <<'PY'
           import json, sys
           sha = sys.argv[1]
           try:
-              donnees = json.load(sys.stdin)
+              donnees = json.load(open(sys.argv[2]))
           except Exception:
-              sys.exit(0)
-          for dep in donnees.get("deployments", []) or []:
+              print("")
+              raise SystemExit(0)
+          for dep in donnees.get("deployments") or []:
               meta = dep.get("meta") or {}
               git = dep.get("gitSource") or {}
               if meta.get("githubCommitSha") == sha or git.get("sha") == sha:
-                  print(dep.get("id", ""))
-                  break
-          PY
-          cat > /tmp/lis_reponse.py <<'PY'
-          import json, sys
-          try:
-              donnees = json.load(sys.stdin)
-          except Exception:
-              sys.exit(0)
-          cle = sys.argv[1]
-          valeur = donnees.get(cle) or ""
-          if cle == "id" and not str(valeur).startswith("dpl_"):
-              valeur = ""
-          print(valeur)
+                  for cle in ("uid", "id"):
+                      valeur = dep.get(cle)
+                      if isinstance(valeur, str) and valeur.startswith("dpl_"):
+                          print(valeur)
+                          raise SystemExit(0)
+          print("")
           PY
 
-          api="https://api.vercel.com"
           liste_url="${api}/v6/deployments?projectId=${VERCEL_PROJECT_ID}&teamId=${VERCEL_TEAM_ID}&limit=20&target=production"
-
           cherche() {
-            curl -sS "$liste_url" -H "Authorization: Bearer ${VERCEL_TOKEN}" \
-              | python3 /tmp/cherche_deploiement.py "$COMMIT_SHA" 2>/dev/null || true
+            curl -sS -o /tmp/liste.json "$liste_url" \
+              -H "Authorization: Bearer ${VERCEL_TOKEN}" > /dev/null 2>&1 || true
+            python3 /tmp/cherche_deploiement.py "$COMMIT_SHA" /tmp/liste.json 2>/dev/null || true
           }
 
-          echo "→ Recherche d'un déploiement déjà créé pour $COMMIT_SHA"
-          dep_id="$(cherche)"
-          resp=""
-
+          echo "→ Recherche d'un déploiement déjà créé pour ${COMMIT_SHA:0:7}"
+          dep_id=$(cherche)
+          code=""
           if [ -n "$dep_id" ]; then
-            echo "✅ Déploiement trouvé (intégration Git de Vercel) : $dep_id"
+            echo "✅ Déploiement déjà présent pour ce commit : $dep_id"
+            publier success "deploiement-perokado" "deploiement $dep_id deja present pour ${COMMIT_SHA:0:7}"
           else
             payload=$(cat <<JSON
           {
@@ -119,29 +209,31 @@ jobs:
           JSON
             )
             endpoint="${api}/v13/deployments?projectId=${VERCEL_PROJECT_ID}&teamId=${VERCEL_TEAM_ID}"
-            echo "→ Aucun déploiement existant : POST $endpoint (commit $COMMIT_SHA)"
-            resp=$(curl -sS -X POST "$endpoint" \
+            echo "→ POST $endpoint (commit ${COMMIT_SHA:0:7})"
+            code=$(curl -sS -o /tmp/creation.json -w '%{http_code}' -X POST "$endpoint" \
               -H "Authorization: Bearer ${VERCEL_TOKEN}" \
               -H "Content-Type: application/json" \
-              -d "$payload")
-            echo "Réponse Vercel : $(printf '%s' "$resp" | head -c 400)"
-            dep_id=$(printf '%s' "$resp" | python3 /tmp/lis_reponse.py id 2>/dev/null || true)
+              -d "$payload" || echo 000)
+            dep_id=$(python3 /tmp/lis_identifiant.py /tmp/creation.json)
             if [ -z "$dep_id" ]; then
-              # Le POST a pu être refusé parce que l'intégration Git venait de créer le
-              # déploiement pendant notre appel : on regarde une seconde fois.
-              echo "→ Création refusée ou illisible, nouvelle recherche…"
+              raison=$(python3 /tmp/lis_erreur.py /tmp/creation.json)
+              echo "→ Création refusée (HTTP $code) : ${raison} — nouvelle recherche dans 10 s"
               sleep 10
-              dep_id="$(cherche)"
+              dep_id=$(cherche)
             fi
+            if [ -z "$dep_id" ]; then
+              publier error "deploiement-perokado" "creation refusee HTTP ${code:-000} — ${raison:-reponse illisible}"
+              echo "::error title=Déploiement refusé par Vercel (HTTP ${code:-000})::${raison:-réponse illisible} — perokado.com reste sur la version précédente. Réponse brute : $(head -c 300 /tmp/creation.json | tr '\n' ' ')"
+              exit 1
+            fi
+            echo "✅ Déploiement obtenu (HTTP ${code:-?}) : $dep_id"
+            publier success "deploiement-perokado" "deploiement $dep_id obtenu pour ${COMMIT_SHA:0:7} (HTTP ${code:-?})"
           fi
 
-          if [ -z "$dep_id" ]; then
-            echo "::error::Aucun déploiement Vercel trouvé ni créé pour le commit $COMMIT_SHA. Réponse : $(printf '%s' "${resp:-liste illisible}" | head -c 300 | tr '\n' ' ')"
-            exit 1
-          fi
-
-          info=$(curl -sS "${api}/v13/deployments/${dep_id}?teamId=${VERCEL_TEAM_ID}" -H "Authorization: Bearer ${VERCEL_TOKEN}")
-          dep_url=$(printf '%s' "$info" | python3 /tmp/lis_reponse.py url 2>/dev/null || true)
+          info=$(curl -sS "${api}/v13/deployments/${dep_id}?teamId=${VERCEL_TEAM_ID}" \
+            -H "Authorization: Bearer ${VERCEL_TOKEN}" || true)
+          printf '%s' "$info" > /tmp/info.json
+          dep_url=$(python3 /tmp/lis_champ.py /tmp/info.json url 2>/dev/null || true)
           {
             echo "### ✅ Déploiement production de perokado.com"
             echo "- Commit : \`$COMMIT_SHA\`"
@@ -157,10 +249,21 @@ jobs:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_TEAM_ID: team_hkcZeM9ZQiwld6zErZ9iVC6T
           DEP_ID: ${{ steps.deploy.outputs.dep_id }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          COMMIT_SHA: ${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set +e
+          export LC_ALL=C.UTF-8
+          publier() {  # publier <etat> <description>
+            desc=$(printf '%s' "$2" | tr '\n' ' ' | cut -c1-130)
+            gh api "repos/${GITHUB_REPOSITORY}/statuses/${COMMIT_SHA}" \
+              -f "state=$1" -f "context=deploiement-perokado-en-ligne" \
+              -f "description=$desc" -f "target_url=${RUN_URL}" > /dev/null 2>&1 || true
+          }
           dep_id="${DEP_ID:-}"
           if [ -z "$dep_id" ]; then
+            publier error "identifiant du deploiement introuvable (pas precedent)"
             echo "::error::Identifiant du déploiement introuvable (pas précédent)"
             exit 1
           fi
@@ -175,8 +278,8 @@ jobs:
               illisibles=0
               echo "   [$i/60] readyState=$state"
               case "$state" in
-                READY) echo "✅ perokado.com sert la nouvelle version"; exit 0 ;;
-                ERROR|CANCELED) echo "::error::Déploiement Vercel en échec ($state)"; exit 1 ;;
+                READY) publier success "perokado.com sert $dep_id (READY)"; echo "✅ perokado.com sert la nouvelle version"; exit 0 ;;
+                ERROR|CANCELED) publier error "deploiement Vercel en echec ($state) — voir l'inspecteur Vercel"; echo "::error::Déploiement Vercel en échec ($state)"; exit 1 ;;
               esac
             else
               illisibles=$((illisibles + 1))
@@ -188,5 +291,6 @@ jobs:
             fi
             sleep 5
           done
+          publier error "toujours pas en ligne apres 5 minutes (dernier etat ${state:-inconnu})"
           echo "::error::Déploiement toujours pas en ligne après 5 minutes (dernier état : $state)"
           exit 1
