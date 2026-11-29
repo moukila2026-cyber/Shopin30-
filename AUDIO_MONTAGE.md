@@ -7,6 +7,66 @@ contient en plus les respirations entre les phrases).
 
 ---
 
+## ⚠️ À réenregistrer avant de publier (règle du 29/11/2026)
+
+La règle a changé : **le commerçant fixe son prix et Pèrôkadô ajoute 10 % au prix
+affiché** (au lieu de prélever 10 % sur sa vente). S'y ajoutent deux nouveautés :
+**3 vues par article** et le **dépôt du colis sous 12 heures**.
+
+**7 des 14 fichiers MP3 disent encore l'ancienne règle. Ne les publie pas tels quels.**
+
+| Fichier | État |
+|---|---|
+| `scene-05-publier-l-article.mp3` | ❌ à réenregistrer (disait « une photo ») |
+| `scene-06-la-regle-des-10-pour-cent.mp3` | ❌ à réenregistrer (disait « tu gardes 90 % ») |
+| `scene-09-preparer-le-colis.mp3` | ❌ à réenregistrer (pas de délai de 12 h) |
+| `scene-11-l-argent-arrive.mp3` | ❌ à réenregistrer (disait « dès la livraison ») |
+| `scene-12-appel-a-l-action.mp3` | ❌ à réenregistrer (disait « tu gardes 90 % ») |
+| `00-voix-off-complete-partie-1.mp3` | ❌ à réenregistrer (contient les scènes 5 et 6) |
+| `00-voix-off-complete-partie-2.mp3` | ❌ à réenregistrer (contient les scènes 9, 11 et 12) |
+| `scene-01`, `scene-02`, `scene-03`, `scene-04`, `scene-07`, `scene-08`, `scene-10` | ✅ toujours valables |
+
+### Textes neufs à coller dans le générateur de voix (même voix masculine française)
+
+**Scène 5** — `scene-05-publier-l-article.mp3`
+
+```
+Étape 3 : elle ajoute son article. Trois photos pour trois couleurs, le prix qu'elle veut, la quantité. Et elle publie.
+```
+
+**Scène 6** (message clé) — `scene-06-la-regle-des-10-pour-cent.mp3`
+
+```
+Voilà la règle : c'est elle qui fixe son prix. Pèrôkadô ajoute 10 % au prix affiché sur le site, jamais sur ce qu'elle touche. Elle annonce 25 000 francs, le client voit 27 500 francs, et elle reçoit ses 25 000 francs en entier. Pas d'abonnement. Pas de frais cachés.
+```
+
+**Scène 9** — `scene-09-preparer-le-colis.mp3`
+
+```
+Étape 4 : dans son espace vendeur, elle voit le nom du client et son quartier. Elle prépare le colis et le dépose chez Pèrôkadô dans les douze heures qui suivent la commande.
+```
+
+**Scène 11** — `scene-11-l-argent-arrive.mp3`
+
+```
+Étape 5 : dès que Pèrôkadô a reçu l'argent du client et le colis, il valide et envoie son argent sur le numéro Wave qu'elle a enregistré. Elle voit exactement ce qu'elle reçoit.
+```
+
+**Scène 12** — `scene-12-appel-a-l-action.mp3`
+
+```
+Toi aussi, vends sur Pèrôkadô. Tu fixes ton prix et tu le reçois en entier. Clique sur Espace vendeur et crée ta boutique maintenant.
+```
+
+**Piste complète, partie 1** (scènes 1 → 6) et **partie 2** (scènes 7 → 12) :
+reprendre la narration complète du fichier `VIDEO_MOTION_DESIGN_VENDEUR.md` §4,
+qui contient déjà les cinq phrases neuves ci-dessus.
+
+> Dis-moi simplement « réenregistre la voix off » et je régénère les 7 fichiers avec
+> la même voix masculine, aux mêmes emplacements.
+
+---
+
 ## A. Les 12 fichiers par scène (montage recommandé, précis)
 
 | # | Fichier | Durée audio | Durée de la scène au montage |
