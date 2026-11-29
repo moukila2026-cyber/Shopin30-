@@ -444,6 +444,9 @@ export function createApp({ store, production = false, serveStatic = false } = {
         brand: BRAND.name,
         storage: health.storage,
         adminConfigured: isAdminConfigured(),
+        // Commit réellement servi : permet à l'audit de production de vérifier
+        // qu'il teste bien la version attendue (et non un build encore en cours).
+        commit: String(process.env.VERCEL_GIT_COMMIT_SHA || ''),
       });
     } catch (err) {
       res.status(503).json({
@@ -1023,63 +1026,133 @@ export function createApp({ store, production = false, serveStatic = false } = {
   });
 
   // ---------------------------------------------------------------------------
-  // SITEMAP MARKETPLACE (dynamique). Les articles et les boutiques des
-  // commerçants partenaires apparaissent et disparaissent au fil des
-  // inscriptions et de la modération : ils ne peuvent pas vivre dans le
-  // /sitemap.xml statique généré au build. Ce second sitemap, référencé par
-  // robots.txt, permet à Google d'indexer chaque fiche partenaire et chaque
-  // boutique — donc d'apporter des clients aux commerçants sans publicité.
+  // SITEMAPS DYNAMIQUES. Le /sitemap.xml statique généré au build ne connaît que
+  // les fiches présentes dans le code : un article créé dans /gestion, ou publié
+  // par un commerçant partenaire, n'y apparaît jamais et reste donc invisible
+  // pour Google. Ces routes reconstruisent la liste complète depuis la base en
+  // ligne ; robots.txt les référence à côté du sitemap statique.
   // ---------------------------------------------------------------------------
-  // Deux adresses pour le même fichier : l'URL lisible (réécrite par Vercel) et
-  // l'alias sous /api, garanti par la réécriture déjà éprouvée de toutes les
-  // routes d'API. robots.txt référence l'alias : un sitemap annoncé mais
-  // inaccessible ferait perdre l'indexation des fiches partenaires.
+  const VILLE_SLUGS = [
+    'daloa', 'issia', 'vavoua', 'zoukougbeu', 'bouafle', 'sinfra', 'gagnoa', 'soubre',
+  ];
+
+  function escapeXml(value) {
+    return String(value ?? '').replace(/[<>&'"]/g, (c) => (
+      { '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c]
+    ));
+  }
+
+  function sitemapXml(entries, defaultLastmod) {
+    const body = entries
+      .map((e) => [
+        '  <url>',
+        `    <loc>${escapeXml(e.loc)}</loc>`,
+        `    <lastmod>${escapeXml(e.lastmod || defaultLastmod)}</lastmod>`,
+        `    <changefreq>${e.changefreq || 'weekly'}</changefreq>`,
+        `    <priority>${e.priority || '0.7'}</priority>`,
+        '  </url>',
+      ].join('\n'))
+      .join('\n');
+    return (
+      '<?xml version="1.0" encoding="UTF-8"?>\n' +
+      '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+      body +
+      '\n</urlset>\n'
+    );
+  }
+
+  function sendSitemap(res, entries, defaultLastmod) {
+    // Dédoublonnage : une fiche partenaire peut apparaître dans deux listes.
+    const seen = new Set();
+    const unique = entries.filter((e) => (seen.has(e.loc) ? false : (seen.add(e.loc), true)));
+    res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=3600, stale-while-revalidate=86400');
+    res.send(sitemapXml(unique, defaultLastmod));
+  }
+
+  async function marketplaceSitemapEntries() {
+    const settings = await store.getSettings().catch(() => ({}));
+    if (settings?.marketplaceEnabled === false) return [];
+    const [vendors, partnerProducts] = await Promise.all([
+      store.listMarketplaceVendors().catch(() => []),
+      store.listMarketplaceProducts({ limit: 500 }).catch(() => []),
+    ]);
+    return [
+      ...vendors
+        .filter((v) => v?.slug)
+        .map((v) => ({
+          loc: `${SITE_ORIGIN}/boutique/${encodeURIComponent(v.slug)}`,
+          changefreq: 'daily',
+          priority: '0.7',
+        })),
+      ...partnerProducts
+        .filter((p) => p?.slug)
+        .map((p) => ({
+          loc: `${SITE_ORIGIN}/produit/${encodeURIComponent(p.slug)}`,
+          lastmod: p.updatedAt ? String(p.updatedAt).slice(0, 10) : '',
+          changefreq: 'daily',
+          priority: '0.8',
+        })),
+    ];
+  }
+
+  // Sitemap Marketplace : vitrine + boutiques + fiches des commerçants
+  // partenaires. Deux adresses pour le même fichier : l'URL lisible (réécrite
+  // par Vercel) et l'alias sous /api, garanti par la réécriture déjà éprouvée
+  // de toutes les routes d'API — c'est cet alias que robots.txt référence.
   app.get(['/sitemap-marketplace.xml', '/api/sitemap-marketplace.xml'], async (_req, res, next) => {
     try {
-      const settings = await store.getSettings();
-      const enabled = settings?.marketplaceEnabled !== false;
-      const [vendors, products] = enabled
-        ? await Promise.all([
-            store.listMarketplaceVendors().catch(() => []),
-            store.listMarketplaceProducts({ limit: 500 }).catch(() => []),
-          ])
-        : [[], []];
+      sendSitemap(
+        res,
+        [
+          { loc: `${SITE_ORIGIN}/marketplace`, changefreq: 'daily', priority: '0.9' },
+          ...(await marketplaceSitemapEntries()),
+        ],
+        new Date().toISOString().slice(0, 10)
+      );
+    } catch (err) {
+      next(err);
+    }
+  });
 
-      const escape = (value) =>
-        String(value ?? '').replace(/[<>&'"]/g, (c) =>
-          ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' })[c]
-        );
-      const entries = [
-        { loc: `${SITE_ORIGIN}/marketplace`, changefreq: 'daily', priority: '0.9' },
-        ...vendors
-          .filter((v) => v?.slug)
-          .map((v) => ({
-            loc: `${SITE_ORIGIN}/boutique/${encodeURIComponent(v.slug)}`,
-            changefreq: 'daily',
-            priority: '0.7',
-          })),
-        ...products
-          .filter((p) => p?.slug)
-          .map((p) => ({
-            loc: `${SITE_ORIGIN}/produit/${encodeURIComponent(p.slug)}`,
+  // Sitemap COMPLET en ligne : accueil, rayons, villes, Marketplace, boutiques
+  // partenaires et TOUTES les fiches publiques — y compris celles créées dans
+  // /gestion après le dernier build, que le sitemap statique ne peut pas
+  // connaître.
+  app.get('/api/sitemap.xml', async (_req, res, next) => {
+    try {
+      const today = new Date().toISOString().slice(0, 10);
+      const [products, marketplaceEntries] = await Promise.all([
+        store.listPublicProducts().catch(() => []),
+        marketplaceSitemapEntries(),
+      ]);
+      sendSitemap(
+        res,
+        [
+          { loc: `${SITE_ORIGIN}/`, changefreq: 'daily', priority: '1.0' },
+          ...CATEGORIES.filter((c) => c.id !== 'all').map((c) => ({
+            loc: `${SITE_ORIGIN}/rayon/${encodeURIComponent(c.id)}`,
             changefreq: 'daily',
             priority: '0.8',
           })),
-      ];
-      const xml =
-        '<?xml version="1.0" encoding="UTF-8"?>\n' +
-        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
-        entries
-          .map(
-            (e) =>
-              `  <url>\n    <loc>${escape(e.loc)}</loc>\n    <changefreq>${e.changefreq}</changefreq>\n    <priority>${e.priority}</priority>\n  </url>`
-          )
-          .join('\n') +
-        '\n</urlset>\n';
-
-      res.setHeader('Content-Type', 'application/xml; charset=utf-8');
-      res.setHeader('Cache-Control', 'public, max-age=3600, stale-while-revalidate=86400');
-      res.send(xml);
+          ...VILLE_SLUGS.map((slug) => ({
+            loc: `${SITE_ORIGIN}/ville/${slug}`,
+            changefreq: 'weekly',
+            priority: '0.7',
+          })),
+          { loc: `${SITE_ORIGIN}/marketplace`, changefreq: 'daily', priority: '0.9' },
+          ...marketplaceEntries,
+          ...products
+            .filter((p) => p?.slug)
+            .map((p) => ({
+              loc: `${SITE_ORIGIN}/produit/${encodeURIComponent(p.slug)}`,
+              lastmod: p.updatedAt ? String(p.updatedAt).slice(0, 10) : today,
+              changefreq: 'daily',
+              priority: p.vendorId ? '0.8' : '0.9',
+            })),
+        ],
+        today
+      );
     } catch (err) {
       next(err);
     }

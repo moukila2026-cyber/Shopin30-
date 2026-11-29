@@ -45,6 +45,7 @@ jobs:
           fi
 
       - name: Déclencher le déploiement de production (source Git = main)
+        id: deploy
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_TEAM_ID: team_hkcZeM9ZQiwld6zErZ9iVC6T
@@ -86,4 +87,33 @@ jobs:
             echo "- URL : https://$dep_url"
             echo "- Suivi : https://vercel.com/moukila/perokado/${dep_id#dpl_}"
           } >> "$GITHUB_STEP_SUMMARY"
+          echo "dep_id=$dep_id" >> "$GITHUB_OUTPUT"
           echo "✅ Déploiement production créé : $dep_id (https://$dep_url)"
+
+      - name: Attendre la mise en ligne effective (READY)
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_TEAM_ID: team_hkcZeM9ZQiwld6zErZ9iVC6T
+          DEP_ID: ${{ steps.deploy.outputs.dep_id }}
+        run: |
+          set -uo pipefail
+          dep_id="${DEP_ID:-}"
+          if [ -z "$dep_id" ]; then
+            echo "::error::Identifiant du déploiement introuvable (pas précédent)"
+            exit 1
+          fi
+          echo "→ Déploiement suivi : $dep_id"
+          state=""
+          for i in $(seq 1 60); do
+            info=$(curl -sS "https://api.vercel.com/v13/deployments/${dep_id}?teamId=${VERCEL_TEAM_ID}" \
+              -H "Authorization: Bearer ${VERCEL_TOKEN}")
+            state=$(printf '%s' "$info" | grep -o '"readyState":"[A-Za-z_]*"' | head -1 | cut -d'"' -f4)
+            echo "   [$i/60] readyState=$state"
+            case "$state" in
+              READY) echo "✅ perokado.com sert la nouvelle version"; exit 0 ;;
+              ERROR|CANCELED) echo "::error::Déploiement Vercel en échec ($state)"; exit 1 ;;
+            esac
+            sleep 5
+          done
+          echo "::error::Déploiement toujours pas en ligne après 5 minutes (dernier état : $state)"
+          exit 1
