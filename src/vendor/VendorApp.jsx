@@ -1315,6 +1315,9 @@ function OrdersTab({ orders, onRefresh }) {
                     <Row label="Zone" value={`${o.zone || ''} ${o.neighborhood || ''}`.trim()} />
                     <Row label="Créneau" value={o.deliverySlot} />
                   </dl>
+                  {o.mapsUrl && (
+                    <a href={o.mapsUrl} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex text-xs font-semibold text-[#007185] underline">Position client sur Google Maps</a>
+                  )}
                   <div className="mt-3 p-3 rounded-md bg-[#F7F8F8] border border-[#EAEDED] text-right">
                     <p className="text-[11px] text-[#565959]">Payé par le client</p>
                     <p className="text-sm font-bold">{formatFcfa(o.grossAmount)}</p>

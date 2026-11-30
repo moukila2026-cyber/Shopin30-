@@ -117,6 +117,7 @@ export function buildWhatsappOrderUrl(whatsappNumber, order) {
     `*Client :* ${order.customerName} (${order.customerPhone})`,
     `*Zone / Expédition :* ${order.cityZoneName} — ${order.neighborhood}`,
     order.addressDetails ? `*Repère :* ${order.addressDetails}` : null,
+    order.mapsUrl ? `*Position Google Maps :* ${order.mapsUrl}` : null,
     `*Créneau :* ${order.deliverySlot}`,
     order.paymentMethod === 'especes-livraison'
       ? `*Paiement :* espèces à la livraison`

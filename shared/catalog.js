@@ -6834,10 +6834,17 @@ export function formatFcfa(amount) {
 
 export function normalizeIvorianPhone(raw) {
   const digits = String(raw || '').replace(/\D/g, '');
-  if (digits.startsWith('225') && digits.length === 13) return digits;
   if (digits.startsWith('00225') && digits.length === 15) return digits.slice(2);
+  if (digits.startsWith('225') && digits.length === 13) return digits;
   if (digits.length === 10 && /^0[157]/.test(digits)) return '225' + digits;
   return digits;
+}
+
+/** Accepte uniquement les numéros mobiles ivoiriens à 10 chiffres (01/05/07). */
+export function isValidIvorianPhone(raw) {
+  const digits = String(raw || '').replace(/\D/g, '');
+  const national = digits.startsWith('00225') ? digits.slice(5) : digits.startsWith('225') ? digits.slice(3) : digits;
+  return /^0[157]\d{8}$/.test(national);
 }
 
 export function formatPhoneDisplay(raw) {

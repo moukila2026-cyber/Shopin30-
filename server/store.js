@@ -435,8 +435,14 @@ function mapOrderRow(row) {
     customerPhone: row.customer_phone,
     cityZoneId: row.city_zone_id,
     cityZoneName: row.city_zone_name,
-    neighborhood: row.neighborhood,
+    neighborhood: row.neighborhood || '',
     addressDetails: row.address_details || '',
+    latitude: row.latitude == null ? null : Number(row.latitude),
+    longitude: row.longitude == null ? null : Number(row.longitude),
+    mapsUrl: row.latitude != null && row.longitude != null
+      && Number.isFinite(Number(row.latitude)) && Number.isFinite(Number(row.longitude))
+      ? `https://www.google.com/maps?q=${Number(row.latitude)},${Number(row.longitude)}`
+      : '',
     deliverySlot: row.delivery_slot,
     paymentMethod: row.payment_method,
     paymentProvider: row.payment_method || 'wave',
@@ -1880,10 +1886,10 @@ export function createStore(adapterPromiseOrInstance) {
       const { rows: inserted } = await tx.query(
         `INSERT INTO orders (
           reference, request_id, status, customer_name, customer_phone, customer_phone_norm,
-          city_zone_id, city_zone_name, neighborhood, address_details,
+          city_zone_id, city_zone_name, neighborhood, address_details, latitude, longitude,
           delivery_slot, payment_method, wave_sender_phone, wave_transaction_ref, tracking_token,
           customer_note, promo_code, subtotal, discount_amount, delivery_fee, total, items
-        ) VALUES ($1,$2,'pending',$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21::jsonb)
+        ) VALUES ($1,$2,'pending',$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23::jsonb)
         RETURNING *`,
         [
           reference,
@@ -1893,8 +1899,10 @@ export function createStore(adapterPromiseOrInstance) {
           phoneNorm,
           zone.id,
           zone.shortName || zone.name,
-          payload.neighborhood,
+          payload.neighborhood || '',
           payload.addressDetails || '',
+          payload.latitude ?? null,
+          payload.longitude ?? null,
           payload.deliverySlot,
           payload.paymentMethod,
           payload.waveSenderPhone || '',
@@ -2988,7 +2996,7 @@ export function createStore(adapterPromiseOrInstance) {
     const db = await ensureReady();
     const { rows } = await db.query(
       `SELECT vp.*, o.status AS order_status, o.customer_name, o.customer_phone,
-              o.city_zone_name, o.neighborhood, o.delivery_slot, o.payment_method,
+              o.city_zone_name, o.neighborhood, o.latitude, o.longitude, o.delivery_slot, o.payment_method,
               o.created_at AS order_created_at, o.total AS order_total
        FROM vendor_payouts vp
        JOIN orders o ON o.reference = vp.order_reference
@@ -3010,6 +3018,9 @@ export function createStore(adapterPromiseOrInstance) {
           customerPhone: r.customer_phone,
           zone: r.city_zone_name,
           neighborhood: r.neighborhood,
+          mapsUrl: r.latitude != null && r.longitude != null
+            ? `https://www.google.com/maps?q=${Number(r.latitude)},${Number(r.longitude)}`
+            : '',
           deliverySlot: r.delivery_slot,
           paymentMethod: r.payment_method,
           createdAt: r.order_created_at,

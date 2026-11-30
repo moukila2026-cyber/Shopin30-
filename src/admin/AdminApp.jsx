@@ -983,9 +983,13 @@ export default function AdminApp() {
                             </a>
                           </p>
                           <p>
-                            <strong>Zone :</strong> {order.cityZoneName} — {order.neighborhood}
+                            <strong>Zone :</strong> {order.cityZoneName}
+                            {order.neighborhood ? ` — ${order.neighborhood}` : ''}
                             {order.addressDetails ? ` (${order.addressDetails})` : ''}
                           </p>
+                          {order.mapsUrl && (
+                            <p><a href={order.mapsUrl} target="_blank" rel="noopener noreferrer" className="font-semibold text-[#007185] underline">Voir la position du client sur Google Maps</a></p>
+                          )}
                           <p>
                             <strong>Créneau :</strong> {order.deliverySlot} ·{' '}
                             <strong>Paiement :</strong>{' '}
