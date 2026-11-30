@@ -180,7 +180,7 @@ export function MarketplacePage({
                 </a>
                 <span className="text-xs text-white/70 inline-flex items-center gap-1.5">
                   <Percent className="w-3.5 h-3.5 text-[#FF9900]" />
-                  Commission unique de 10 % par vente — le vendeur garde 90 %.
+                  La commission de 10 % s’ajoute au prix du vendeur, sans diminuer ses gains.
                 </span>
               </div>
             </div>

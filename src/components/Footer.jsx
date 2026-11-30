@@ -224,7 +224,7 @@ export function Footer({
             </ul>
             <p className="text-[11px] text-[#CCCCCC] leading-snug pt-1 border-t border-white/10">
               Vous êtes commerçant à Daloa ou ailleurs en Côte d’Ivoire ? Publiez vos articles :
-              Pèrokadô gère la livraison et le paiement Wave, vous gardez 90 % de chaque vente.
+              Pèrokadô gère la livraison et le paiement Wave : la commission est ajoutée à votre prix, qui vous revient intégralement.
             </p>
           </div>
 

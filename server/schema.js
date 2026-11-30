@@ -206,8 +206,8 @@ ALTER TABLE products ADD COLUMN IF NOT EXISTS vendor_status TEXT NOT NULL DEFAUL
 CREATE INDEX IF NOT EXISTS idx_products_vendor ON products(vendor_id) WHERE vendor_id IS NOT NULL;
 
 -- Journal des reversements : une ligne par article vendeur de chaque commande.
--- gross = montant payé par le client, commission = part Pèrokadô (10 %),
--- vendor_amount = part reversée au vendeur (90 %).
+-- gross = montant payé par le client (prix partenaire + commission ajoutée),
+-- commission_amount = supplément Pèrokadô, vendor_amount = prix partenaire reversé intégralement.
 CREATE TABLE IF NOT EXISTS vendor_payouts (
   id SERIAL PRIMARY KEY,
   vendor_id TEXT NOT NULL REFERENCES vendors(id) ON DELETE CASCADE,

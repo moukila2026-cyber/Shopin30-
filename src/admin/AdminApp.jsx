@@ -2230,7 +2230,7 @@ export default function AdminApp() {
                   />
                   <span className="text-sm font-bold">%</span>
                   <span className="text-xs text-stone-500">
-                    Le vendeur garde {100 - Math.round((Number(settingsForm.marketplaceCommissionBps ?? 1000) / 100) * 100) / 100} %.
+                    Ajoutée au prix fixé par le vendeur.
                   </span>
                 </div>
                 <p className="text-[11px] text-stone-500 mt-1">

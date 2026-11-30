@@ -648,12 +648,13 @@ function AuthScreen({ onAuthenticated }) {
             </h1>
             <p className="text-sm text-white/80 mt-3">
               Vous publiez vos produits, nous les montrons aux clients de Daloa, des villes voisines et de toute la
-              Côte d’Ivoire. Vous gardez <strong className="text-white">90 %</strong> de chaque vente.
+              Côte d’Ivoire. La commission Pèrokadô est ajoutée à votre prix : vous recevez
+              intégralement le montant que vous avez fixé.
             </p>
 
             <ul className="mt-5 space-y-3 text-sm">
               {[
-                { Icon: Percent, txt: 'Commission unique de 10 % par vente — aucun abonnement, aucun frais caché.' },
+                { Icon: Percent, txt: 'Commission ajoutée à votre prix de vente — jamais déduite de vos gains.' },
                 { Icon: Store, txt: 'Votre boutique en ligne avec votre nom, vos photos et vos prix.' },
                 { Icon: Package, txt: 'Publication illimitée d’articles : stock, prix et photos modifiables à tout moment.' },
                 { Icon: ShoppingBag, txt: 'Vos commandes et vos clients suivis par Pèrokadô (livraison + paiement Wave).' },
@@ -669,8 +670,9 @@ function AuthScreen({ onAuthenticated }) {
             <div className="mt-6 p-4 rounded-lg bg-[#131921] border border-[#FF9900]/30">
               <p className="text-xs font-bold text-[#FF9900] uppercase tracking-wide">Exemple concret</p>
               <p className="text-sm mt-1.5 text-white/90">
-                Un article vendu 25 000 F → Pèrokadô garde <strong>2 500 F</strong> (10 %), vous recevez{' '}
-                <strong className="text-emerald-400">22 500 F</strong>.
+                Vous fixez votre article à <strong>10 000 F</strong> → Pèrokadô ajoute{' '}
+                <strong>1 000 F</strong> (10 %). Le client paie <strong>11 000 F</strong> et vous recevez vos{' '}
+                <strong className="text-emerald-400">10 000 F</strong> en entier.
               </p>
             </div>
           </div>
@@ -825,11 +827,12 @@ function AuthScreen({ onAuthenticated }) {
 
                 <div className="p-3 rounded-md bg-[#FFF8EF] border border-[#FF9900]/40 text-[11px] text-[#0F1111]">
                   <p className="font-bold flex items-center gap-1.5">
-                    <Percent className="w-3.5 h-3.5 text-[#FF9900]" /> Commission Pèrokadô : 10 % par vente
+                    <Percent className="w-3.5 h-3.5 text-[#FF9900]" /> Commission ajoutée à votre prix
                   </p>
                   <p className="mt-1 text-[#565959]">
-                    Vous recevez 90 % du prix de chaque article vendu, reversés sur ce numéro (modifiable ensuite
-                    dans « Ma boutique »).
+                    La commission est ajoutée à votre prix pour déterminer le prix client. Vous recevez
+                    intégralement le prix que vous avez fixé, versé sur ce numéro (modifiable ensuite dans
+                    « Ma boutique »).
                   </p>
                 </div>
 
@@ -1024,7 +1027,7 @@ function ProductsTab({ products, vendor, commissionPercent, uploadingId, onNew, 
         <div>
           <h2 className="text-xl font-extrabold">Mes articles</h2>
           <p className="text-xs text-[#565959]">
-            Prix en F CFA · commission Pèrokadô {commissionPercent} % déduite à chaque vente.
+            Votre prix en F CFA · la commission Pèrokadô de {commissionPercent} % s’ajoute au prix affiché au client.
           </p>
         </div>
         <div className="ml-auto flex flex-wrap gap-2">
@@ -1429,9 +1432,9 @@ function EarningsTab({ sales, payouts, vendor, commissionPercent, onRefresh }) {
                   <th className="py-2 pr-3 font-bold">Date</th>
                   <th className="py-2 pr-3 font-bold">Commande</th>
                   <th className="py-2 pr-3 font-bold">Article</th>
-                  <th className="py-2 pr-3 font-bold text-right">Vendu</th>
-                  <th className="py-2 pr-3 font-bold text-right">Commission</th>
-                  <th className="py-2 pr-3 font-bold text-right">Pour vous</th>
+                  <th className="py-2 pr-3 font-bold text-right">Payé par le client</th>
+                  <th className="py-2 pr-3 font-bold text-right">Commission ajoutée</th>
+                  <th className="py-2 pr-3 font-bold text-right">Votre prix reçu</th>
                   <th className="py-2 pr-3 font-bold">Validation</th>
                   <th className="py-2 font-bold">Statut</th>
                 </tr>
@@ -1447,7 +1450,7 @@ function EarningsTab({ sales, payouts, vendor, commissionPercent, onRefresh }) {
                         <span className="line-clamp-1 max-w-[220px]">{p.quantity}× {p.productName}</span>
                       </td>
                       <td className="py-2 pr-3 text-right whitespace-nowrap">{formatFcfa(p.grossAmount)}</td>
-                      <td className="py-2 pr-3 text-right whitespace-nowrap text-[#B12704]">−{formatFcfa(p.commissionAmount)}</td>
+                      <td className="py-2 pr-3 text-right whitespace-nowrap text-[#B12704]">+{formatFcfa(p.commissionAmount)}</td>
                       <td className="py-2 pr-3 text-right whitespace-nowrap font-bold text-emerald-700">{formatFcfa(p.vendorAmount)}</td>
                       <td className="py-2 pr-3 whitespace-nowrap">
                         <span className="inline-flex items-center gap-1.5 text-[10px]">
@@ -1592,7 +1595,7 @@ function ShopTab({ vendor, shopUrl, commissionPercent, profileForm, setProfileFo
               <>
                 <CopyableText value={shopUrl} />
                 <p className="text-[11px] text-[#565959] mt-2">
-                  Commission appliquée à votre boutique : <strong>{commissionPercent} %</strong> par vente.
+                  Commission ajoutée à votre prix : <strong>{commissionPercent} %</strong>. Votre prix partenaire n’est pas diminué.
                 </p>
               </>
             ) : (
