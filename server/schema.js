@@ -95,8 +95,10 @@ CREATE TABLE IF NOT EXISTS orders (
   customer_phone_norm TEXT NOT NULL,
   city_zone_id TEXT NOT NULL,
   city_zone_name TEXT NOT NULL,
-  neighborhood TEXT NOT NULL,
+  neighborhood TEXT NOT NULL DEFAULT '',
   address_details TEXT NOT NULL DEFAULT '',
+  latitude DOUBLE PRECISION,
+  longitude DOUBLE PRECISION,
   delivery_slot TEXT NOT NULL,
   payment_method TEXT NOT NULL,
   wave_sender_phone TEXT NOT NULL DEFAULT '',
@@ -120,6 +122,8 @@ ALTER TABLE orders ADD COLUMN IF NOT EXISTS tracking_token TEXT NOT NULL DEFAULT
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_provider TEXT NOT NULL DEFAULT 'wave';
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS wave_session_id TEXT NOT NULL DEFAULT '';
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS wave_checkout_url TEXT NOT NULL DEFAULT '';
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS latitude DOUBLE PRECISION;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS longitude DOUBLE PRECISION;
 
 CREATE INDEX IF NOT EXISTS idx_orders_status_created ON orders(status, created_at DESC);
 

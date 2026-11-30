@@ -18,6 +18,8 @@ import {
   ExternalLink,
   Info,
   Lock,
+  LocateFixed,
+  MapPin,
 } from 'lucide-react';
 import {
   formatFcfa,
@@ -27,6 +29,7 @@ import {
   getPaymentMethod,
   computeZoneDeliveryFee,
   inferHeavyShipping,
+  isValidIvorianPhone,
 } from '../../shared/catalog.js';
 import {
   apiFetch,
@@ -71,6 +74,9 @@ export function CartDrawer({
   );
   const [neighborhood, setNeighborhood] = React.useState('');
   const [addressDetails, setAddressDetails] = React.useState('');
+  const [customerLocation, setCustomerLocation] = React.useState(null);
+  const [locationBusy, setLocationBusy] = React.useState(false);
+  const [locationError, setLocationError] = React.useState('');
   const [deliverySlot, setDeliverySlot] = React.useState(DELIVERY_SLOTS[0].id);
 
   // Wave Côte d’Ivoire uniquement
@@ -119,8 +125,7 @@ export function CartDrawer({
   // ---------------------------------------------------------------------------
   React.useEffect(() => {
     if (!open || step === 'confirmed') return undefined;
-    const digits = String(customerPhone || '').replace(/\D/g, '');
-    if (digits.length < 8) return undefined;
+    if (!isValidIvorianPhone(customerPhone)) return undefined;
     const timer = setTimeout(() => {
       const itemsForReminder = cartItems
         .map((ci) => {
@@ -220,8 +225,43 @@ export function CartDrawer({
     }
   }
 
+  function handleUseMyLocation() {
+    setLocationError('');
+    if (!navigator.geolocation) {
+      setLocationError('La géolocalisation n’est pas disponible sur cet appareil. Vous pouvez saisir votre quartier manuellement.');
+      return;
+    }
+    setLocationBusy(true);
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        setCustomerLocation({ latitude: coords.latitude, longitude: coords.longitude });
+        setLocationBusy(false);
+      },
+      (error) => {
+        setLocationBusy(false);
+        setLocationError(error.code === error.PERMISSION_DENIED
+          ? 'Autorisez la localisation dans votre navigateur, ou indiquez votre quartier manuellement.'
+          : 'Position introuvable. Réessayez ou indiquez votre quartier manuellement.');
+      },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 }
+    );
+  }
+
   async function handleSubmitOrder(e) {
     e.preventDefault();
+    setSubmitError('');
+    if (!isValidIvorianPhone(customerPhone)) {
+      setSubmitError('Le numéro du destinataire doit être un mobile ivoirien valide à 10 chiffres (01, 05 ou 07).');
+      return;
+    }
+    if (!neighborhood.trim() && !customerLocation) {
+      setSubmitError('Utilisez « Partager ma position » ou indiquez votre quartier / gare.');
+      return;
+    }
+    if (waveSenderPhone && !isValidIvorianPhone(waveSenderPhone)) {
+      setSubmitError('Le numéro Wave émetteur doit être un mobile ivoirien valide à 10 chiffres (01, 05 ou 07).');
+      return;
+    }
     setSubmitting(true);
     setSubmitError('');
     try {
@@ -234,6 +274,8 @@ export function CartDrawer({
           cityZoneId,
           neighborhood,
           addressDetails,
+          latitude: customerLocation?.latitude,
+          longitude: customerLocation?.longitude,
           deliverySlot,
           paymentMethod: paymentMethodId,
           waveSenderPhone: waveSenderPhone.trim() || customerPhone.trim(),
@@ -584,14 +626,21 @@ export function CartDrawer({
                     <input
                       type="tel"
                       required
+                      inputMode="tel"
+                      autoComplete="tel-national"
+                      maxLength={20}
                       value={customerPhone}
                       onChange={(e) => {
                         setCustomerPhone(e.target.value);
                         if (!waveSenderPhone) setWaveSenderPhone(e.target.value);
                       }}
                       placeholder="07 00 00 00 00"
+                      aria-invalid={customerPhone.length > 0 && !isValidIvorianPhone(customerPhone)}
                       className="w-full px-3 py-2 rounded border border-[#888C8C] text-sm focus:outline-none focus:ring-2 focus:ring-[#007185]"
                     />
+                    {customerPhone.length > 0 && !isValidIvorianPhone(customerPhone) && (
+                      <p className="text-[11px] text-red-700 mt-1">Mobile ivoirien requis : 10 chiffres, préfixe 01, 05 ou 07 (ex. 07 08 09 10 11).</p>
+                    )}
                   </div>
                 </div>
 
@@ -643,17 +692,42 @@ export function CartDrawer({
                 <div className="grid sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-bold text-[#0F1111] mb-1">
-                      Quartier ou gare / localité *
+                      Localisation de livraison
                     </label>
+                    <div className="flex flex-wrap items-center gap-2 mb-2">
+                      <button
+                        type="button"
+                        onClick={handleUseMyLocation}
+                        disabled={locationBusy}
+                        className="inline-flex items-center gap-1.5 rounded-md border border-[#007185] px-3 py-2 text-xs font-bold text-[#007185] hover:bg-[#EAF6F7] disabled:opacity-60"
+                      >
+                        {locationBusy ? <LocateFixed className="w-4 h-4 animate-pulse" /> : <MapPin className="w-4 h-4" />}
+                        {locationBusy ? 'Localisation…' : customerLocation ? 'Actualiser ma position' : 'Partager ma position GPS'}
+                      </button>
+                      {customerLocation && (
+                        <a
+                          href={`https://www.google.com/maps?q=${customerLocation.latitude},${customerLocation.longitude}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-xs font-semibold text-[#007185] underline"
+                        >
+                          Vérifier sur Google Maps
+                        </a>
+                      )}
+                    </div>
+                    {customerLocation && (
+                      <p className="text-[11px] text-emerald-700 mb-2">✓ Position enregistrée pour aider le livreur. Votre navigateur peut demander l’autorisation GPS.</p>
+                    )}
+                    {locationError && <p className="text-[11px] text-amber-800 mb-2">{locationError}</p>}
                     <input
                       type="text"
-                      required
-                      minLength={2}
+                      maxLength={140}
                       value={neighborhood}
                       onChange={(e) => setNeighborhood(e.target.value)}
-                      placeholder="Ex: Lobia, Tazibouo, Gare d'Issia…"
+                      placeholder="Quartier, gare ou localité (facultatif si GPS partagé)"
                       className="w-full px-3 py-2 rounded border border-[#888C8C] text-sm focus:outline-none focus:ring-2 focus:ring-[#007185]"
                     />
+                    <p className="text-[11px] text-[#565959] mt-1">Choisissez quand même votre ville / zone ci-dessus pour calculer les frais de livraison. Le quartier manuel est facultatif si vous partagez votre position.</p>
                   </div>
                   <div>
                     <label className="block text-xs font-bold text-[#0F1111] mb-1">
@@ -778,11 +852,18 @@ export function CartDrawer({
                         <input
                           type="tel"
                           required
+                          inputMode="tel"
+                          autoComplete="tel-national"
+                          maxLength={20}
                           value={waveSenderPhone}
                           onChange={(e) => setWaveSenderPhone(e.target.value)}
                           placeholder="07 / 05 / 01 …"
+                          aria-invalid={waveSenderPhone.length > 0 && !isValidIvorianPhone(waveSenderPhone)}
                           className="w-full px-3 py-2 rounded border border-[#888C8C] text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#009EE3]"
                         />
+                        {waveSenderPhone.length > 0 && !isValidIvorianPhone(waveSenderPhone) && (
+                          <p className="text-[10px] text-red-700 mt-1">Numéro ivoirien à 10 chiffres requis.</p>
+                        )}
                       </div>
                       <div>
                         <label className="block text-[11px] font-bold text-[#0F1111] mb-1">
@@ -939,9 +1020,12 @@ export function CartDrawer({
 
               <div className="text-left text-xs space-y-1 bg-[#F7FAFA] p-3 rounded border border-[#EAEDED]">
                 <p>
-                  <strong>Destination :</strong> {confirmedData.order.cityZoneName} —{' '}
-                  {confirmedData.order.neighborhood}
+                  <strong>Destination :</strong> {confirmedData.order.cityZoneName}
+                  {confirmedData.order.neighborhood ? ` — ${confirmedData.order.neighborhood}` : ''}
                 </p>
+                {confirmedData.order.mapsUrl && (
+                  <p className="text-xs mt-1"><a className="text-[#007185] underline font-semibold" href={confirmedData.order.mapsUrl} target="_blank" rel="noopener noreferrer">Ouvrir la position dans Google Maps</a></p>
+                )}
                 <p>
                   <strong>{getPaymentMethod(confirmedData.order.paymentMethod).shortLabel} :</strong>{' '}
                   {confirmedData.order.waveTransactionRef ? (

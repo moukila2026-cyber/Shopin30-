@@ -280,6 +280,41 @@ test('2. Protection CSRF / Same-Origin et rejet des moyens de paiement inconnus'
     },
   });
   assert.equal(nonWaveRes.status, 400);
+
+  const invalidIvorianPhone = await reqJson('/api/orders', {
+    method: 'POST',
+    body: {
+      requestId: 'req_invalid_ci_phone',
+      customerName: 'Client Test',
+      customerPhone: '1234567890',
+      cityZoneId: 'daloa-commune',
+      neighborhood: 'Lobia',
+      deliverySlot: 'matin',
+      paymentMethod: 'wave',
+      waveSenderPhone: '0708091011',
+      waveTransactionRef: 'TWAVE1234',
+      items: [{ productId: 'ecouteurs-airpulse-pro', quantity: 1 }],
+    },
+  });
+  assert.equal(invalidIvorianPhone.status, 400, 'Un faux numéro mobile ne peut pas créer de commande');
+  assert.match(invalidIvorianPhone.data.error, /ivoirien|01, 05 ou 07/i);
+
+  const invalidWavePhone = await reqJson('/api/orders', {
+    method: 'POST',
+    body: {
+      requestId: 'req_invalid_wave_phone',
+      customerName: 'Client Test',
+      customerPhone: '0708091011',
+      cityZoneId: 'daloa-commune',
+      neighborhood: 'Lobia',
+      deliverySlot: 'matin',
+      paymentMethod: 'wave',
+      waveSenderPhone: '1234567890',
+      waveTransactionRef: 'TWAVE1234',
+      items: [{ productId: 'ecouteurs-airpulse-pro', quantity: 1 }],
+    },
+  });
+  assert.equal(invalidWavePhone.status, 400, 'Un faux numéro Wave ne peut pas créer de commande');
 });
 
 test('3. Commande Wave > 50 000 FCFA : livraison toujours facturée (pas de gratuité), référence + jeton QR de suivi en direct', async () => {
@@ -292,10 +327,12 @@ test('3. Commande Wave > 50 000 FCFA : livraison toujours facturée (pas de grat
   const orderPayload = {
     requestId: 'req_wave_qr_test_1001',
     customerName: 'Kouassi Aya',
-    customerPhone: '07 08 09 10 11',
+    customerPhone: '+225 07 08 09 10 11',
     cityZoneId: 'daloa-peripherie',
     neighborhood: 'Bribouo',
     addressDetails: 'Carrefour école',
+    latitude: 6.8772,
+    longitude: -6.4503,
     deliverySlot: 'matin',
     paymentMethod: 'wave',
     waveSenderPhone: '0708091011',
@@ -311,6 +348,9 @@ test('3. Commande Wave > 50 000 FCFA : livraison toujours facturée (pas de grat
   assert.match(order.reference, /^PKD-[A-Z0-9]{6}$/);
   assert.equal(order.paymentMethod, 'wave');
   assert.equal(order.waveTransactionRef, 'TWAVE987654');
+  assert.equal(order.latitude, 6.8772);
+  assert.equal(order.longitude, -6.4503);
+  assert.equal(order.mapsUrl, 'https://www.google.com/maps?q=6.8772,-6.4503');
   assert.ok(order.trackingToken && order.trackingToken.length === 32, 'Jeton QR généré');
 
   const expectedSubtotal = phoneProd.price; // 74 900

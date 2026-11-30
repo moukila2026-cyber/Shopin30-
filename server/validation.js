@@ -2,7 +2,7 @@
 // PÈRÔKADÔ — Validation stricte des entrées (Zod v4)
 // ==============================================================================
 import { z } from 'zod';
-import { CATEGORIES, DELIVERY_SLOTS, PAYMENT_METHOD_IDS } from '../shared/catalog.js';
+import { CATEGORIES, DELIVERY_SLOTS, PAYMENT_METHOD_IDS, isValidIvorianPhone } from '../shared/catalog.js';
 
 const validCategoryIds = CATEGORIES.filter((c) => c.id !== 'all').map((c) => c.id);
 const validSlotIds = DELIVERY_SLOTS.map((s) => s.id);
@@ -44,17 +44,15 @@ export const PlaceOrderSchema = z.object({
   customerPhone: z
     .string()
     .trim()
-    .min(8, 'Numéro de téléphone invalide.')
+    .min(8, 'Saisissez un numéro mobile ivoirien valide.')
     .max(25)
-    .refine((val) => val.replace(/\D/g, '').length >= 8, {
-      message: 'Numéro de téléphone invalide (minimum 8 chiffres).',
+    .refine(isValidIvorianPhone, {
+      message: 'Numéro invalide : utilisez un mobile ivoirien à 10 chiffres commençant par 01, 05 ou 07 (indicatif +225 accepté).',
     }),
   cityZoneId: z.string().trim().min(1).max(80),
-  neighborhood: z
-    .string()
-    .trim()
-    .min(2, 'Veuillez indiquer votre quartier ou localité précise.')
-    .max(140),
+  neighborhood: z.string().trim().max(140).optional().default(''),
+  latitude: z.number().min(-90).max(90).optional(),
+  longitude: z.number().min(-180).max(180).optional(),
   addressDetails: z.string().trim().max(300).optional().default(''),
   deliverySlot: z.string().refine((v) => validSlotIds.includes(v), {
     message: 'Créneau de livraison invalide.',
@@ -72,7 +70,10 @@ export const PlaceOrderSchema = z.object({
     .trim()
     .max(25)
     .optional()
-    .default(''),
+    .default('')
+    .refine((v) => !v || isValidIvorianPhone(v), {
+      message: 'Le numéro Wave doit être un mobile ivoirien valide à 10 chiffres (01, 05 ou 07).',
+    }),
   waveTransactionRef: z
     .string()
     .trim()
@@ -82,7 +83,10 @@ export const PlaceOrderSchema = z.object({
   customerNote: z.string().trim().max(500).optional().default(''),
   promoCode: z.string().trim().max(40).optional().default(''),
   items: z.array(OrderItemInputSchema).min(1, 'Votre panier est vide.').max(30),
-});
+}).refine(
+  (data) => data.neighborhood.length >= 2 || (Number.isFinite(data.latitude) && Number.isFinite(data.longitude)),
+  { message: 'Indiquez votre quartier ou partagez votre position GPS.', path: ['neighborhood'] }
+);
 
 export const TrackOrderSchema = z
   .object({
@@ -211,7 +215,9 @@ export const ReviewModerationSchema = z.object({
 });
 
 export const CartAbandonmentSchema = z.object({
-  customerPhone: z.string().trim().min(8).max(20),
+  customerPhone: z.string().trim().min(8).max(25).refine(isValidIvorianPhone, {
+    message: 'Numéro mobile ivoirien invalide (10 chiffres, préfixe 01, 05 ou 07).',
+  }),
   customerName: z.string().trim().max(60).optional().default(''),
   subtotal: z.coerce.number().int().min(0).max(100000000).optional().default(0),
   items: z
