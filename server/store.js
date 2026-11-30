@@ -295,9 +295,10 @@ export function clampCommissionBps(value) {
 }
 
 /**
- * Répartition d'un montant vendu : la plateforme garde la commission, le
- * vendeur reçoit le reste. L'arrondi se fait sur la commission afin que
- * commission + reversement = montant brut au franc près (jamais de perte).
+ * Ancien partage proportionnel d'un montant brut, conservé pour compatibilité
+ * et tests historiques. Le calcul des ventes partenaires utilise désormais
+ * computeMarketplacePrice / computeVendorPayoutSplit : la commission s'ajoute
+ * au prix partenaire, elle n'est pas prélevée sur ses gains.
  */
 export function computeCommissionSplit(grossAmount, commissionBps) {
   const gross = Math.max(0, Math.round(Number(grossAmount) || 0));
