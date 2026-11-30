@@ -373,7 +373,8 @@ export function LegalModal({ openTab, onClose, onSelectTab, whatsappNumber, onRe
               <ul className="list-disc pl-5 space-y-1.5">
                 <li>Nom et prénom du destinataire ;</li>
                 <li>Numéro de téléphone joignable pour la livraison et le suivi ;</li>
-                <li>Ville, quartier, point de repère et référence de transaction Mobile Money.</li>
+                <li>Ville, quartier, point de repère et référence de transaction Mobile Money ;</li>
+                <li>si vous appuyez sur « Partager ma position GPS », les coordonnées GPS exactes, uniquement pour aider à livrer la commande (elles ne sont pas demandées autrement).</li>
               </ul>
               <p>
                 <strong>Engagement zéro revente :</strong> Vos coordonnées ne sont{' '}
