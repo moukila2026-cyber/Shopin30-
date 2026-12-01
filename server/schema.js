@@ -85,6 +85,15 @@ CREATE TABLE IF NOT EXISTS promo_codes (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS customer_accounts (
+  id BIGSERIAL PRIMARY KEY,
+  google_sub TEXT NOT NULL UNIQUE,
+  email TEXT NOT NULL,
+  full_name TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE TABLE IF NOT EXISTS orders (
   id SERIAL PRIMARY KEY,
   reference TEXT NOT NULL UNIQUE,
@@ -111,6 +120,7 @@ CREATE TABLE IF NOT EXISTS orders (
   delivery_fee INTEGER NOT NULL DEFAULT 0 CHECK (delivery_fee >= 0),
   total INTEGER NOT NULL CHECK (total >= 0),
   items JSONB NOT NULL,
+  customer_id BIGINT REFERENCES customer_accounts(id) ON DELETE SET NULL,
   handled_by TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -124,8 +134,10 @@ ALTER TABLE orders ADD COLUMN IF NOT EXISTS wave_session_id TEXT NOT NULL DEFAUL
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS wave_checkout_url TEXT NOT NULL DEFAULT '';
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS latitude DOUBLE PRECISION;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS longitude DOUBLE PRECISION;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS customer_id BIGINT REFERENCES customer_accounts(id) ON DELETE SET NULL;
 
 CREATE INDEX IF NOT EXISTS idx_orders_status_created ON orders(status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_orders_customer_created ON orders(customer_id, created_at DESC);
 
 -- Avis clients réels : un avis n'est publié qu'après vérification manuelle en
 -- administration (statut 'approved'). Aucune note générée automatiquement.

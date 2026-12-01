@@ -19,14 +19,18 @@ import {
 import { BusinessError, DatabaseUnavailableError } from './store.js';
 import {
   clearSessionCookie,
+  clearCustomerSessionCookie,
   detectSafeImageMime,
   getEffectiveAdminPassword,
   isAdminConfigured,
   parseCookies,
   serializeSessionCookie,
+  serializeCustomerSessionCookie,
   signSessionToken,
+  signCustomerSessionToken,
   timingSafeEqualStr,
   verifySessionToken,
+  verifyCustomerSessionToken,
 } from './security.js';
 import {
   AdminLoginSchema,
@@ -55,6 +59,7 @@ import {
   PhotoLabelsUpdateSchema,
   PayoutStatusSchema,
 } from './validation.js';
+import { verifyGoogleIdToken } from './google-auth.js';
 import {
   createWaveCheckoutSession,
   dispatchOrderAlert,
@@ -127,7 +132,12 @@ function enforceSameOrigin(req, res, next) {
   }
 }
 
-export function createApp({ store, production = false, serveStatic = false } = {}) {
+export function createApp({
+  store,
+  production = false,
+  serveStatic = false,
+  googleTokenVerifier = verifyGoogleIdToken,
+} = {}) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
@@ -139,11 +149,12 @@ export function createApp({ store, production = false, serveStatic = false } = {
         ? {
             directives: {
               defaultSrc: ["'self'"],
-              scriptSrc: ["'self'"],
+              scriptSrc: ["'self'", 'https://accounts.google.com/gsi/client'],
               styleSrc: ["'self'", "'unsafe-inline'"],
-              imgSrc: ["'self'", 'data:', 'blob:'],
+              imgSrc: ["'self'", 'data:', 'blob:', 'https://*.googleusercontent.com'],
               fontSrc: ["'self'", 'data:'],
-              connectSrc: ["'self'"],
+              connectSrc: ["'self'", 'https://accounts.google.com', 'https://accounts.googleapis.com'],
+              frameSrc: ["'self'", 'https://accounts.google.com/gsi/'],
               objectSrc: ["'none'"],
               baseUri: ["'self'"],
               formAction: ["'self'"],
@@ -214,6 +225,14 @@ export function createApp({ store, production = false, serveStatic = false } = {
       error:
         'Trop de tentatives d’inscription ou de connexion vendeur. Réessayez dans quelques minutes.',
     },
+  });
+
+  const customerAuthLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: production ? 20 : 500,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    message: { error: 'Trop de tentatives de connexion Google. Réessayez dans quelques minutes.' },
   });
 
   const trackLimiter = rateLimit({
@@ -435,6 +454,60 @@ export function createApp({ store, production = false, serveStatic = false } = {
   }
 
   // ---------------------------------------------------------------------------
+  // AUTHENTIFICATION CLIENT GOOGLE (sessions isolées des accès staff/vendeur)
+  // ---------------------------------------------------------------------------
+  app.get('/api/customer/session', async (req, res, next) => {
+    try {
+      const customerToken = parseCookies(req.headers.cookie).pkd_customer;
+      const session = verifyCustomerSessionToken(customerToken);
+      if (!session) return res.json({ authenticated: false, customer: null });
+      const customer = await store.getCustomerById(session.customerId);
+      if (!customer) {
+        res.setHeader('Set-Cookie', clearCustomerSessionCookie(isSecureRequest(req, production)));
+        return res.json({ authenticated: false, customer: null });
+      }
+      return res.json({ authenticated: true, customer });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.post('/api/auth/google', customerAuthLimiter, async (req, res, next) => {
+    const googleClientId = String(process.env.GOOGLE_CLIENT_ID || '').trim();
+    if (!googleClientId) {
+      return res.status(503).json({ error: 'La connexion Google n’est pas encore configurée.', code: 'GOOGLE_AUTH_NOT_CONFIGURED' });
+    }
+    const credential = typeof req.body?.credential === 'string' ? req.body.credential : '';
+    if (!credential || credential.length > 10000) {
+      return res.status(400).json({ error: 'Identifiant Google manquant ou invalide.' });
+    }
+    let claims;
+    try {
+      claims = await googleTokenVerifier(credential, googleClientId);
+    } catch {
+      // Les erreurs de signature, d'audience, d'expiration ou de réseau ne
+      // révèlent aucun détail sur la vérification côté serveur.
+      return res.status(401).json({ error: 'La vérification Google a échoué. Réessayez.' });
+    }
+    if (!claims?.googleSub || !claims?.email || !claims?.fullName) {
+      return res.status(401).json({ error: 'Le compte Google n’a pas fourni les informations vérifiées requises.' });
+    }
+    try {
+      const customer = await store.upsertGoogleCustomer(claims);
+      const token = signCustomerSessionToken(customer);
+      res.setHeader('Set-Cookie', serializeCustomerSessionCookie(token, isSecureRequest(req, production)));
+      return res.json({ authenticated: true, customer });
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  app.post('/api/auth/logout', (req, res) => {
+    res.setHeader('Set-Cookie', clearCustomerSessionCookie(isSecureRequest(req, production)));
+    res.json({ authenticated: false });
+  });
+
+  // ---------------------------------------------------------------------------
   // ROUTES PUBLIQUES (/api/*)
   // ---------------------------------------------------------------------------
 
@@ -638,8 +711,9 @@ export function createApp({ store, production = false, serveStatic = false } = {
         }
       }
 
+      const customerSession = verifyCustomerSessionToken(parseCookies(req.headers.cookie).pkd_customer);
       const [result, settings] = await Promise.all([
-        store.placeOrder(payload),
+        store.placeOrder(payload, { customerId: customerSession?.customerId || null }),
         store.getSettings(),
       ]);
 

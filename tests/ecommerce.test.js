@@ -12,6 +12,7 @@ import { INITIAL_PRODUCTS } from '../shared/catalog.js';
 process.env.ADMIN_PASSWORD = 'TestAdminStrongPassword!2026';
 process.env.SESSION_SECRET = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
 process.env.WAVE_WEBHOOK_SECRET = 'whsec_test_wave_secret_2026';
+process.env.GOOGLE_CLIENT_ID = 'test-google-client-id.apps.googleusercontent.com';
 
 let store;
 let server;
@@ -20,7 +21,21 @@ let baseUrl;
 before(async () => {
   store = createStore(() => createDatabaseAdapter(''));
   await store.ensureReady();
-  const app = createApp({ store, production: false, serveStatic: false });
+  const app = createApp({
+    store,
+    production: false,
+    serveStatic: false,
+    googleTokenVerifier: async (credential, audience) => {
+      if (credential !== 'test-google-id-token' || audience !== process.env.GOOGLE_CLIENT_ID) {
+        throw new Error('Invalid test token');
+      }
+      return {
+        googleSub: 'google-sub-test-123',
+        email: 'client@example.com',
+        fullName: 'Awa Test',
+      };
+    },
+  });
   server = http.createServer(app);
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address();
@@ -32,10 +47,11 @@ after(async () => {
   if (store) await store.close();
 });
 
-async function reqJson(path, { method = 'GET', body, token, origin } = {}) {
+async function reqJson(path, { method = 'GET', body, token, origin, cookie } = {}) {
   const headers = {};
   if (token) headers.Authorization = `Bearer ${token}`;
   if (origin) headers.Origin = origin;
+  if (cookie) headers.Cookie = cookie;
   if (body !== undefined) {
     headers['Content-Type'] = 'application/json';
   }
@@ -47,6 +63,68 @@ async function reqJson(path, { method = 'GET', body, token, origin } = {}) {
   const data = await res.json().catch(() => ({}));
   return { status: res.status, headers: res.headers, data };
 }
+
+test('Google Sign-In vérifie le justificatif, ouvre une session client isolée et crée un profil idempotent', async () => {
+  const rejected = await reqJson('/api/auth/google', {
+    method: 'POST',
+    body: { credential: 'fake-google-id-token' },
+  });
+  assert.equal(rejected.status, 401);
+
+  const login = await reqJson('/api/auth/google', {
+    method: 'POST',
+    body: { credential: 'test-google-id-token' },
+  });
+  assert.equal(login.status, 200);
+  assert.equal(login.data.authenticated, true);
+  assert.equal(login.data.customer.email, 'client@example.com');
+  assert.equal(login.data.customer.name, 'Awa Test');
+  const setCookie = login.headers.get('set-cookie');
+  assert.match(setCookie, /pkd_customer=/);
+  assert.match(setCookie, /HttpOnly/);
+  assert.doesNotMatch(setCookie, /pkd_session=/, 'La session client ne remplace pas la session staff');
+  const customerCookie = setCookie.split(';')[0];
+
+  const session = await reqJson('/api/customer/session', { cookie: customerCookie });
+  assert.equal(session.status, 200);
+  assert.equal(session.data.authenticated, true);
+  assert.equal(session.data.customer.email, 'client@example.com');
+
+  const profileCount = await store.ensureReady().then((db) =>
+    db.query(`SELECT COUNT(*)::int AS count FROM customer_accounts WHERE google_sub = $1`, ['google-sub-test-123'])
+  );
+  assert.equal(profileCount.rows[0].count, 1, 'Un profil Google unique est enregistré');
+
+  const repeatedLogin = await reqJson('/api/auth/google', {
+    method: 'POST',
+    body: { credential: 'test-google-id-token' },
+  });
+  assert.equal(repeatedLogin.data.customer.id, login.data.customer.id, 'Le même compte Google retrouve le même profil');
+
+  const db = await store.ensureReady();
+  await db.query(
+    `INSERT INTO products (id, slug, name, category, price, stock, active)
+     VALUES ('google-auth-test-product', 'google-auth-test-product', 'Article test Google', 'maison', 1000, 2, TRUE)`
+  );
+  const order = await store.placeOrder({
+    requestId: 'google_auth_customer_order_01',
+    customerName: 'Awa Test',
+    customerPhone: '0708091011',
+    cityZoneId: 'daloa-commune',
+    neighborhood: 'Tazibouo',
+    deliverySlot: 'matin',
+    paymentMethod: 'wave',
+    waveSenderPhone: '0708091011',
+    waveTransactionRef: 'WV_GOOGLE_TEST',
+    items: [{ productId: 'google-auth-test-product', quantity: 1 }],
+  }, { customerId: login.data.customer.id });
+  const linkedOrder = await db.query('SELECT customer_id FROM orders WHERE reference = $1', [order.order.reference]);
+  assert.equal(Number(linkedOrder.rows[0].customer_id), login.data.customer.id, 'La commande est liée au compte authentifié');
+
+  const logout = await reqJson('/api/auth/logout', { method: 'POST' });
+  assert.equal(logout.status, 200);
+  assert.match(logout.headers.get('set-cookie') || '', /Max-Age=0/);
+});
 
 test('1. Catalogue & Grille tarifaire : Daloa Commune 1000 F, Périphérie 1500 F, Expédition 2000 F, aucune livraison gratuite', async () => {
   const health = await reqJson('/api/health');
