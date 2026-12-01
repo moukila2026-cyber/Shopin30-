@@ -1660,7 +1660,33 @@ export function createStore(adapterPromiseOrInstance) {
     return listPromoCodes();
   }
 
-  async function placeOrder(payload) {
+  async function upsertGoogleCustomer({ googleSub, email, fullName }) {
+    const db = await ensureReady();
+    const { rows } = await db.query(
+      `INSERT INTO customer_accounts (google_sub, email, full_name)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (google_sub) DO UPDATE SET
+         email = EXCLUDED.email,
+         full_name = EXCLUDED.full_name,
+         updated_at = NOW()
+       RETURNING id, email, full_name`,
+      [String(googleSub), String(email).toLowerCase(), String(fullName)]
+    );
+    const row = rows[0];
+    return { id: Number(row.id), email: row.email, name: row.full_name };
+  }
+
+  async function getCustomerById(customerId) {
+    const db = await ensureReady();
+    const { rows } = await db.query(
+      `SELECT id, email, full_name FROM customer_accounts WHERE id = $1 LIMIT 1`,
+      [customerId]
+    );
+    const row = rows[0];
+    return row ? { id: Number(row.id), email: row.email, name: row.full_name } : null;
+  }
+
+  async function placeOrder(payload, { customerId = null } = {}) {
     const db = await ensureReady();
     const settings = await getSettings();
     if (!settings.storeOpen) {
@@ -1888,8 +1914,8 @@ export function createStore(adapterPromiseOrInstance) {
           reference, request_id, status, customer_name, customer_phone, customer_phone_norm,
           city_zone_id, city_zone_name, neighborhood, address_details, latitude, longitude,
           delivery_slot, payment_method, wave_sender_phone, wave_transaction_ref, tracking_token,
-          customer_note, promo_code, subtotal, discount_amount, delivery_fee, total, items
-        ) VALUES ($1,$2,'pending',$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23::jsonb)
+          customer_note, promo_code, subtotal, discount_amount, delivery_fee, total, items, customer_id
+        ) VALUES ($1,$2,'pending',$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23::jsonb,$24)
         RETURNING *`,
         [
           reference,
@@ -1915,6 +1941,7 @@ export function createStore(adapterPromiseOrInstance) {
           deliveryFee,
           total,
           JSON.stringify(orderItems),
+          customerId ? Number(customerId) : null,
         ]
       );
 
@@ -3399,6 +3426,8 @@ export function createStore(adapterPromiseOrInstance) {
     upsertPromoCode,
     deletePromoCode,
     placeOrder,
+    upsertGoogleCustomer,
+    getCustomerById,
     listApprovedReviews,
     listReviewsForProduct,
     createReview,

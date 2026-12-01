@@ -185,6 +185,71 @@ export function clearSessionCookie(isSecure) {
   return parts.join('; ');
 }
 
+// Session client séparée des sessions admin/vendeur pour éviter toute confusion
+// de rôles et de privilèges.
+export function signCustomerSessionToken(payload) {
+  const secret = getSigningSecret();
+  if (!secret) throw new Error('SESSION_SECRET / ADMIN_PASSWORD non configuré.');
+  const now = Date.now();
+  const data = {
+    role: 'customer',
+    customerId: Number(payload.customerId ?? payload.id),
+    email: String(payload.email || '').slice(0, 254),
+    name: String(payload.name || '').slice(0, 100),
+    iat: now,
+    exp: now + SESSION_TTL_MS,
+    jti: crypto.randomBytes(12).toString('hex'),
+  };
+  const encoded = Buffer.from(JSON.stringify(data), 'utf8').toString('base64url');
+  const sig = crypto.createHmac('sha256', secret).update(encoded).digest('base64url');
+  return `${encoded}.${sig}`;
+}
+
+export function verifyCustomerSessionToken(token) {
+  if (!token || typeof token !== 'string') return null;
+  const secret = getSigningSecret();
+  if (!secret) return null;
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [encoded, sig] = parts;
+  const expectedSig = crypto.createHmac('sha256', secret).update(encoded).digest('base64url');
+  const provided = Buffer.from(sig);
+  const expected = Buffer.from(expectedSig);
+  if (provided.length !== expected.length || !crypto.timingSafeEqual(provided, expected)) return null;
+  try {
+    const data = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8'));
+    if (
+      data?.role !== 'customer' ||
+      !Number.isSafeInteger(data.customerId) ||
+      data.customerId <= 0 ||
+      typeof data.exp !== 'number' ||
+      Date.now() > data.exp
+    ) return null;
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+export function serializeCustomerSessionCookie(token, isSecure) {
+  const maxAge = Math.floor(SESSION_TTL_MS / 1000);
+  const parts = [
+    `pkd_customer=${encodeURIComponent(token)}`,
+    'Path=/',
+    'HttpOnly',
+    'SameSite=Lax',
+    `Max-Age=${maxAge}`,
+  ];
+  if (isSecure) parts.push('Secure');
+  return parts.join('; ');
+}
+
+export function clearCustomerSessionCookie(isSecure) {
+  const parts = ['pkd_customer=', 'Path=/', 'HttpOnly', 'SameSite=Lax', 'Max-Age=0'];
+  if (isSecure) parts.push('Secure');
+  return parts.join('; ');
+}
+
 // Validation d'en-tête image binaire (anti-upload malveillant / XSS via SVG déguisé)
 export function detectSafeImageMime(buffer) {
   if (!Buffer.isBuffer(buffer) || buffer.length < 12) return null;

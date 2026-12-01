@@ -367,11 +367,12 @@ export function LegalModal({ openTab, onClose, onSelectTab, whatsappNumber, onRe
                   Loi ivoirienne n°2013-450 du 19 juin 2013 relative à la protection des données à
                   caractère personnel
                 </strong>{' '}
-                (supervisée par l’<strong>ARTCI</strong>), Pèrôkadô ne collecte que les informations
-                strictement indispensables au traitement et à la livraison de vos commandes :
+                (supervisée par l’<strong>ARTCI</strong>), Pèrôkadô collecte les informations nécessaires
+                au traitement et à la livraison de vos commandes ainsi qu’à la connexion Google si vous la choisissez :
               </p>
               <ul className="list-disc pl-5 space-y-1.5">
-                <li>Nom et prénom du destinataire ;</li>
+                <li>Nom et prénom du destinataire, avec le nom du compte Google si vous choisissez cette connexion ;</li>
+                <li>Adresse e-mail Google et identifiant technique du compte, pour créer et sécuriser votre session client et relier vos commandes à ce compte lorsque vous choisissez la connexion Google ;</li>
                 <li>Numéro de téléphone joignable pour la livraison et le suivi ;</li>
                 <li>Ville, quartier, point de repère et référence de transaction Mobile Money ;</li>
                 <li>si vous appuyez sur « Partager ma position GPS », les coordonnées GPS exactes, uniquement pour aider à livrer la commande (elles ne sont pas demandées autrement).</li>
