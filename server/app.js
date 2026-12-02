@@ -15,6 +15,8 @@ import {
   PAYMENT_METHODS,
   BRAND,
   getPaymentMethod,
+  isValidIvorianPhone,
+  isValidWaveTransactionReference,
 } from '../shared/catalog.js';
 import { BusinessError, DatabaseUnavailableError } from './store.js';
 import {
@@ -695,17 +697,16 @@ export function createApp({
       const method = getPaymentMethod(payload.paymentMethod);
       // En mode direct, la référence Wave doit être vérifiée avant expédition.
       if (!waveApiActive) {
-        const digits = String(payload.waveSenderPhone || '').replace(/\D/g, '');
-        if (digits.length < 8) {
+        if (!isValidIvorianPhone(payload.waveSenderPhone)) {
           throw new BusinessError(
-            `Veuillez indiquer le numéro ${method.shortLabel} utilisé pour le paiement (minimum 8 chiffres).`,
+            `Veuillez indiquer un numéro mobile ivoirien valide pour le paiement ${method.shortLabel} (10 chiffres, préfixe 01, 05 ou 07).`,
             400,
             'PAYMENT_PHONE_REQUIRED'
           );
         }
-        if (String(payload.waveTransactionRef || '').trim().length < 4) {
+        if (!isValidWaveTransactionReference(payload.waveTransactionRef)) {
           throw new BusinessError(
-            `Veuillez saisir la référence de transaction reçue après votre paiement ${method.shortLabel}.`,
+            `Veuillez saisir une référence Wave valide (6 à 80 lettres/chiffres, sans espaces) après votre paiement ${method.shortLabel}.`,
             400,
             'PAYMENT_REF_REQUIRED'
           );

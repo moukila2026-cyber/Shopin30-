@@ -29,6 +29,7 @@ import {
   computeZoneDeliveryFee,
   inferHeavyShipping,
   isValidIvorianPhone,
+  isValidWaveTransactionReference,
 } from '../../shared/catalog.js';
 import {
   apiFetch,
@@ -200,6 +201,25 @@ export function CartDrawer({
     zones[0] || { id: 'daloa-commune', fee: 1000, shortName: 'Daloa Commune' };
   const deliveryFee = computeZoneDeliveryFee(selectedZone, { hasHeavyItem, neighborhood });
   const grandTotal = netSubtotal + deliveryFee;
+  const automaticWaveCheckout = settings?.waveAutoCheckout === true;
+  const hasValidDeliveryLocation = neighborhood.trim().length >= 2 || (
+    Number.isFinite(customerLocation?.latitude) && Number.isFinite(customerLocation?.longitude)
+  );
+  const orderBlockers = [];
+  if (detailedItems.length === 0 || grandTotal <= 0) orderBlockers.push('un panier avec des articles');
+  if (customerName.trim().length < 2) orderBlockers.push('un nom complet');
+  if (!isValidIvorianPhone(customerPhone)) orderBlockers.push('un téléphone ivoirien valide');
+  if (!zones.some((zone) => zone.id === cityZoneId)) orderBlockers.push('une zone de livraison');
+  if (!hasValidDeliveryLocation) orderBlockers.push('un quartier ou une position GPS');
+  if (!DELIVERY_SLOTS.some((slot) => slot.id === deliverySlot)) orderBlockers.push('un créneau de livraison');
+  if (!PAYMENT_METHODS.some((method) => method.id === paymentMethodId)) orderBlockers.push('un moyen de paiement');
+  if (useDifferentWavePhone && !isValidIvorianPhone(waveSenderPhone)) {
+    orderBlockers.push('un numéro Wave émetteur valide');
+  }
+  if (!automaticWaveCheckout && !isValidWaveTransactionReference(waveTransactionRef)) {
+    orderBlockers.push('une référence de transaction Wave valide');
+  }
+  const canSubmitOrder = !submitting && orderBlockers.length === 0;
 
   const waveMerchantNumber = BRAND.defaultWavePhone;
   const shippingDisclaimer = settings?.shippingDisclaimer || BRAND.shippingDisclaimer;
@@ -248,6 +268,10 @@ export function CartDrawer({
   async function handleSubmitOrder(e) {
     e.preventDefault();
     setSubmitError('');
+    if (orderBlockers.length > 0) {
+      setSubmitError(`Complétez correctement les champs requis : ${orderBlockers.join(', ')}.`);
+      return;
+    }
     if (!isValidIvorianPhone(customerPhone)) {
       setSubmitError('Le numéro du destinataire doit être un mobile ivoirien valide à 10 chiffres (01, 05 ou 07).');
       return;
@@ -855,23 +879,40 @@ export function CartDrawer({
                       </a>
                     </div>
 
-                    <div>
-                      <label className="block text-[11px] font-bold text-[#0F1111] mb-1">
-                        Référence / ID de la transaction Wave *
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        minLength={4}
-                        value={waveTransactionRef}
-                        onChange={(e) => setWaveTransactionRef(e.target.value.toUpperCase())}
-                        placeholder="À saisir après le paiement, ex. T7K9P2M4…"
-                        className="w-full px-3 py-2 rounded border border-[#888C8C] text-xs sm:text-sm font-bold uppercase focus:outline-none focus:ring-2 focus:ring-[#009EE3]"
-                      />
-                      <p className="text-[10px] text-[#565959] mt-1">
-                        Nous vérifierons manuellement le paiement avant le traitement de la commande.
+                    {!automaticWaveCheckout ? (
+                      <div>
+                        <label className="block text-[11px] font-bold text-[#0F1111] mb-1">
+                          Référence / ID de la transaction Wave *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          minLength={6}
+                          maxLength={80}
+                          pattern="[A-Za-z0-9][A-Za-z0-9._/-]{5,79}"
+                          title="Saisissez la référence figurant sur le reçu Wave : 6 à 80 caractères, lettres et chiffres (les signes . _ / - sont acceptés, sans espaces)."
+                          autoCapitalize="characters"
+                          spellCheck={false}
+                          value={waveTransactionRef}
+                          onChange={(e) => setWaveTransactionRef(e.target.value.toUpperCase())}
+                          placeholder="Ex. T7K9P2M4"
+                          aria-invalid={waveTransactionRef.length > 0 && !isValidWaveTransactionReference(waveTransactionRef)}
+                          className="w-full px-3 py-2 rounded border border-[#888C8C] text-xs sm:text-sm font-bold uppercase focus:outline-none focus:ring-2 focus:ring-[#009EE3]"
+                        />
+                        {!isValidWaveTransactionReference(waveTransactionRef) && (
+                          <p className="text-[10px] text-red-700 mt-1">
+                            Saisissez la référence du reçu Wave : 6 caractères minimum, sans espaces.
+                          </p>
+                        )}
+                        <p className="text-[10px] text-[#565959] mt-1">
+                          La référence est contrôlée manuellement avant le traitement. Une référence au bon format ne prouve pas, à elle seule, que le paiement a été reçu.
+                        </p>
+                      </div>
+                    ) : (
+                      <p className="rounded border border-[#B3E5FC] bg-white p-2 text-[11px] text-[#053B54]">
+                        Le paiement Wave sécurisé s’ouvrira après validation de vos coordonnées; aucune référence préalable n’est nécessaire.
                       </p>
-                    </div>
+                    )}
                     <label className="inline-flex items-center gap-2 text-[11px] text-[#0F1111] cursor-pointer">
                       <input
                         type="checkbox"
@@ -944,16 +985,25 @@ export function CartDrawer({
                 </div>
               </div>
 
+              {!canSubmitOrder && !submitting && (
+                <p role="status" className="text-[11px] text-[#8A4B00] bg-[#FFF7E6] border border-[#F5D3B3] rounded-md p-2">
+                  Le bouton reste bloqué. À compléter ou corriger : {orderBlockers.join(', ')}.
+                </p>
+              )}
+
               <button
                 type="submit"
-                disabled={submitting}
-                className="w-full py-2.5 px-5 rounded-full bg-[#FFD814] hover:bg-[#F7CA00] border border-[#FCD200] disabled:opacity-60 text-[#0F1111] font-bold text-sm shadow-2xs transition cursor-pointer inline-flex items-center justify-center gap-2"
+                disabled={!canSubmitOrder}
+                aria-disabled={!canSubmitOrder}
+                className="w-full py-2.5 px-5 rounded-full bg-[#FFD814] hover:bg-[#F7CA00] border border-[#FCD200] disabled:bg-[#E7E9EC] disabled:border-[#ADB1B8] disabled:text-[#565959] disabled:opacity-80 disabled:cursor-not-allowed text-[#0F1111] font-bold text-sm shadow-2xs transition cursor-pointer inline-flex items-center justify-center gap-2"
               >
                 <QrCode className="w-4 h-4" />
                 <span>
                   {submitting
                     ? 'Validation & création du Code QR…'
-                    : 'J’ai payé — confirmer ma commande'}
+                    : automaticWaveCheckout
+                      ? 'Continuer vers le paiement Wave'
+                      : 'J’ai payé — confirmer ma commande'}
                 </span>
               </button>
             </div>

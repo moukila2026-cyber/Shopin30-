@@ -2,7 +2,13 @@
 // PÈRÔKADÔ — Validation stricte des entrées (Zod v4)
 // ==============================================================================
 import { z } from 'zod';
-import { CATEGORIES, DELIVERY_SLOTS, PAYMENT_METHOD_IDS, isValidIvorianPhone } from '../shared/catalog.js';
+import {
+  CATEGORIES,
+  DELIVERY_SLOTS,
+  PAYMENT_METHOD_IDS,
+  isValidIvorianPhone,
+  isValidWaveTransactionReference,
+} from '../shared/catalog.js';
 
 const validCategoryIds = CATEGORIES.filter((c) => c.id !== 'all').map((c) => c.id);
 const validSlotIds = DELIVERY_SLOTS.map((s) => s.id);
@@ -79,7 +85,10 @@ export const PlaceOrderSchema = z.object({
     .trim()
     .max(80)
     .optional()
-    .default(''),
+    .default('')
+    .refine((v) => !v || isValidWaveTransactionReference(v), {
+      message: 'La référence Wave doit contenir 6 à 80 lettres/chiffres (espaces non admis; . _ / - autorisés).',
+    }),
   customerNote: z.string().trim().max(500).optional().default(''),
   promoCode: z.string().trim().max(40).optional().default(''),
   items: z.array(OrderItemInputSchema).min(1, 'Votre panier est vide.').max(30),

@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { createDatabaseAdapter, createStore } from '../server/store.js';
 import { createApp } from '../server/app.js';
-import { INITIAL_PRODUCTS } from '../shared/catalog.js';
+import { INITIAL_PRODUCTS, isValidWaveTransactionReference } from '../shared/catalog.js';
 
 process.env.ADMIN_PASSWORD = 'TestAdminStrongPassword!2026';
 process.env.SESSION_SECRET = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
@@ -75,7 +75,17 @@ test('Le checkout invité et les pages légales n’exigent pas de connexion Goo
   assert.match(terms, /Commande sans compte/);
   assert.match(terms, /www\.perokado\.com/);
   assert.match(checkout, /Aucune connexion Google ni aucun mot de passe requis/);
+  assert.match(checkout, /disabled=\{!canSubmitOrder\}/);
+  assert.match(checkout, /une référence de transaction Wave valide/);
   assert.doesNotMatch(checkout, /accounts\.google\.com\/gsi\/client|fenêtre de connexion Google ne peut pas être chargée/);
+});
+
+test('Une référence Wave doit avoir une forme plausible, sans espace et avec une longueur valide', () => {
+  assert.equal(isValidWaveTransactionReference('T7K9P2M4'), true);
+  assert.equal(isValidWaveTransactionReference('WV_TXN-2026/001'), true);
+  assert.equal(isValidWaveTransactionReference('ABC12'), false);
+  assert.equal(isValidWaveTransactionReference('ABC 1234'), false);
+  assert.equal(isValidWaveTransactionReference(''), false);
 });
 
 test('Le compte marchand Wave reste unique et les étapes de paiement sont publiées', async () => {
@@ -460,6 +470,49 @@ test('2. Protection CSRF / Same-Origin et rejet des moyens de paiement inconnus'
     },
   });
   assert.equal(invalidWavePhone.status, 400, 'Un faux numéro Wave ne peut pas créer de commande');
+
+  const originalWaveApiKey = process.env.WAVE_API_KEY;
+  delete process.env.WAVE_API_KEY;
+  try {
+    const missingReference = await reqJson('/api/orders', {
+      method: 'POST',
+      body: {
+        requestId: 'req_missing_wave_ref',
+        customerName: 'Client Test',
+        customerPhone: '0708091011',
+        cityZoneId: 'daloa-commune',
+        neighborhood: 'Lobia',
+        deliverySlot: 'matin',
+        paymentMethod: 'wave',
+        waveSenderPhone: '0708091011',
+        waveTransactionRef: '',
+        items: [{ productId: 'ecouteurs-airpulse-pro', quantity: 1 }],
+      },
+    });
+    assert.equal(missingReference.status, 400);
+    assert.equal(missingReference.data.code, 'PAYMENT_REF_REQUIRED');
+
+    const malformedReference = await reqJson('/api/orders', {
+      method: 'POST',
+      body: {
+        requestId: 'req_malformed_wave_ref',
+        customerName: 'Client Test',
+        customerPhone: '0708091011',
+        cityZoneId: 'daloa-commune',
+        neighborhood: 'Lobia',
+        deliverySlot: 'matin',
+        paymentMethod: 'wave',
+        waveSenderPhone: '0708091011',
+        waveTransactionRef: 'ABC 123',
+        items: [{ productId: 'ecouteurs-airpulse-pro', quantity: 1 }],
+      },
+    });
+    assert.equal(malformedReference.status, 400);
+    assert.equal(malformedReference.data.code, 'VALIDATION_ERROR');
+  } finally {
+    if (originalWaveApiKey === undefined) delete process.env.WAVE_API_KEY;
+    else process.env.WAVE_API_KEY = originalWaveApiKey;
+  }
 });
 
 test('3. Commande Wave > 50 000 FCFA : livraison toujours facturée (pas de gratuité), référence + jeton QR de suivi en direct', async () => {
