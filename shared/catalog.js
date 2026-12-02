@@ -6847,6 +6847,15 @@ export function isValidIvorianPhone(raw) {
   return /^0[157]\d{8}$/.test(national);
 }
 
+/**
+ * Vérifie la forme d'une référence de transaction Wave saisie par le client.
+ * Cela ne prouve pas que la transaction existe ni que les fonds sont reçus.
+ */
+export function isValidWaveTransactionReference(raw) {
+  const reference = String(raw || '').trim();
+  return /^[A-Z0-9][A-Z0-9._/-]{5,79}$/i.test(reference);
+}
+
 export function formatPhoneDisplay(raw) {
   const norm = normalizeIvorianPhone(raw);
   if (norm.length === 13 && norm.startsWith('225')) {
