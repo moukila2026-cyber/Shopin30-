@@ -315,6 +315,11 @@ export function Footer({
                   Suivre mon colis en direct (Code QR)
                 </button>
               </li>
+              <li>
+                <a href="/paiement.html" className="text-[#FF9900] hover:underline font-bold">
+                  Comment commander et payer par Wave
+                </a>
+              </li>
               <li>Siège : Daloa, Haut-Sassandra (CI)</li>
               <li>Ouvert : Lun – Sam (08h00 – 19h30)</li>
               <li>

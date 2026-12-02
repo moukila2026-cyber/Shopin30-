@@ -12,7 +12,6 @@ import {
   Check,
   AlertCircle,
   ArrowLeft,
-  Smartphone,
   QrCode,
   Download,
   ExternalLink,
@@ -114,6 +113,7 @@ export function CartDrawer({
   // Wave Côte d’Ivoire uniquement
   const [paymentMethodId, setPaymentMethodId] = React.useState('wave');
   const [waveSenderPhone, setWaveSenderPhone] = React.useState('');
+  const [useDifferentWavePhone, setUseDifferentWavePhone] = React.useState(false);
   const [waveTransactionRef, setWaveTransactionRef] = React.useState('');
   const [customerNote, setCustomerNote] = React.useState('');
 
@@ -310,9 +310,7 @@ export function CartDrawer({
   const deliveryFee = computeZoneDeliveryFee(selectedZone, { hasHeavyItem, neighborhood });
   const grandTotal = netSubtotal + deliveryFee;
 
-  const waveMerchantNumber = settings?.wavePhone || BRAND.defaultWavePhone;
-  const wavePaymentUrl = settings?.wavePaymentUrl || '';
-  const waveAutoCheckout = Boolean(settings?.waveAutoCheckout);
+  const waveMerchantNumber = BRAND.defaultWavePhone;
   const shippingDisclaimer = settings?.shippingDisclaimer || BRAND.shippingDisclaimer;
 
   async function handleApplyPromo(e) {
@@ -367,7 +365,7 @@ export function CartDrawer({
       setSubmitError('Utilisez « Partager ma position » ou indiquez votre quartier / gare.');
       return;
     }
-    if (waveSenderPhone && !isValidIvorianPhone(waveSenderPhone)) {
+    if (useDifferentWavePhone && !isValidIvorianPhone(waveSenderPhone)) {
       setSubmitError('Le numéro Wave émetteur doit être un mobile ivoirien valide à 10 chiffres (01, 05 ou 07).');
       return;
     }
@@ -387,7 +385,7 @@ export function CartDrawer({
           longitude: customerLocation?.longitude,
           deliverySlot,
           paymentMethod: paymentMethodId,
-          waveSenderPhone: waveSenderPhone.trim() || customerPhone.trim(),
+          waveSenderPhone: useDifferentWavePhone ? waveSenderPhone.trim() : customerPhone.trim(),
           waveTransactionRef: waveTransactionRef.trim(),
           customerNote,
           promoCode: appliedPromo?.code || '',
@@ -952,9 +950,17 @@ export function CartDrawer({
                             Envoyez exactement <strong>{formatFcfa(grandTotal)}</strong> au numéro{' '}
                             <strong>{getPaymentMethod(paymentMethodId).shortLabel}</strong> Pèrôkadô :
                           </span>
-                          <strong className="text-base font-extrabold text-[#053B54] tracking-wide">
+                          <button
+                            type="button"
+                            onClick={copyWaveNumber}
+                            className="block text-base font-extrabold text-[#053B54] tracking-wide underline decoration-dotted underline-offset-2 cursor-pointer"
+                            aria-label={`Copier le numéro Wave Pèrôkadô ${waveMerchantNumber}`}
+                          >
                             {waveMerchantNumber}
-                          </strong>
+                          </button>
+                          <span className="block text-[10px] text-[#565959] mt-0.5" aria-live="polite">
+                            {copiedWave ? 'Numéro copié !' : 'Touchez le numéro pour le copier'}
+                          </span>
                         </div>
                         <button
                           type="button"
@@ -966,24 +972,48 @@ export function CartDrawer({
                         </button>
                       </div>
 
-                      {paymentMethodId === 'wave' && wavePaymentUrl && (
-                        <a
-                          href={wavePaymentUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded bg-[#009EE3] hover:bg-[#0086C3] text-white font-bold text-xs"
-                        >
-                          <Smartphone className="w-3.5 h-3.5" />
-                          <span>Ouvrir le lien de paiement Wave direct</span>
-                          <ExternalLink className="w-3 h-3" />
-                        </a>
-                      )}
+                      <a
+                        href="/paiement.html"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded border border-[#009EE3] text-[#053B54] hover:bg-white font-bold text-xs"
+                      >
+                        <Info className="w-3.5 h-3.5" />
+                        <span>Voir les étapes de paiement Wave</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
                     </div>
 
-                    <div className="grid sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block text-[11px] font-bold text-[#0F1111] mb-1">
+                        Référence / ID de la transaction Wave *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        minLength={4}
+                        value={waveTransactionRef}
+                        onChange={(e) => setWaveTransactionRef(e.target.value.toUpperCase())}
+                        placeholder="À saisir après le paiement, ex. T7K9P2M4…"
+                        className="w-full px-3 py-2 rounded border border-[#888C8C] text-xs sm:text-sm font-bold uppercase focus:outline-none focus:ring-2 focus:ring-[#009EE3]"
+                      />
+                      <p className="text-[10px] text-[#565959] mt-1">
+                        Nous vérifierons manuellement le paiement avant le traitement de la commande.
+                      </p>
+                    </div>
+                    <label className="inline-flex items-center gap-2 text-[11px] text-[#0F1111] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={useDifferentWavePhone}
+                        onChange={(e) => setUseDifferentWavePhone(e.target.checked)}
+                        className="accent-[#009EE3]"
+                      />
+                      <span>J’ai payé depuis un autre numéro Wave que celui du destinataire</span>
+                    </label>
+                    {useDifferentWavePhone && (
                       <div>
                         <label className="block text-[11px] font-bold text-[#0F1111] mb-1">
-                          Votre n° {getPaymentMethod(paymentMethodId).shortLabel} émetteur *
+                          Numéro Wave utilisé pour le paiement *
                         </label>
                         <input
                           type="tel"
@@ -1001,21 +1031,7 @@ export function CartDrawer({
                           <p className="text-[10px] text-red-700 mt-1">Numéro ivoirien à 10 chiffres requis.</p>
                         )}
                       </div>
-                      <div>
-                        <label className="block text-[11px] font-bold text-[#0F1111] mb-1">
-                          ID / Référence de transaction *
-                        </label>
-                        <input
-                          type="text"
-                          required
-                          minLength={4}
-                          value={waveTransactionRef}
-                          onChange={(e) => setWaveTransactionRef(e.target.value.toUpperCase())}
-                          placeholder="Ex: T7K9P2M4…"
-                          className="w-full px-3 py-2 rounded border border-[#888C8C] text-xs sm:text-sm font-bold uppercase focus:outline-none focus:ring-2 focus:ring-[#009EE3]"
-                        />
-                      </div>
-                    </div>
+                    )}
                   </>
                 )}
 
@@ -1066,7 +1082,7 @@ export function CartDrawer({
                 <span>
                   {submitting
                     ? 'Validation & création du Code QR…'
-                    : 'Acheter et obtenir ma Référence + Code QR'}
+                    : 'J’ai payé — confirmer ma commande'}
                 </span>
               </button>
             </div>

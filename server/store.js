@@ -486,8 +486,8 @@ export function createStore(adapterPromiseOrInstance) {
         const envWa = normalizeIvorianPhone(process.env.WHATSAPP_NUMBER || BRAND.defaultWhatsapp);
         const defaultSettings = {
           whatsappNumber: envWa || BRAND.defaultWhatsapp,
-          wavePhone: process.env.WAVE_PHONE || BRAND.defaultWavePhone,
-          wavePaymentUrl: process.env.WAVE_PAYMENT_URL || BRAND.defaultWavePaymentUrl,
+          wavePhone: BRAND.defaultWavePhone,
+          wavePaymentUrl: '',
           shippingDisclaimer: BRAND.shippingDisclaimer,
           announcementBanner:
             'Livraison Daloa Commune 1 000 F · Périphérie 1 500 F · Expédition dès 2 000 F · Paiement Wave Côte d’Ivoire uniquement · Suivi QR',
@@ -1265,11 +1265,11 @@ export function createStore(adapterPromiseOrInstance) {
 
     return {
       whatsappNumber: stored.whatsappNumber || envWa || BRAND.defaultWhatsapp,
-      wavePhone: stored.wavePhone || process.env.WAVE_PHONE || BRAND.defaultWavePhone,
-      wavePaymentUrl:
-        typeof stored.wavePaymentUrl === 'string'
-          ? stored.wavePaymentUrl
-          : process.env.WAVE_PAYMENT_URL || BRAND.defaultWavePaymentUrl,
+      // Le compte marchand qui reçoit les paiements clients est fixe et unique.
+      // Les anciennes valeurs de réglages / variables d’environnement ne peuvent
+      // pas remplacer le numéro confirmé par le propriétaire.
+      wavePhone: BRAND.defaultWavePhone,
+      wavePaymentUrl: '',
       shippingDisclaimer:
         typeof stored.shippingDisclaimer === 'string' && stored.shippingDisclaimer.trim()
           ? stored.shippingDisclaimer
@@ -1294,6 +1294,9 @@ export function createStore(adapterPromiseOrInstance) {
       ...current,
       ...patch,
       freeShippingThreshold: 0,
+      // Verrouille le seul compte Wave autorisé à recevoir les paiements clients.
+      wavePhone: BRAND.defaultWavePhone,
+      wavePaymentUrl: '',
       whatsappNumber: normalizeIvorianPhone(patch.whatsappNumber || current.whatsappNumber),
       marketplaceEnabled: patch.marketplaceEnabled !== undefined ? patch.marketplaceEnabled !== false : current.marketplaceEnabled,
       marketplaceAutoApproveVendors:
