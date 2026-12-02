@@ -19,7 +19,6 @@ import {
   Lock,
   LocateFixed,
   MapPin,
-  LogOut,
 } from 'lucide-react';
 import {
   formatFcfa,
@@ -45,32 +44,6 @@ function makeRequestId() {
   return 'req_' + Date.now() + '_' + Math.random().toString(36).slice(2, 10);
 }
 
-const GOOGLE_CLIENT_ID = String(import.meta.env.VITE_GOOGLE_CLIENT_ID || '').trim();
-let googleIdentityScriptPromise;
-
-function loadGoogleIdentityScript() {
-  if (window.google?.accounts?.id) return Promise.resolve();
-  if (!googleIdentityScriptPromise) {
-    googleIdentityScriptPromise = new Promise((resolve, reject) => {
-      const existing = document.querySelector('script[data-google-identity]');
-      if (existing) {
-        existing.addEventListener('load', resolve, { once: true });
-        existing.addEventListener('error', reject, { once: true });
-        return;
-      }
-      const script = document.createElement('script');
-      script.src = 'https://accounts.google.com/gsi/client';
-      script.async = true;
-      script.defer = true;
-      script.dataset.googleIdentity = 'true';
-      script.onload = resolve;
-      script.onerror = () => reject(new Error('Impossible de charger la connexion Google.'));
-      document.head.appendChild(script);
-    });
-  }
-  return googleIdentityScriptPromise;
-}
-
 export function CartDrawer({
   open,
   initialStep = 'cart',
@@ -94,11 +67,6 @@ export function CartDrawer({
 
   const zones = settings?.deliveryZones || [];
   const [customerName, setCustomerName] = React.useState('');
-  const [googleCustomer, setGoogleCustomer] = React.useState(null);
-  const [googleAuthBusy, setGoogleAuthBusy] = React.useState(false);
-  const [googleAuthError, setGoogleAuthError] = React.useState('');
-  const googleButtonRef = React.useRef(null);
-  const googleCallbackRef = React.useRef(null);
   const [customerPhone, setCustomerPhone] = React.useState('');
   const [cityZoneId, setCityZoneId] = React.useState(
     selectedZoneId || zones[0]?.id || 'daloa-commune'
@@ -148,83 +116,6 @@ export function CartDrawer({
       setSubmitError('');
     }
   }, [open, initialStep]);
-
-  React.useEffect(() => {
-    if (!open) return undefined;
-    let active = true;
-    apiFetch('/api/customer/session')
-      .then((result) => {
-        if (!active || !result.authenticated || !result.customer) return;
-        setGoogleCustomer(result.customer);
-        setCustomerName((current) => current.trim() ? current : result.customer.name);
-      })
-      .catch(() => {});
-    return () => { active = false; };
-  }, [open]);
-
-  googleCallbackRef.current = async (response) => {
-    if (!response?.credential) {
-      setGoogleAuthError('Google n’a pas retourné de justificatif de connexion.');
-      return;
-    }
-    setGoogleAuthBusy(true);
-    setGoogleAuthError('');
-    try {
-      const result = await apiFetch('/api/auth/google', {
-        method: 'POST',
-        body: { credential: response.credential },
-      });
-      setGoogleCustomer(result.customer);
-      setCustomerName(result.customer.name);
-    } catch (err) {
-      setGoogleAuthError(err.message || 'Connexion Google impossible. Réessayez.');
-    } finally {
-      setGoogleAuthBusy(false);
-    }
-  };
-
-  React.useEffect(() => {
-    if (!open || step !== 'checkout' || googleCustomer || !GOOGLE_CLIENT_ID) return undefined;
-    let active = true;
-    loadGoogleIdentityScript()
-      .then(() => {
-        if (!active || !googleButtonRef.current || !window.google?.accounts?.id) return;
-        googleButtonRef.current.replaceChildren();
-        window.google.accounts.id.initialize({
-          client_id: GOOGLE_CLIENT_ID,
-          callback: (response) => googleCallbackRef.current?.(response),
-          ux_mode: 'popup',
-          auto_select: false,
-        });
-        window.google.accounts.id.renderButton(googleButtonRef.current, {
-          type: 'standard',
-          theme: 'outline',
-          size: 'large',
-          shape: 'pill',
-          text: 'continue_with',
-          locale: 'fr',
-          width: Math.min(360, googleButtonRef.current.clientWidth || 320),
-        });
-      })
-      .catch(() => {
-        if (active) setGoogleAuthError('La fenêtre de connexion Google ne peut pas être chargée. Vérifiez votre connexion puis réessayez.');
-      });
-    return () => {
-      active = false;
-      googleButtonRef.current?.replaceChildren();
-    };
-  }, [open, step, googleCustomer]);
-
-  async function handleGoogleLogout() {
-    try {
-      await apiFetch('/api/auth/logout', { method: 'POST' });
-    } catch {
-      // On libère quand même l’interface locale si la session a déjà expiré.
-    }
-    window.google?.accounts?.id?.disableAutoSelect?.();
-    setGoogleCustomer(null);
-    setGoogleAuthError('');
-  }
 
   // ---------------------------------------------------------------------------
   // RELANCE PANIER ABANDONNÉ
@@ -710,31 +601,11 @@ export function CartDrawer({
                   1. Adresse de livraison ou d’expédition
                 </h3>
 
-                <div className="rounded-md border border-[#D5D9D9] bg-[#F7FAFA] p-3 space-y-2">
-                  <p className="text-xs font-semibold text-[#0F1111]">Connexion Google facultative</p>
-                  {googleCustomer ? (
-                    <div className="flex items-center justify-between gap-3">
-                      <p className="text-xs text-[#007600] min-w-0 truncate">
-                        Connecté : <strong>{googleCustomer.email}</strong>
-                      </p>
-                      <button
-                        type="button"
-                        onClick={handleGoogleLogout}
-                        className="inline-flex items-center gap-1 text-xs text-[#007185] hover:underline shrink-0"
-                      >
-                        <LogOut className="w-3.5 h-3.5" /> Changer
-                      </button>
-                    </div>
-                  ) : GOOGLE_CLIENT_ID ? (
-                    <div ref={googleButtonRef} className="min-h-10 flex items-center" />
-                  ) : (
-                    <p className="text-[11px] text-[#565959]">La connexion Google n’est pas configurée sur cet environnement.</p>
-                  )}
+                <div className="rounded-md border border-[#D5D9D9] bg-[#F7FAFA] p-3 space-y-1">
+                  <p className="text-xs font-semibold text-[#0F1111]">Commande sans compte</p>
                   <p className="text-[11px] text-[#565959]">
-                    Google préremplit votre nom. Le téléphone et les informations de livraison restent nécessaires pour recevoir la commande.
+                    Aucune connexion Google ni aucun mot de passe requis. Renseignez simplement les coordonnées nécessaires à la livraison.
                   </p>
-                  {googleAuthBusy && <p className="text-[11px] text-[#565959]">Connexion en cours…</p>}
-                  {googleAuthError && <p role="alert" className="text-[11px] text-[#CC0C39]">{googleAuthError}</p>}
                 </div>
 
                 <div className="grid sm:grid-cols-2 gap-3">

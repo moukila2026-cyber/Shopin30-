@@ -65,14 +65,17 @@ async function reqJson(path, { method = 'GET', body, token, origin, cookie } = {
   return { status: res.status, headers: res.headers, data };
 }
 
-test('Les pages publiques de confidentialité et de CGV sont prêtes pour Google OAuth Branding', async () => {
+test('Le checkout invité et les pages légales n’exigent pas de connexion Google', async () => {
   const privacy = await readFile(new URL('../public/legal/confidentialite.html', import.meta.url), 'utf8');
   const terms = await readFile(new URL('../public/legal/conditions.html', import.meta.url), 'utf8');
-  assert.match(privacy, /Google Sign-In/);
+  const checkout = await readFile(new URL('../src/components/CartDrawer.jsx', import.meta.url), 'utf8');
+  assert.match(privacy, /La commande se fait sans compte et sans connexion Google/);
   assert.match(privacy, /coordonnées exactes sont traitées uniquement si vous appuyez volontairement/);
   assert.match(privacy, /perokado\.com@gmail\.com/);
-  assert.match(terms, /Connexion Google facultative/);
+  assert.match(terms, /Commande sans compte/);
   assert.match(terms, /www\.perokado\.com/);
+  assert.match(checkout, /Aucune connexion Google ni aucun mot de passe requis/);
+  assert.doesNotMatch(checkout, /accounts\.google\.com\/gsi\/client|fenêtre de connexion Google ne peut pas être chargée/);
 });
 
 test('Le compte marchand Wave reste unique et les étapes de paiement sont publiées', async () => {
@@ -116,14 +119,14 @@ test('Le référencement utilise www, un sitemap cohérent et des pages canoniqu
   assert.match(robots, /Sitemap: https:\/\/www\.perokado\.com\/api\/sitemap\.xml/);
 });
 
-test('Vercel autorise les ressources Google Identity et le partage GPS', async () => {
+test('La politique CSP du checkout invité reste limitée à sa propre origine', async () => {
   const vercelConfig = JSON.parse(await readFile(new URL('../vercel.json', import.meta.url), 'utf8'));
   const policy = vercelConfig.headers
     .find((rule) => rule.source === '/(.*)')
     ?.headers.find((header) => header.key === 'Content-Security-Policy')?.value || '';
-  assert.match(policy, /script-src[^;]*https:\/\/accounts\.google\.com\/gsi\/client/);
-  assert.match(policy, /frame-src[^;]*https:\/\/accounts\.google\.com\/gsi\//);
-  assert.match(policy, /connect-src[^;]*https:\/\/accounts\.google\.com\/gsi\//);
+  assert.match(policy, /script-src 'self'/);
+  assert.match(policy, /connect-src 'self'/);
+  assert.doesNotMatch(policy, /accounts\.google\.com|googleusercontent\.com/);
   assert.match(vercelConfig.headers.flatMap((rule) => rule.headers)
     .find((header) => header.key === 'Permissions-Policy')?.value || '', /geolocation=\(self\)/);
 });
