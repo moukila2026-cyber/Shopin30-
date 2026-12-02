@@ -149,12 +149,12 @@ export function createApp({
         ? {
             directives: {
               defaultSrc: ["'self'"],
-              scriptSrc: ["'self'", 'https://accounts.google.com/gsi/client'],
-              styleSrc: ["'self'", "'unsafe-inline'", 'https://accounts.google.com/gsi/style'],
-              imgSrc: ["'self'", 'data:', 'blob:', 'https://*.googleusercontent.com', 'https://accounts.google.com/gsi/'],
+              scriptSrc: ["'self'"],
+              styleSrc: ["'self'", "'unsafe-inline'"],
+              imgSrc: ["'self'", 'data:', 'blob:'],
               fontSrc: ["'self'", 'data:'],
-              connectSrc: ["'self'", 'https://accounts.google.com/gsi/', 'https://accounts.googleapis.com'],
-              frameSrc: ["'self'", 'https://accounts.google.com/gsi/'],
+              connectSrc: ["'self'"],
+              frameSrc: ["'self'"],
               mediaSrc: ["'self'"],
               objectSrc: ["'none'"],
               baseUri: ["'self'"],
