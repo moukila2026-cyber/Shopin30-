@@ -59,7 +59,7 @@ Aujourd'hui les 4 moyens fonctionnent en **mode déclaratif** : le client paie s
 
 1. **Wave Business** (gratuit, le plus rapide) : https://business.wave.com
    - Récupérez `WAVE_API_KEY`, `WAVE_WEBHOOK_SECRET`, `WAVE_SIGNING_SECRET`.
-   - Webhook : `https://perokado.com/api/webhooks/wave` (événement `checkout.session.completed`).
+   - Webhook : `https://www.perokado.com/api/webhooks/wave` (événement `checkout.session.completed`).
    - Ajoutez les 3 clés dans Vercel → Settings → Environment Variables → Production, puis **Redeploy**.
 2. **Orange Money** : agence Orange ou https://business.orange.ci, contrat « Orange Money Marchand ». Pièces : RCCM, DFE, CNI du gérant. Délai 1 à 3 semaines.
 3. **MTN MoMo** : https://momo.mtn.ci, espace marchand, même dossier.
@@ -73,7 +73,7 @@ La base est déjà sur **Neon** (`DATABASE_URL` présent en Production et Develo
 
 ### Étape E — Google Search Console (15 min, priorité haute)
 
-1. https://search.google.com/search-console → *Ajouter une propriété* → **Préfixe d'URL** → `https://perokado.com`.
+1. https://search.google.com/search-console → *Ajouter une propriété* → **Préfixe d'URL** → `https://www.perokado.com`.
 2. Validation par **Balise HTML** : copiez la balise, collez-la dans `index.html` avant `</head>`, redeployez, cliquez *Vérifier*.
 3. **Sitemaps** → soumettre `sitemap.xml`.
 4. Dans 3 à 7 jours : **Performances** → filtrez « daloa ».
@@ -84,14 +84,14 @@ La base est déjà sur **Neon** (`DATABASE_URL` présent en Production et Develo
 2. Nom exact : **Pèrôkadô** (sans mots-clés ajoutés).
 3. Catégorie principale : *Magasin de matériel électrique* ou *Magasin de bricolage*. Secondaires : *Magasin d'électroménager*, *Magasin de jouets*.
 4. Adresse exacte à Daloa + zones desservies (les 8 villes).
-5. Téléphone `+225 05 01 30 33 43` · Site `https://perokado.com`.
+5. Téléphone `+225 05 01 30 33 43` · Site `https://www.perokado.com`.
 6. Horaires : lundi–samedi 08h00–19h30.
 7. **Vérification** Google (courrier, SMS ou vidéo) : 1 à 2 semaines pour un courrier.
 8. Après validation : 20 photos minimum (façade, intérieur, rayons, équipe), 1 publication/semaine, et demandez un avis Google à chaque client livré.
 
 ### Étape G — Premiers avis clients (en continu)
 
-1. Après chaque livraison, envoyez `https://perokado.com/produit/<slug>` + « Votre avis nous aide ».
+1. Après chaque livraison, envoyez `https://www.perokado.com/produit/<slug>` + « Votre avis nous aide ».
 2. `/gestion` → onglet **Avis** → publiez les avis reçus (invisibles jusqu'à validation).
 3. Objectif : 10 avis Google + 30 avis produits le premier mois.
 

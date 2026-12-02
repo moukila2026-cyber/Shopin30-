@@ -169,4 +169,4 @@ Accroche à incruster dès la première seconde :
 - ✅ Bouton **Espace vendeur** en haut à droite, **avant le panier**.
 - ✅ 8 villes desservies ; paiement Wave ; livraison suivie en 4 étapes.
 - ✅ Contact : **05 01 30 33 43** · `https://wa.me/2250501303343`
-- ✅ Lien de la vidéo : **https://perokado.com/vendeur**
+- ✅ Lien de la vidéo : **https://www.perokado.com/vendeur**

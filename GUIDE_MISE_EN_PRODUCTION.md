@@ -8,12 +8,12 @@ Votre boutique e-commerce **Pèrôkadô** est déployée en production et 100% o
 
 | Service | Adresse / Numéro officiel | Rôle |
 | :--- | :--- | :--- |
-| **Boutique publique** | **[https://perokado.com](https://perokado.com)** *(et `www.perokado.com`)* | Catalogue client, Ventes Flash, Panier, Paiement 100% Wave CI & Suivi Code QR |
-| **Console Vendeur (Seller Central)** | **[https://perokado.com/gestion](https://perokado.com/gestion)** | Gestion des commandes, ajout/modification de produits & prix FCFA, codes promo, livreurs et paramètres |
+| **Boutique publique** | **[https://www.perokado.com](https://www.perokado.com)** *(et `www.perokado.com`)* | Catalogue client, Ventes Flash, Panier, Paiement 100% Wave CI & Suivi Code QR |
+| **Console Vendeur (Seller Central)** | **[https://www.perokado.com/gestion](https://www.perokado.com/gestion)** | Gestion des commandes, ajout/modification de produits & prix FCFA, codes promo, livreurs et paramètres |
 | **Numéro Wave Paiements (exclusif)** | **`+225 05 46 69 74 78`** | Réception dédiée uniquement aux paiements Wave des commandes clients |
 | **Service Client WhatsApp** | **`+225 05 01 30 33 43`** | Assistance client WhatsApp & suivi après-vente (distinct du numéro d’encaissement Wave) |
-| **Santé API & Base Neon** | **[https://perokado.com/api/health](https://perokado.com/api/health)** | Vérification en direct de la connexion PostgreSQL Neon (`"durable": true`) |
-| **Webhook Wave Business signé** | `https://perokado.com/api/webhooks/wave` | Confirmation automatique 24h/24 des paiements Wave (`checkout.session.completed`) |
+| **Santé API & Base Neon** | **[https://www.perokado.com/api/health](https://www.perokado.com/api/health)** | Vérification en direct de la connexion PostgreSQL Neon (`"durable": true`) |
+| **Webhook Wave Business signé** | `https://www.perokado.com/api/webhooks/wave` | Confirmation automatique 24h/24 des paiements Wave (`checkout.session.completed`) |
 
 ---
 
@@ -27,14 +27,14 @@ Aucune clé secrète n’est présente dans le dépôt GitHub (`.env` et `.env.*
 - `WHATSAPP_NUMBER` : `2250501303343` *(Service client WhatsApp)*.
 - `WAVE_PHONE` : `+225 05 46 69 74 78` *(Numéro Wave dédié aux paiements)*.
 - `WAVE_API_KEY` & `WAVE_WEBHOOK_SECRET` *(Sensitive, dès activation de votre API Wave Business CI)* : Encaissement 100% automatique sans intervention humaine.
-- `PUBLIC_ORIGIN` : `https://perokado.com`.
+- `PUBLIC_ORIGIN` : `https://www.perokado.com`.
 
 ---
 
 ## 3. Gestion Quotidienne des Produits & Tarifs de Livraison
 
 ### Modifier un prix ou ajouter un produit
-1. Connectez-vous sur **`https://perokado.com/gestion`** → onglet **Catalogue**.
+1. Connectez-vous sur **`https://www.perokado.com/gestion`** → onglet **Catalogue**.
 2. Cliquez sur **Modifier** sur n’importe quel article ou cliquez sur **+ Nouveau produit**.
 3. Téléversez directement la photo depuis votre téléphone ou ordinateur (vérification binaire anti-faux fichiers et sauvegarde durable dans Neon PostgreSQL).
 

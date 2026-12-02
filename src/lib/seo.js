@@ -7,7 +7,7 @@
 // ==============================================================================
 import { formatFcfa } from '../../shared/catalog.js';
 
-const SITE_URL = 'https://perokado.com';
+const SITE_URL = 'https://www.perokado.com';
 
 /** Retire les caractères qui casseraient un script inline. */
 function safeJson(value) {
@@ -27,7 +27,6 @@ export function buildOrganizationSchema(brand) {
       brand?.shortDescription ||
       'Boutique en ligne à Daloa : électroménager, motos et tricycles, quincaillerie BTP, maison.',
     telephone: '+225 05 01 30 33 43',
-    priceRange: '1 000 FCFA – 1 500 000 FCFA',
     currenciesAccepted: 'XOF',
     paymentAccepted: 'Wave Côte d’Ivoire',
     areaServed: [
@@ -55,10 +54,9 @@ export function buildOrganizationSchema(brand) {
           'Thursday',
           'Friday',
           'Saturday',
-          'Sunday',
         ],
-        opens: '07:30',
-        closes: '20:00',
+        opens: '08:00',
+        closes: '19:30',
       },
     ],
   };
@@ -221,7 +219,7 @@ export { SITE_URL, safeJson };
 // ==============================================================================
 
 const DEFAULT_TITLE =
-  'Pèrôkadô : Boutique en ligne à Daloa, Issia, Vavoua & Côte d’Ivoire — High-Tech, Mode, Beauté, Maison';
+  'Pèrôkadô | Boutique en ligne à Daloa : Motos, Électroménager, Quincaillerie';
 const DEFAULT_IMAGE = `${SITE_URL}/images/og-perokado.png`;
 
 /** Coupe un texte à la longueur utile pour un extrait de recherche (~155 s). */

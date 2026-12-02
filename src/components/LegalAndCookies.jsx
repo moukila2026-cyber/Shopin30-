@@ -130,7 +130,7 @@ export function LegalModal({ openTab, onClose, onSelectTab, whatsappNumber, onRe
                   TECHNOLOGY, High-Tech, Mode, Beauté & Maison
                 </p>
                 <p>
-                  <strong>Site officiel :</strong> https://perokado.com
+                  <strong>Site officiel :</strong> https://www.perokado.com
                 </p>
                 <p>
                   <strong>E-mail officiel :</strong> perokado.com@gmail.com
@@ -216,7 +216,7 @@ export function LegalModal({ openTab, onClose, onSelectTab, whatsappNumber, onRe
               </h3>
               <p>
                 La <strong>Marketplace Pèrôkadô</strong> (le « Marché des vendeurs » et l’
-                <strong>Espace vendeur</strong> à l’adresse <code>https://perokado.com/vendeur</code>{' '}
+                <strong>Espace vendeur</strong> à l’adresse <code>https://www.perokado.com/vendeur</code>{' '}
                 ) permet à tout commerçant, artisan ou revendeur de publier et de vendre ses propres
                 articles sur la plateforme. Pèrôkadô assure l’encaissement, la livraison et le
                 service après-vente ; les conditions tarifaires applicables aux commerçants sont
@@ -241,7 +241,7 @@ export function LegalModal({ openTab, onClose, onSelectTab, whatsappNumber, onRe
                   Les conditions applicables aux commerçants qui souhaitent vendre sur la plateforme
                   (tarification, reversements, dépôt des colis) sont présentées dans leur{' '}
                   <strong>Espace vendeur</strong>, à l’adresse{' '}
-                  <code>https://perokado.com/vendeur</code>.
+                  <code>https://www.perokado.com/vendeur</code>.
                 </p>
               </div>
               <ul className="list-disc pl-5 space-y-2">

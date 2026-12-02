@@ -31,7 +31,7 @@
 //
 // Variables d'environnement
 //   ADMIN_PASSWORD   obligatoire — mot de passe de la console /admin
-//   BASE_URL         cible, défaut https://perokado.com
+//   BASE_URL         cible, défaut https://www.perokado.com
 //   DRY_RUN=1        liste ce qui serait envoyé, n'écrit rien
 //   SKIP_COMPLETS=1  ignore les articles qui ont déjà leurs 3 vues
 //   DELAI_MS         pause entre deux requêtes, défaut 400 (le serveur accepte
@@ -45,7 +45,7 @@ import { readdir, readFile, stat } from 'node:fs/promises';
 import { join, relative, extname, basename } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const BASE = (process.env.BASE_URL || 'https://perokado.com').replace(/\/+$/, '');
+const BASE = (process.env.BASE_URL || 'https://www.perokado.com').replace(/\/+$/, '');
 const DOSSIER = process.argv[2] || process.env.PHOTOS_DIR || 'photos-a-integrer';
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
 const DRY_RUN = process.env.DRY_RUN === '1';
