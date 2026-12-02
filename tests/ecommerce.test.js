@@ -5,6 +5,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import crypto from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { createDatabaseAdapter, createStore } from '../server/store.js';
 import { createApp } from '../server/app.js';
 import { INITIAL_PRODUCTS } from '../shared/catalog.js';
@@ -63,6 +64,18 @@ async function reqJson(path, { method = 'GET', body, token, origin, cookie } = {
   const data = await res.json().catch(() => ({}));
   return { status: res.status, headers: res.headers, data };
 }
+
+test('Vercel autorise les ressources Google Identity et le partage GPS', async () => {
+  const vercelConfig = JSON.parse(await readFile(new URL('../vercel.json', import.meta.url), 'utf8'));
+  const policy = vercelConfig.headers
+    .find((rule) => rule.source === '/(.*)')
+    ?.headers.find((header) => header.key === 'Content-Security-Policy')?.value || '';
+  assert.match(policy, /script-src[^;]*https:\/\/accounts\.google\.com\/gsi\/client/);
+  assert.match(policy, /frame-src[^;]*https:\/\/accounts\.google\.com\/gsi\//);
+  assert.match(policy, /connect-src[^;]*https:\/\/accounts\.google\.com\/gsi\//);
+  assert.match(vercelConfig.headers.flatMap((rule) => rule.headers)
+    .find((header) => header.key === 'Permissions-Policy')?.value || '', /geolocation=\(self\)/);
+});
 
 test('Google Sign-In vérifie le justificatif, ouvre une session client isolée et crée un profil idempotent', async () => {
   const rejected = await reqJson('/api/auth/google', {
