@@ -1,7 +1,7 @@
 import { INITIAL_PRODUCTS } from '../shared/catalog.js';
 import { appendFileSync } from 'node:fs';
 // Vérifie les images du catalogue public sans authentification ni modification de données.
-const base = 'https://perokado.com';
+const base = 'https://www.perokado.com';
 const response = await fetch(`${base}/api/catalog`, { signal: AbortSignal.timeout(30000) });
 if (!response.ok) throw new Error(`Catalogue HTTP ${response.status}`);
 const { products, paymentMethods, settings } = await response.json();

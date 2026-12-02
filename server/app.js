@@ -76,7 +76,7 @@ const ROOT_DIR = path.resolve(__dirname, '..');
 // Origine publique canonique : un sitemap ne peut contenir que des URL
 // absolues. PUBLIC_ORIGIN l'emporte (aperçus Vercel, préproduction), sinon le
 // domaine de production — le même que SITE_URL côté boutique (src/lib/seo.js).
-const SITE_ORIGIN = String(process.env.PUBLIC_ORIGIN || 'https://perokado.com').replace(/\/+$/, '');
+const SITE_ORIGIN = String(process.env.PUBLIC_ORIGIN || 'https://www.perokado.com').replace(/\/+$/, '');
 
 function extractToken(req) {
   const auth = req.headers.authorization || '';
@@ -1223,6 +1223,7 @@ export function createApp({
         res,
         [
           { loc: `${SITE_ORIGIN}/`, changefreq: 'daily', priority: '1.0' },
+          { loc: `${SITE_ORIGIN}/paiement.html`, changefreq: 'monthly', priority: '0.7' },
           ...CATEGORIES.filter((c) => c.id !== 'all').map((c) => ({
             loc: `${SITE_ORIGIN}/rayon/${encodeURIComponent(c.id)}`,
             changefreq: 'daily',

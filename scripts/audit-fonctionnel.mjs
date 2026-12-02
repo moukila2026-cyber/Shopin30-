@@ -7,7 +7,7 @@
 //
 // Usage :
 //   node scripts/audit-fonctionnel.mjs                      → cible le serveur local
-//   BASE_URL=https://perokado.com node scripts/audit-fonctionnel.mjs   → lecture seule
+//   BASE_URL=https://www.perokado.com node scripts/audit-fonctionnel.mjs   → lecture seule
 //   ALLOW_WRITE=1 ADMIN_PASSWORD=… node scripts/audit-fonctionnel.mjs  → scénarios
 //     complets (créations, commandes, photos). À réserver au serveur local :
 //     ces scénarios écrivent des données de test.
@@ -345,13 +345,13 @@ async function main() {
   for (const blocked of ['/gestion', '/admin', '/vendeur', '/api/admin', '/api/vendor']) {
     check(`robots.txt interdit ${blocked}`, robotsTxt.includes(`Disallow: ${blocked}`));
   }
-  check('robots.txt déclare le sitemap', /Sitemap:\s*https:\/\/perokado\.com\/sitemap\.xml/i.test(robotsTxt));
+  check('robots.txt déclare le sitemap', /Sitemap:\s*https:\/\/www\.perokado\.com\/sitemap\.xml/i.test(robotsTxt));
 
   const sitemap = await req('/sitemap.xml');
   check('sitemap.xml → 200 XML', sitemap.status === 200 && sitemap.text.includes('<urlset'), `HTTP ${sitemap.status}`);
   const urls = [...sitemap.text.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
   check(`Sitemap : ${urls.length} URL (≥ 300)`, urls.length >= 300);
-  check('Sitemap : toutes les URL sont sur https://perokado.com', urls.every((u) => u.startsWith('https://perokado.com/')));
+  check('Sitemap : toutes les URL sont sur https://www.perokado.com', urls.every((u) => u.startsWith('https://www.perokado.com/')));
   check('Sitemap : aucune URL privée', !urls.some((u) => /\/(admin|gestion|vendeur)(\/|$)/.test(u)));
   check('Sitemap : /marketplace indexé', urls.some((u) => u.endsWith('/marketplace')));
   const sitemapProductSlugs = new Set(urls.filter((u) => u.includes('/produit/')).map((u) => u.split('/produit/')[1]));
@@ -371,7 +371,7 @@ async function main() {
   const missingFromFull = [...catalogSlugs].filter((slug) => !fullSlugs.has(slug));
   check('Sitemap complet : TOUTES les fiches en ligne sont soumises (y compris celles créées dans /gestion)', missingFromFull.length === 0, missingFromFull.slice(0, 5).join(', '));
   check('Sitemap complet : accueil, rayons, villes et Marketplace présents',
-    fullUrls.includes('https://perokado.com/') && fullUrls.includes('https://perokado.com/marketplace') &&
+    fullUrls.includes('https://www.perokado.com/') && fullUrls.includes('https://www.perokado.com/marketplace') &&
     fullUrls.filter((u) => u.includes('/rayon/')).length >= 9 && fullUrls.filter((u) => u.includes('/ville/')).length >= 8,
     `${fullUrls.length} URL`);
   check('Sitemap complet : aucune URL privée', !fullUrls.some((u) => /\/(admin|gestion|vendeur)(\/|$)/.test(u)));
@@ -389,9 +389,19 @@ async function main() {
   const marketUrls = [...marketSitemap.text.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
   check('Sitemap Marketplace : /marketplace présent', marketUrls.some((u) => u.endsWith('/marketplace')));
   check('Sitemap Marketplace : aucune URL privée', !marketUrls.some((u) => /\/(admin|gestion|vendeur)(\/|$)/.test(u)));
-  check('Sitemap Marketplace : URL absolues sur le domaine', marketUrls.every((u) => u.startsWith('https://perokado.com/')), marketUrls.slice(0, 2).join(', '));
-  check('robots.txt déclare le sitemap Marketplace', /Sitemap:\s*https:\/\/perokado\.com\/api\/sitemap-marketplace\.xml/i.test(robotsTxt));
+  check('Sitemap Marketplace : URL absolues sur le domaine', marketUrls.every((u) => u.startsWith('https://www.perokado.com/')), marketUrls.slice(0, 2).join(', '));
+  check('robots.txt déclare le sitemap Marketplace', /Sitemap:\s*https:\/\/www\.perokado\.com\/api\/sitemap-marketplace\.xml/i.test(robotsTxt));
   note('URL dans le sitemap Marketplace', `${marketUrls.length}`);
+
+  const homepage = await req('/');
+  check('Accueil → 200 HTML avec canonique www', homepage.status === 200 && /<link rel="canonical" href="https:\/\/www\.perokado\.com\//i.test(homepage.text));
+  const paymentGuide = await req('/paiement.html');
+  check('Guide de paiement Wave → 200 et canonique www', paymentGuide.status === 200 && paymentGuide.text.includes('https://www.perokado.com/paiement.html') && paymentGuide.text.includes('+225 05 46 69 74 78'));
+
+  const confidentiality = await req('/legal/confidentialite.html');
+  check('Confidentialité Google OAuth → canonique www', confidentiality.status === 200 && confidentiality.text.includes('https://www.perokado.com/legal/confidentialite.html'));
+  const terms = await req('/legal/conditions.html');
+  check('CGV Google OAuth → canonique www', terms.status === 200 && terms.text.includes('https://www.perokado.com/legal/conditions.html'));
 
   const partnerPdf = await req('/dossier-partenaires-perokado.pdf');
   check('Dossier partenaires (PDF) → 200', partnerPdf.status === 200 && partnerPdf.ct.includes('pdf'), `HTTP ${partnerPdf.status} ${partnerPdf.ct}`);

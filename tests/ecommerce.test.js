@@ -94,6 +94,28 @@ test('Le compte marchand Wave reste unique et les étapes de paiement sont publi
   assert.match(guide, /Ne payez pas un autre numéro/i);
 });
 
+test('Le référencement utilise www, un sitemap cohérent et des pages canoniques', async () => {
+  const index = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  const seo = await readFile(new URL('../src/lib/seo.js', import.meta.url), 'utf8');
+  const server = await readFile(new URL('../server/app.js', import.meta.url), 'utf8');
+  const sitemap = await readFile(new URL('../public/sitemap.xml', import.meta.url), 'utf8');
+  const robots = await readFile(new URL('../public/robots.txt', import.meta.url), 'utf8');
+  const paymentGuide = await readFile(new URL('../public/paiement.html', import.meta.url), 'utf8');
+
+  assert.match(index, /<link rel="canonical" href="https:\/\/www\.perokado\.com\//);
+  assert.match(index, /name="robots" content="index,follow/);
+  assert.match(seo, /const SITE_URL = 'https:\/\/www\.perokado\.com'/);
+  assert.match(server, /PUBLIC_ORIGIN \|\| 'https:\/\/www\.perokado\.com'/);
+  assert.match(paymentGuide, /rel="canonical" href="https:\/\/www\.perokado\.com\/paiement\.html"/);
+
+  const urls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
+  assert.ok(urls.length >= 300);
+  assert.ok(urls.includes('https://www.perokado.com/paiement.html'));
+  assert.ok(urls.every((url) => url.startsWith('https://www.perokado.com/')));
+  assert.match(robots, /Sitemap: https:\/\/www\.perokado\.com\/sitemap\.xml/);
+  assert.match(robots, /Sitemap: https:\/\/www\.perokado\.com\/api\/sitemap\.xml/);
+});
+
 test('Vercel autorise les ressources Google Identity et le partage GPS', async () => {
   const vercelConfig = JSON.parse(await readFile(new URL('../vercel.json', import.meta.url), 'utf8'));
   const policy = vercelConfig.headers

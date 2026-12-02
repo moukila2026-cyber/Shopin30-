@@ -21,10 +21,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Audit fonctionnel en lecture seule de https://perokado.com
+      - name: Audit fonctionnel en lecture seule de https://www.perokado.com
         id: audit
         env:
-          BASE_URL: https://perokado.com
+          BASE_URL: https://www.perokado.com
           EXPECT_SHA: ${{ github.sha }}
         run: |
           set +e

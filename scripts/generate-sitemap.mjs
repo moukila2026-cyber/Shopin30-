@@ -10,7 +10,7 @@ import { INITIAL_PRODUCTS, CATEGORIES, DELIVERY_ZONES } from '../shared/catalog.
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
-const SITE = 'https://perokado.com';
+const SITE = 'https://www.perokado.com';
 const today = new Date().toISOString().slice(0, 10);
 
 const VILLES = [
@@ -38,6 +38,9 @@ const parts = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://
 // Accueil
 parts.push(url(SITE + '/', { changefreq: 'daily', priority: '1.0' }));
 
+// Aide à la commande et au paiement Wave.
+parts.push(url(SITE + '/paiement.html', { changefreq: 'monthly', priority: '0.7' }));
+
 // Marketplace : vitrine publique des commerçants partenaires (indexable).
 // L'Espace vendeur (/vendeur) et les pages /boutique/:slug restent volontairement
 // hors sitemap : accès privé pour le premier, contenu dynamique pour les autres.
@@ -62,5 +65,5 @@ parts.push('</urlset>');
 
 fs.writeFileSync(path.join(ROOT, 'public', 'sitemap.xml'), parts.join('\n') + '\n', 'utf8');
 
-const total = 1 + VILLES.length + (CATEGORIES.length - 1) + INITIAL_PRODUCTS.length;
+const total = 2 + VILLES.length + (CATEGORIES.length - 1) + INITIAL_PRODUCTS.length;
 console.log(`sitemap.xml écrit : ${total} URL (${INITIAL_PRODUCTS.length} produits, ${VILLES.length} villes, ${CATEGORIES.length - 1} rayons)`);

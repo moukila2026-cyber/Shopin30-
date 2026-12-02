@@ -11,8 +11,8 @@
 
 | Outil | Chemin | Qui |
 |---|---|---|
-| Console admin | https://perokado.com/admin → **Produits** → ouvrir la fiche → 3 emplacements photo + libellé de chaque coloris | toi |
-| Espace vendeur | https://perokado.com/vendeur → **Mes articles** → ouvrir l'article → 3 emplacements photo + libellé | chaque partenaire, sur ses propres articles |
+| Console admin | https://www.perokado.com/admin → **Produits** → ouvrir la fiche → 3 emplacements photo + libellé de chaque coloris | toi |
+| Espace vendeur | https://www.perokado.com/vendeur → **Mes articles** → ouvrir l'article → 3 emplacements photo + libellé | chaque partenaire, sur ses propres articles |
 
 Chaque emplacement accepte **JPG, PNG ou WebP, 4 Mo maximum**. Le libellé
 (« Rouge », « Bleu nuit », « Inox »…) est facultatif mais recommandé : il
@@ -97,7 +97,7 @@ BASE_URL=http://127.0.0.1:3100 ADMIN_PASSWORD='...' \
 | Variable | Rôle |
 |---|---|
 | `ADMIN_PASSWORD` | obligatoire — mot de passe de la console `/admin` |
-| `BASE_URL` | cible, défaut `https://perokado.com` |
+| `BASE_URL` | cible, défaut `https://www.perokado.com` |
 | `DRY_RUN=1` | essaie à blanc, n'écrit rien |
 | `SKIP_COMPLETS=1` | ignore les articles qui ont déjà leurs 3 vues |
 | `DELAI_MS` | pause entre deux requêtes, défaut **400 ms** |
