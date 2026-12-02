@@ -26,7 +26,7 @@ import {
   ShoppingCart,
   Store,
 } from 'lucide-react';
-import { CATEGORIES, formatFcfa, inferHeavyShipping } from '../../shared/catalog.js';
+import { BRAND, CATEGORIES, formatFcfa, inferHeavyShipping } from '../../shared/catalog.js';
 import {
   apiFetch,
   buildCustomerWhatsappLink,
@@ -585,8 +585,8 @@ export default function AdminApp() {
         method: 'PUT',
         body: {
           whatsappNumber: settingsForm.whatsappNumber,
-          wavePhone: settingsForm.wavePhone || '',
-          wavePaymentUrl: settingsForm.wavePaymentUrl || '',
+          wavePhone: BRAND.defaultWavePhone,
+          wavePaymentUrl: '',
           shippingDisclaimer: settingsForm.shippingDisclaimer || '',
           announcementBanner: settingsForm.announcementBanner,
           storeOpen: Boolean(settingsForm.storeOpen),
@@ -2261,40 +2261,15 @@ export default function AdminApp() {
               </div>
               <div>
                 <label className="block text-xs font-bold mb-1">
-                  Mon numéro Wave — toutes les transactions clients y passent *
+                  Numéro Wave marchand unique — paiements clients
                 </label>
-                <p className="text-[11px] text-[#6B6252] mb-1.5">
-                  Compte unique d'encaissement de Pèrokadô : chaque commande du site
-                  (articles maison et articles partenaires) est payée sur ce numéro.
-                  C'est depuis ce compte que tu valides ensuite les reversements aux
-                  partenaires, une fois l'argent reçu et le colis reçu.
+                <p className="w-full px-3.5 py-2.5 rounded-xl bg-[#EAF7FD] border border-[#B5E3F7] text-sm font-extrabold text-[#053B54]">
+                  {BRAND.defaultWavePhone}
                 </p>
-                <input
-                  type="text"
-                  required
-                  value={settingsForm.wavePhone || ''}
-                  onChange={(e) =>
-                    setSettingsForm({ ...settingsForm, wavePhone: e.target.value })
-                  }
-                  placeholder="Ex: +225 05 46 69 74 78"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#FAF7F0] border border-[#DED6C1] text-sm font-bold"
-                />
+                <p className="text-[11px] text-[#6B6252] mt-1.5">
+                  Numéro verrouillé : toutes les commandes Pèrôkadô sont payées sur ce compte. Il ne peut pas être remplacé par un numéro WhatsApp, vendeur ou partenaire.
+                </p>
               </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold mb-1">
-                Lien direct Wave Business / Paiement Wave (optionnel, ex: https://pay.wave.com/m/...)
-              </label>
-              <input
-                type="url"
-                value={settingsForm.wavePaymentUrl || ''}
-                onChange={(e) =>
-                  setSettingsForm({ ...settingsForm, wavePaymentUrl: e.target.value })
-                }
-                placeholder="https://pay.wave.com/m/..."
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#FAF7F0] border border-[#DED6C1] text-sm"
-              />
             </div>
 
             <div>

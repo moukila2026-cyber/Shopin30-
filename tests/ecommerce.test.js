@@ -75,6 +75,25 @@ test('Les pages publiques de confidentialité et de CGV sont prêtes pour Google
   assert.match(terms, /www\.perokado\.com/);
 });
 
+test('Le compte marchand Wave reste unique et les étapes de paiement sont publiées', async () => {
+  const attemptedChange = await store.updateSettings({
+    wavePhone: '+225 07 00 00 00 00',
+    wavePaymentUrl: 'https://pay.wave.com/m/autre-compte',
+  });
+  assert.equal(attemptedChange.wavePhone, '+225 05 46 69 74 78');
+  assert.equal(attemptedChange.wavePaymentUrl, '');
+
+  const settings = await store.getSettings();
+  assert.equal(settings.wavePhone, '+225 05 46 69 74 78');
+  assert.equal(settings.wavePaymentUrl, '');
+
+  const guide = await readFile(new URL('../public/paiement.html', import.meta.url), 'utf8');
+  assert.match(guide, /Comment commander et payer par Wave/);
+  assert.match(guide, /\+225 05 46 69 74 78/);
+  assert.match(guide, /la vérification du paiement est manuelle/i);
+  assert.match(guide, /Ne payez pas un autre numéro/i);
+});
+
 test('Vercel autorise les ressources Google Identity et le partage GPS', async () => {
   const vercelConfig = JSON.parse(await readFile(new URL('../vercel.json', import.meta.url), 'utf8'));
   const policy = vercelConfig.headers
