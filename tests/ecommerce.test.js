@@ -65,6 +65,16 @@ async function reqJson(path, { method = 'GET', body, token, origin, cookie } = {
   return { status: res.status, headers: res.headers, data };
 }
 
+test('Les pages publiques de confidentialité et de CGV sont prêtes pour Google OAuth Branding', async () => {
+  const privacy = await readFile(new URL('../public/legal/confidentialite.html', import.meta.url), 'utf8');
+  const terms = await readFile(new URL('../public/legal/conditions.html', import.meta.url), 'utf8');
+  assert.match(privacy, /Google Sign-In/);
+  assert.match(privacy, /coordonnées exactes sont traitées uniquement si vous appuyez volontairement/);
+  assert.match(privacy, /perokado\.com@gmail\.com/);
+  assert.match(terms, /Connexion Google facultative/);
+  assert.match(terms, /www\.perokado\.com/);
+});
+
 test('Vercel autorise les ressources Google Identity et le partage GPS', async () => {
   const vercelConfig = JSON.parse(await readFile(new URL('../vercel.json', import.meta.url), 'utf8'));
   const policy = vercelConfig.headers
