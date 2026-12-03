@@ -117,15 +117,16 @@ test('Le checkout invité, les règles et le guide de paiement utilisent Jèko s
   assert.match(checkout, /checkout Jèko/);
   assert.doesNotMatch(checkout, /Wave|accounts\.google\.com\/gsi\/client/);
   assert.match(guide, /Comment commander et payer par Jèko/);
+  assert.match(guide, /Wave via Jèko, Orange Money, MTN MoMo, Moov Money ou Djamo/);
   assert.match(guide, /le retour sur le site.*ne constitue pas une preuve/i);
   assert.match(guide, /ne payez pas via un lien générique/i);
 });
 
-test('Le catalogue client propose uniquement des méthodes Jèko, sans Wave direct ni Wave comme opérateur', async () => {
-  assert.deepEqual(JEKO_CHECKOUT_METHODS.map((method) => method.id), ['orange', 'mtn', 'moov', 'djamo']);
+test('Le catalogue propose Wave par Jèko, sans flux Wave direct', async () => {
+  assert.deepEqual(JEKO_CHECKOUT_METHODS.map((method) => method.id), ['wave', 'orange', 'mtn', 'moov', 'djamo']);
   const catalog = await reqJson('/api/catalog');
   assert.equal(catalog.status, 200);
-  assert.deepEqual(catalog.data.paymentMethods.map((method) => method.id), ['orange', 'mtn', 'moov', 'djamo']);
+  assert.deepEqual(catalog.data.paymentMethods.map((method) => method.id), ['wave', 'orange', 'mtn', 'moov', 'djamo']);
   assert.equal(catalog.data.settings.checkoutProvider, 'jeko');
   assert.equal(catalog.data.settings.jekoCheckoutEnabled, true);
 });
@@ -250,7 +251,7 @@ test('1. Catalogue & Grille tarifaire : Daloa Commune 1000 F, Périphérie 1500 
   // Seules les méthodes de paiement prises en charge par Jèko sont proposées
   assert.deepEqual(
     catalog.data.paymentMethods.map((m) => m.id),
-    ['orange', 'mtn', 'moov', 'djamo']
+    ['wave', 'orange', 'mtn', 'moov', 'djamo']
   );
 });
 
@@ -432,7 +433,7 @@ test('Synchro de complétude : réinsère les fiches manquantes sans écraser le
   } finally { await first.close(); }
 });
 
-test('2. Protection CSRF, rejet de Wave et configuration obligatoire du checkout Jèko', async () => {
+test('2. Protection CSRF, méthodes non prises en charge rejetées et configuration obligatoire du checkout Jèko', async () => {
   const csrfRes = await reqJson('/api/orders', { method: 'POST', origin: 'https://evil-attacker.example.com', body: {} });
   assert.equal(csrfRes.status, 403);
 
@@ -440,11 +441,11 @@ test('2. Protection CSRF, rejet de Wave et configuration obligatoire du checkout
     method: 'POST',
     body: {
       requestId: 'req_non_jeko_method_1', customerName: 'Client Test', customerPhone: '0708091011',
-      cityZoneId: 'daloa-commune', neighborhood: 'Lobia', deliverySlot: 'matin', paymentMethod: 'wave',
+      cityZoneId: 'daloa-commune', neighborhood: 'Lobia', deliverySlot: 'matin', paymentMethod: 'cash',
       items: [{ productId: 'ecouteurs-airpulse-pro', quantity: 1 }],
     },
   });
-  assert.equal(invalidMethod.status, 400, 'Wave ne peut plus être choisi pour une nouvelle commande');
+  assert.equal(invalidMethod.status, 400, 'Une méthode inconnue ne peut pas être choisie');
 
   const invalidIvorianPhone = await reqJson('/api/orders', {
     method: 'POST',
@@ -705,7 +706,7 @@ test('6. Webhook Jèko : rejette une fausse signature et confirme seulement la t
     method: 'POST',
     body: {
       requestId: 'req_jeko_webhook_001', customerName: 'Awa Bamba', customerPhone: '0709112233',
-      cityZoneId: 'daloa-commune', neighborhood: 'Tazibouo', deliverySlot: 'matin', paymentMethod: 'orange',
+      cityZoneId: 'daloa-commune', neighborhood: 'Tazibouo', deliverySlot: 'matin', paymentMethod: 'wave',
       items: [{ productId: 'bouilloire-inox-2l', quantity: 1 }],
     },
   });
@@ -716,7 +717,7 @@ test('6. Webhook Jèko : rejette une fausse signature et confirme seulement la t
     id: 'jeko-transaction-auto-1',
     amount: { amount: created.data.order.total * 100, currency: 'XOF' },
     status: 'success',
-    paymentMethod: 'orange',
+    paymentMethod: 'wave',
     transactionType: 'payment',
     storeId: process.env.JEKO_STORE_ID,
     transactionDetails: { id: created.data.order.jekoPaymentRequestId, reference: created.data.order.reference },
@@ -746,8 +747,8 @@ test('7. Checkout Jèko : le paiement est associé au Store ID et à la commande
   const cat = await reqJson('/api/catalog');
   assert.equal(cat.status, 200);
   assert.equal(cat.data.settings.whatsappNumber, '2250501303343');
-  assert.deepEqual(cat.data.paymentMethods.map((method) => method.id), ['orange', 'mtn', 'moov', 'djamo']);
-  assert.ok(!cat.data.paymentMethods.some((method) => method.id === 'wave'));
+  assert.deepEqual(cat.data.paymentMethods.map((method) => method.id), ['wave', 'orange', 'mtn', 'moov', 'djamo']);
+  assert.equal(cat.data.paymentMethods.find((method) => method.id === 'wave')?.label, 'Wave via Jèko');
 
   const smartFrigo = cat.data.products.find((p) => p.id === 'smart-frigo-4-portes-inverter-inox');
   const smartFoutou = cat.data.products.find((p) => p.id === 'smart-broyeur-foutou-stpe-792');

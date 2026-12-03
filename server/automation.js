@@ -4,7 +4,7 @@
 import crypto from 'node:crypto';
 import { formatFcfa } from '../shared/catalog.js';
 
-export const JEKO_PAYMENT_METHODS = Object.freeze(['orange', 'mtn', 'moov', 'djamo']);
+export const JEKO_PAYMENT_METHODS = Object.freeze(['wave', 'orange', 'mtn', 'moov', 'djamo']);
 
 function env(name) {
   return String(process.env[name] || '').trim();

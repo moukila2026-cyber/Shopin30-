@@ -100,6 +100,7 @@ export const DELIVERY_SLOTS = [
 
 // Les nouvelles commandes sont réglées exclusivement via le checkout Jèko.
 export const JEKO_CHECKOUT_METHODS = [
+  { id: 'wave', label: 'Wave via Jèko', shortLabel: 'Wave', kind: 'mobile-money', description: 'Paiement sécurisé par Wave via le checkout Jèko.' },
   { id: 'orange', label: 'Orange Money', shortLabel: 'Orange Money', kind: 'mobile-money', description: 'Paiement sécurisé via Jèko.' },
   { id: 'mtn', label: 'MTN Mobile Money', shortLabel: 'MTN MoMo', kind: 'mobile-money', description: 'Paiement sécurisé via Jèko.' },
   { id: 'moov', label: 'Moov Money', shortLabel: 'Moov Money', kind: 'mobile-money', description: 'Paiement sécurisé via Jèko.' },

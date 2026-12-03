@@ -6,8 +6,9 @@ const response = await fetch(`${base}/api/catalog`, { signal: AbortSignal.timeou
 if (!response.ok) throw new Error(`Catalogue HTTP ${response.status}`);
 const { products, paymentMethods, settings } = await response.json();
 if (!Array.isArray(products) || !products.length) throw new Error('Catalogue vide ou invalide');
-if (settings?.checkoutProvider !== 'jeko' || (paymentMethods || []).some((method) => method.id === 'wave')) throw new Error('Le checkout client doit être Jèko uniquement');
-const allowedJekoMethods = ['orange', 'mtn', 'moov', 'djamo'];
+if (settings?.checkoutProvider !== 'jeko') throw new Error('Le checkout client doit être Jèko uniquement');
+if (settings?.jekoCheckoutEnabled && !(paymentMethods || []).some((method) => method.id === 'wave')) throw new Error('Wave via Jèko doit être proposé quand le checkout est activé');
+const allowedJekoMethods = ['wave', 'orange', 'mtn', 'moov', 'djamo'];
 if (settings?.jekoCheckoutEnabled && JSON.stringify(paymentMethods.map((method) => method.id)) !== JSON.stringify(allowedJekoMethods)) throw new Error('Méthodes Jèko inattendues');
 if (!settings?.jekoCheckoutEnabled && (paymentMethods || []).length !== 0) throw new Error('Des méthodes de paiement sont exposées avant la configuration Jèko');
 const otherResponse = await fetch('https://shopin30-market.vercel.app/api/catalog', { signal: AbortSignal.timeout(30000) });

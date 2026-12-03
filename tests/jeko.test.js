@@ -38,21 +38,21 @@ const orderPayload = (paymentMethod) => ({
   items: [{ productId: 'article-test', quantity: 1 }],
 });
 
-test('Validation commande : seuls les moyens Jèko connus sont admis et Wave est exclu', () => {
+test('Validation commande : Wave est accepté par Jèko avec les autres moyens pris en charge', () => {
   const saved = saveEnv();
   try {
     configureJeko(false);
     assert.equal(isJekoCheckoutEnabled(), false);
     assert.equal(PlaceOrderSchema.safeParse(orderPayload('orange')).success, true);
-    assert.equal(PlaceOrderSchema.safeParse(orderPayload('wave')).success, false);
+    assert.equal(PlaceOrderSchema.safeParse(orderPayload('wave')).success, true);
     assert.equal(PlaceOrderSchema.safeParse(orderPayload('invented-provider')).success, false);
 
     configureJeko(true);
     assert.equal(isJekoCheckoutEnabled(), true);
-    for (const method of ['orange', 'mtn', 'moov', 'djamo']) {
+    for (const method of ['wave', 'orange', 'mtn', 'moov', 'djamo']) {
       assert.equal(PlaceOrderSchema.safeParse(orderPayload(method)).success, true, method);
     }
-    assert.equal(PlaceOrderSchema.safeParse(orderPayload('wave')).success, false, 'Wave est exclu du checkout, y compris via Jèko');
+    assert.equal(PlaceOrderSchema.safeParse(orderPayload('wave')).success, true, 'Wave passe par Jèko, jamais par un flux direct');
   } finally {
     restoreEnv(saved);
   }
@@ -77,7 +77,7 @@ test('Création checkout Jèko : requête API simulée, XOF en centimes, URL HTT
     const created = await createJekoPaymentRequest({
       amount: 1234,
       reference: 'PKD-UNIT-001',
-      paymentMethod: 'orange',
+      paymentMethod: 'wave',
       trackingToken: 'tracking-token-unit-test',
       origin: 'https://www.perokado.com/',
     });
@@ -86,7 +86,7 @@ test('Création checkout Jèko : requête API simulée, XOF en centimes, URL HTT
     assert.equal(captured.body.amountCents, 123400);
     assert.equal(captured.body.currency, 'XOF');
     assert.equal(captured.body.paymentDetails.type, 'redirect');
-    assert.equal(captured.body.paymentDetails.data.paymentMethod, 'orange');
+    assert.equal(captured.body.paymentDetails.data.paymentMethod, 'wave');
     assert.match(captured.body.paymentDetails.data.successUrl, /payment_return=success/);
     assert.equal(captured.options.headers['X-API-KEY'], 'unit-test-key');
     assert.equal(created.paymentRequestId, 'request-uuid-test');
