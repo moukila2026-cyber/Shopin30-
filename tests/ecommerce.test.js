@@ -123,15 +123,16 @@ test('Le paiement invité reste sécurisé et le guide n’expose pas le nom du 
   assert.match(guide, /ne payez pas via un lien générique/i);
 });
 
-test('Le bouton WhatsApp est un raccourci fixe animé et respecte les préférences de mouvement', async () => {
+test('Le bouton WhatsApp reste animé verticalement même si le système réduit les animations', async () => {
   const app = await readFile(new URL('../src/App.jsx', import.meta.url), 'utf8');
   const css = await readFile(new URL('../src/index.css', import.meta.url), 'utf8');
   assert.match(app, /className="whatsapp-float"/);
   assert.match(app, /buildWhatsappServiceUrl\(catalogData\.settings\.whatsappNumber/);
   assert.match(app, /aria-label="Contacter le service client sur WhatsApp"/);
   assert.match(css, /\.whatsapp-float\s*\{[^}]*position:\s*fixed/s);
-  assert.match(css, /@keyframes whatsapp-bob/);
+  assert.match(css, /@keyframes whatsapp-bob[\s\S]*?transform:\s*translateY\(-12px\)/);
   assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)/);
+  assert.doesNotMatch(css, /\.whatsapp-float\s*\{\s*animation:\s*none/);
 });
 
 test('Le catalogue propose Wave via le prestataire sécurisé, sans flux Wave direct', async () => {
