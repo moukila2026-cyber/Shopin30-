@@ -50,9 +50,9 @@
 
   /* Respecte la préférence système de réduction des animations */
   @media (prefers-reduced-motion: reduce) {
-    *,
-    *::before,
-    *::after {
+    *:not(.whatsapp-float),
+    *:not(.whatsapp-float)::before,
+    *:not(.whatsapp-float)::after {
       animation-duration: 0.01ms !important;
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
@@ -161,15 +161,15 @@ body {
   border-radius: 999px;
   box-shadow: 0 9px 24px rgba(24, 74, 52, .28), 0 2px 5px rgba(0,0,0,.12);
   text-decoration: none;
-  animation: whatsapp-bob 3.1s ease-in-out infinite;
-  transition: background-color .18s ease, box-shadow .18s ease, transform .18s ease;
+  animation: whatsapp-bob 2.2s ease-in-out infinite;
+  will-change: transform;
+  transition: background-color .18s ease, box-shadow .18s ease;
 }
 
 .whatsapp-float:hover {
   color: #fff;
   background: #105d3d;
   box-shadow: 0 13px 30px rgba(24, 74, 52, .34);
-  transform: scale(1.035);
 }
 
 .whatsapp-float__icon {
@@ -197,8 +197,8 @@ body {
 }
 
 @keyframes whatsapp-bob {
-  0%, 100% { translate: 0 0; }
-  50% { translate: 0 -9px; }
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-12px); }
 }
 
 @media (max-width: 480px) {
@@ -211,7 +211,6 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .whatsapp-float { animation: none; }
   .shop-shell article.group { transition: none; }
   .shop-shell article.group:hover { transform: none; }
 }
