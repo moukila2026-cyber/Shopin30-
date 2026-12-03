@@ -445,7 +445,10 @@ function mapOrderRow(row) {
       : '',
     deliverySlot: row.delivery_slot,
     paymentMethod: row.payment_method,
-    paymentProvider: row.payment_method || 'wave',
+    paymentProvider: row.payment_provider || 'jeko',
+    jekoPaymentRequestId: row.jeko_payment_request_id || '',
+    jekoTransactionId: row.jeko_transaction_id || '',
+    jekoRedirectUrl: row.jeko_redirect_url || '',
     waveSenderPhone: row.wave_sender_phone || '',
     waveTransactionRef: row.wave_transaction_ref || '',
     waveSessionId: row.wave_session_id || '',
@@ -486,11 +489,9 @@ export function createStore(adapterPromiseOrInstance) {
         const envWa = normalizeIvorianPhone(process.env.WHATSAPP_NUMBER || BRAND.defaultWhatsapp);
         const defaultSettings = {
           whatsappNumber: envWa || BRAND.defaultWhatsapp,
-          wavePhone: BRAND.defaultWavePhone,
-          wavePaymentUrl: '',
           shippingDisclaimer: BRAND.shippingDisclaimer,
           announcementBanner:
-            'Livraison Daloa Commune 1 000 F · Périphérie 1 500 F · Expédition dès 2 000 F · Paiement Wave Côte d’Ivoire uniquement · Suivi QR',
+            'Livraison Daloa Commune 1 000 F · Périphérie 1 500 F · Expédition dès 2 000 F · Paiement sécurisé Jèko · Suivi QR',
           storeOpen: true,
           deliveryZones: DELIVERY_ZONES,
         };
@@ -1021,63 +1022,6 @@ export function createStore(adapterPromiseOrInstance) {
         });
 
         // ------------------------------------------------------------------
-        // Numéro Wave d'encaissement unique — confirmé par le propriétaire le
-        // 29/11/2026 : +225 05 46 69 74 78. TOUTES les transactions du site y
-        // passent, articles maison comme articles partenaires, et c'est depuis
-        // ce compte que les reversements aux partenaires sont validés.
-        //
-        // Ce second passage (marqueur distinct) remet la valeur canonique en
-        // base quelle que soit la forme enregistrée auparavant : la valeur
-        // stockée prime sur WAVE_PHONE et sur la valeur par défaut du code,
-        // donc c'est elle qui est servie à la boutique et au paiement.
-        // ------------------------------------------------------------------
-        const { rows: waveConfirmeRows } = await adapter.query(
-          `SELECT 1 FROM store_settings WHERE key = 'wave_phone_confirme_2026_11_29_v1'`
-        );
-        if (waveConfirmeRows.length === 0) {
-          await adapter.query(
-            `UPDATE store_settings
-             SET value = jsonb_set(value, '{wavePhone}', to_jsonb($1::text), true),
-                 updated_at = NOW()
-             WHERE key = 'general'`,
-            [BRAND.defaultWavePhone]
-          );
-          // jsonb_build_object, et surtout pas un $1 glissé dans un littéral
-          // JSON : à l'intérieur d'une chaîne le marqueur n'est pas substitué et
-          // Postgres rejette le JSON (« invalid input syntax for type json »).
-          await adapter.query(
-            `INSERT INTO store_settings (key, value)
-             VALUES ('wave_phone_confirme_2026_11_29_v1',
-                     jsonb_build_object('done', true, 'wavePhone', $1::text))
-             ON CONFLICT (key) DO NOTHING`,
-            [BRAND.defaultWavePhone]
-          );
-          console.log(
-            `[Pèrôkadô] Numéro Wave d'encaissement unique verrouillé sur ${BRAND.defaultWavePhone}.`
-          );
-        }
-
-        // Migration idempotente unique du numéro Wave marchand officiel (+225 05 46 69 74 78),
-        // distinct du numéro WhatsApp Service Client (+225 05 01 30 33 43)
-        const { rows: wavePhoneMigRows } = await adapter.query(
-          `SELECT 1 FROM store_settings WHERE key = 'wave_phone_0546697478_v1'`
-        );
-        if (wavePhoneMigRows.length === 0) {
-          await adapter.query(
-            `UPDATE store_settings
-             SET value = jsonb_set(value, '{wavePhone}', to_jsonb($1::text), true),
-                 updated_at = NOW()
-             WHERE key = 'general'`,
-            [BRAND.defaultWavePhone]
-          );
-          await adapter.query(
-            `INSERT INTO store_settings (key, value)
-             VALUES ('wave_phone_0546697478_v1', '{"done":true}'::jsonb)
-             ON CONFLICT (key) DO NOTHING`
-          );
-        }
-
-        // ------------------------------------------------------------------
         // MIGRATION UNIQUE — articles partenaires publiés AVANT le modèle
         // « commission ajoutée au prix » (29/11/2026).
         //
@@ -1265,19 +1209,16 @@ export function createStore(adapterPromiseOrInstance) {
 
     return {
       whatsappNumber: stored.whatsappNumber || envWa || BRAND.defaultWhatsapp,
-      // Le compte marchand qui reçoit les paiements clients est fixe et unique.
-      // Les anciennes valeurs de réglages / variables d’environnement ne peuvent
-      // pas remplacer le numéro confirmé par le propriétaire.
-      wavePhone: BRAND.defaultWavePhone,
-      wavePaymentUrl: '',
       shippingDisclaimer:
         typeof stored.shippingDisclaimer === 'string' && stored.shippingDisclaimer.trim()
           ? stored.shippingDisclaimer
           : BRAND.shippingDisclaimer,
       announcementBanner:
         typeof stored.announcementBanner === 'string'
-          ? stored.announcementBanner.replace('Wave, Orange Money, MTN, Moov & espèces à la livraison', 'Paiement Wave Côte d’Ivoire uniquement')
-          : 'Livraison Daloa Commune 1 000 F · Périphérie 1 500 F · Expédition dès 2 000 F · Paiement Wave Côte d’Ivoire uniquement',
+          ? stored.announcementBanner
+              .replace(/Wave, Orange Money, MTN, Moov & espèces à la livraison/gi, 'Paiement sécurisé Jèko')
+              .replace(/Wave/gi, 'Jèko')
+          : 'Livraison Daloa Commune 1 000 F · Périphérie 1 500 F · Expédition dès 2 000 F · Paiement sécurisé Jèko',
       storeOpen: stored.storeOpen !== false,
       deliveryZones: storedZones.length > 0 ? storedZones : DELIVERY_ZONES,
       // Marketplace des commerçants partenaires
@@ -1293,10 +1234,9 @@ export function createStore(adapterPromiseOrInstance) {
     const next = {
       ...current,
       ...patch,
+      wavePhone: undefined,
+      wavePaymentUrl: undefined,
       freeShippingThreshold: 0,
-      // Verrouille le seul compte Wave autorisé à recevoir les paiements clients.
-      wavePhone: BRAND.defaultWavePhone,
-      wavePaymentUrl: '',
       whatsappNumber: normalizeIvorianPhone(patch.whatsappNumber || current.whatsappNumber),
       marketplaceEnabled: patch.marketplaceEnabled !== undefined ? patch.marketplaceEnabled !== false : current.marketplaceEnabled,
       marketplaceAutoApproveVendors:
@@ -1916,9 +1856,9 @@ export function createStore(adapterPromiseOrInstance) {
         `INSERT INTO orders (
           reference, request_id, status, customer_name, customer_phone, customer_phone_norm,
           city_zone_id, city_zone_name, neighborhood, address_details, latitude, longitude,
-          delivery_slot, payment_method, wave_sender_phone, wave_transaction_ref, tracking_token,
+          delivery_slot, payment_method, payment_provider, wave_sender_phone, wave_transaction_ref, tracking_token,
           customer_note, promo_code, subtotal, discount_amount, delivery_fee, total, items, customer_id
-        ) VALUES ($1,$2,'pending',$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23::jsonb,$24)
+        ) VALUES ($1,$2,'pending',$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,'jeko',$14,$15,$16,$17,$18,$19,$20,$21,$22,$23::jsonb,$24)
         RETURNING *`,
         [
           reference,
@@ -2189,10 +2129,13 @@ export function createStore(adapterPromiseOrInstance) {
       neighborhood: order.neighborhood,
       deliverySlot: order.deliverySlot,
       paymentMethod: order.paymentMethod,
-      paymentProvider: 'wave',
+      paymentProvider: order.paymentProvider,
       waveTransactionRef: order.waveTransactionRef,
       waveSessionId: order.waveSessionId,
       waveCheckoutUrl: order.waveCheckoutUrl,
+      jekoPaymentRequestId: order.jekoPaymentRequestId,
+      jekoTransactionId: order.jekoTransactionId,
+      jekoRedirectUrl: order.jekoRedirectUrl,
       trackingToken: order.trackingToken,
       subtotal: order.subtotal,
       discountAmount: order.discountAmount,
@@ -2293,76 +2236,93 @@ export function createStore(adapterPromiseOrInstance) {
     });
   }
 
-  // Attacher une session de checkout Wave Business à la commande fraîchement créée
-  async function attachWaveSession(reference, { sessionId, checkoutUrl }) {
+  // Limiter les lectures de réconciliation Jèko par commande : leur API peut
+  // fournir un Retry-After de plusieurs minutes pendant le traitement PSP.
+  async function claimJekoReconciliation(reference, minIntervalMs = 300_000) {
     const db = await ensureReady();
     const { rows } = await db.query(
       `UPDATE orders
-       SET payment_provider = 'wave',
-           wave_session_id = $2,
-           wave_checkout_url = $3,
+          SET jeko_last_reconciled_at = NOW()
+        WHERE UPPER(reference) = UPPER($1)
+          AND status = 'pending'
+          AND jeko_payment_request_id <> ''
+          AND (jeko_last_reconciled_at IS NULL OR
+               jeko_last_reconciled_at <= NOW() - ($2 * INTERVAL '1 millisecond'))
+        RETURNING reference`,
+      [String(reference || '').trim(), Math.max(30_000, Number(minIntervalMs) || 300_000)]
+    );
+    return rows.length > 0;
+  }
+
+  // Attacher la demande Jèko à la commande avant de rediriger le client.
+  async function attachJekoPaymentRequest(reference, { paymentRequestId, redirectUrl }) {
+    const db = await ensureReady();
+    const { rows } = await db.query(
+      `UPDATE orders
+       SET payment_provider = 'jeko',
+           jeko_payment_request_id = $2,
+           jeko_redirect_url = $3,
            updated_at = NOW()
-       WHERE reference = $1
+       WHERE reference = $1 AND status = 'pending'
        RETURNING *`,
-      [reference, String(sessionId || ''), String(checkoutUrl || '')]
+      [reference, String(paymentRequestId || ''), String(redirectUrl || '')]
     );
     return rows[0] ? mapOrderRow(rows[0]) : null;
   }
 
-  // Confirmation automatique par Webhook officiel Wave Business Checkout ou vérification directe API (sans intervention humaine)
-  async function confirmWaveWebhookPayment({
+  // Confirmation transactionnelle Jèko : seule une demande correspondant à la commande,
+  // au montant et à la méthode enregistrés peut faire passer pending -> preparing.
+  async function confirmJekoPayment({
     reference,
-    sessionId = '',
-    waveTransactionId = '',
-    waveSenderPhone = '',
-    actor = 'wave-webhook-auto',
+    paymentRequestId,
+    transactionId,
+    amount,
+    currency,
+    paymentMethod,
+    actor = 'jeko-webhook-auto',
   }) {
     const db = await ensureReady();
     const refClean = String(reference || '').trim().toUpperCase();
-    const sessClean = String(sessionId || '').trim();
-    return db.withTransaction(async (tx) => {
-      let rows = [];
-      if (refClean) {
-        const res = await tx.query(
-          `SELECT * FROM orders WHERE UPPER(reference) = $1 FOR UPDATE`,
-          [refClean]
-        );
-        rows = res.rows;
-      }
-      if (rows.length === 0 && sessClean) {
-        const res = await tx.query(
-          `SELECT * FROM orders WHERE wave_session_id = $1 FOR UPDATE`,
-          [sessClean]
-        );
-        rows = res.rows;
-      }
-      if (rows.length === 0) return { order: null, newlyConfirmed: false };
+    const requestClean = String(paymentRequestId || '').trim();
+    const transactionClean = String(transactionId || '').trim();
+    if (!refClean || !requestClean || !transactionClean) return { order: null, newlyConfirmed: false };
 
+    return db.withTransaction(async (tx) => {
+      const { rows } = await tx.query(
+        `SELECT * FROM orders WHERE UPPER(reference) = $1 FOR UPDATE`,
+        [refClean]
+      );
+      if (rows.length === 0) return { order: null, newlyConfirmed: false };
       const current = rows[0];
+      const expectedAmountCents = Number(current.total) * 100;
+      if (
+        current.payment_provider !== 'jeko' ||
+        current.jeko_payment_request_id !== requestClean ||
+        Number(amount) !== expectedAmountCents ||
+        String(currency || '').toUpperCase() !== 'XOF' ||
+        String(paymentMethod || '').toLowerCase() !== String(current.payment_method || '').toLowerCase()
+      ) {
+        return { order: null, newlyConfirmed: false };
+      }
+
       const wasPending = current.status === 'pending';
-      const nextStatus = wasPending ? 'preparing' : current.status;
+      if (!wasPending && current.jeko_transaction_id !== transactionClean) {
+        return { order: mapOrderRow(current), newlyConfirmed: false };
+      }
       const { rows: updated } = await tx.query(
         `UPDATE orders
-         SET status = $2,
-             payment_provider = 'wave',
-             wave_transaction_ref = COALESCE(NULLIF($3, ''), wave_transaction_ref),
-             wave_sender_phone = COALESCE(NULLIF($4, ''), wave_sender_phone),
-             handled_by = CASE WHEN status = 'pending' THEN $5 ELSE handled_by END,
+         SET status = CASE WHEN status = 'pending' THEN 'preparing' ELSE status END,
+             jeko_transaction_id = COALESCE(NULLIF(jeko_transaction_id, ''), $2),
+             handled_by = CASE WHEN status = 'pending' THEN $3 ELSE handled_by END,
              updated_at = NOW()
          WHERE id = $1
          RETURNING *`,
-        [
-          current.id,
-          nextStatus,
-          String(waveTransactionId || '').trim(),
-          String(waveSenderPhone || '').trim(),
-          actor,
-        ]
+        [current.id, transactionClean, actor]
       );
       if (wasPending) {
         await tx.query(
-          `INSERT INTO audit_logs (actor, action, target, details) VALUES ($1, 'order.wave_paid', $2, $3::jsonb)`,
-          [actor, current.reference, JSON.stringify({ waveTransactionId, sessionId: sessClean || null })]
+          `INSERT INTO audit_logs (actor, action, target, details) VALUES ($1, 'order.jeko_paid', $2, $3::jsonb)`,
+          [actor, current.reference, JSON.stringify({ paymentRequestId: requestClean, transactionId: transactionClean })]
         );
       }
       return { order: mapOrderRow(updated[0]), newlyConfirmed: wasPending };
@@ -3442,8 +3402,9 @@ export function createStore(adapterPromiseOrInstance) {
     trackOrder,
     listOrders,
     updateOrderStatus,
-    attachWaveSession,
-    confirmWaveWebhookPayment,
+    attachJekoPaymentRequest,
+    claimJekoReconciliation,
+    confirmJekoPayment,
     getDashboardStats,
     listAgents,
     createAgent,

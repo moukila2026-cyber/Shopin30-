@@ -318,7 +318,7 @@ export function Header({
           </div>
         </div>
 
-        {/* 2. SOUS-BARRE DE NAVIGATION #232F3E (Rayons, Ventes Flash, Tarifs, Wave) */}
+        {/* 2. SOUS-BARRE DE NAVIGATION #232F3E (Rayons, Ventes Flash, Tarifs, Jèko) */}
         <div className="bg-[#232F3E] text-white text-xs sm:text-[13px]">
           <div className="max-w-[1500px] mx-auto px-2 sm:px-4 flex items-center gap-1 overflow-x-auto no-scrollbar py-1">
             <button
@@ -407,10 +407,10 @@ export function Header({
               <span>Service Client</span>
             </a>
 
-            {/* Badge Wave à droite sur grands écrans */}
+            {/* Badge Jèko à droite sur grands écrans */}
             <div className="hidden xl:flex items-center gap-1.5 ml-auto pl-3 text-[11px] font-semibold text-[#A7E6FF] shrink-0">
               <ShieldCheck className="w-4 h-4 text-[#009EE3]" />
-              <span>Wave Côte d’Ivoire uniquement · Daloa dès 1 000 F</span>
+              <span>Paiement sécurisé Jèko · Daloa dès 1 000 F</span>
             </div>
           </div>
         </div>

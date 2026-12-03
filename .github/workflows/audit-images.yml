@@ -26,8 +26,8 @@ jobs:
           INITIAL: ${{ steps.audit.outputs.initial }}
           GESTION: ${{ steps.audit.outputs.gestion }}
           MARKETPLACE: ${{ steps.audit.outputs.marketplace }}
-          WAVE: ${{ steps.audit.outputs.wave }}
-          WAVE_OK: ${{ steps.audit.outputs.wave_ok }}
+          JEKO: ${{ steps.audit.outputs.jeko }}
+          JEKO_OK: ${{ steps.audit.outputs.jeko_ok }}
         run: |
           state=failure
           if [ "$OUTCOME" = success ]; then state=success; fi
@@ -36,9 +36,7 @@ jobs:
           gh api "repos/${GITHUB_REPOSITORY}/statuses/${GITHUB_SHA}" -f state="$state" -f context="audit-catalogue-code" -f description="${INITIAL:-Comparaison interrompue}" -f target_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" >/dev/null
           gh api "repos/${GITHUB_REPOSITORY}/statuses/${GITHUB_SHA}" -f state="$state" -f context="audit-modifications-gestion" -f description="${GESTION:-Comparaison interrompue}" -f target_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" >/dev/null
           gh api "repos/${GITHUB_REPOSITORY}/statuses/${GITHUB_SHA}" -f state="$state" -f context="audit-marketplace" -f description="${MARKETPLACE:-Marketplace non verifiee}" -f target_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" >/dev/null
-          # Le compte Wave d'encaissement a son propre statut, avec son propre
-          # etat : toutes les transactions du site passent par ce numero unique,
-          # donc une derive doit se voir sur le commit meme si les images vont bien.
-          wave_state=failure
-          if [ "$WAVE_OK" = "1" ]; then wave_state=success; fi
-          gh api "repos/${GITHUB_REPOSITORY}/statuses/${GITHUB_SHA}" -f state="$wave_state" -f context="audit-compte-wave" -f description="${WAVE:-Compte Wave non verifie}" -f target_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" >/dev/null
+          # Le checkout Jèko a son propre statut : aucun paiement réel n'est lancé.
+          jeko_state=failure
+          if [ "$JEKO_OK" = "1" ]; then jeko_state=success; fi
+          gh api "repos/${GITHUB_REPOSITORY}/statuses/${GITHUB_SHA}" -f state="$jeko_state" -f context="audit-checkout-jeko" -f description="${JEKO:-Checkout Jèko non vérifié}" -f target_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" >/dev/null

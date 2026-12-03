@@ -14,6 +14,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { createDatabaseAdapter, createStore } from '../server/store.js';
+import './helpers/jeko-test-setup.js';
 import { createApp } from '../server/app.js';
 import { BRAND } from '../shared/catalog.js';
 import { parserNomFichier } from '../scripts/importer-vues-produits.mjs';
@@ -173,32 +174,13 @@ test('V2. Libellés des trois vues : route dédiée, sans renvoyer la fiche', as
 });
 
 // ---------------------------------------------------------------------------
-test('V3. Numéro Wave d’encaissement unique : +225 05 46 69 74 78', async () => {
-  // Toutes les transactions du site — articles maison et articles partenaires —
-  // passent par ce seul numéro, confirmé par le propriétaire le 29/11/2026. Les
-  // numéros Wave sont normalisés en chiffres à l'enregistrement : la comparaison
-  // porte sur les chiffres, jamais sur la mise en forme.
-  // Les numéros Wave sont comparés sur leurs chiffres, l'indicatif +225 pouvant
-  // être présent ou absent : c'est le même compte.
-  const chiffresLocaux = (v) => {
-    const d = String(v).replace(/\D/g, '');
-    return d.startsWith('225') ? d.slice(3) : d;
-  };
-  assert.equal(
-    chiffresLocaux(BRAND.defaultWavePhone),
-    '0546697478',
-    'la valeur par défaut du code ne doit pas dériver'
-  );
-
+test('V3. Checkout Jèko seul : méthodes proposées et absence des paramètres Wave publics', async () => {
   const catalogue = await reqJson('/api/catalog');
-  const reglages = catalogue.data.settings || {};
-  assert.equal(
-    chiffresLocaux(reglages.wavePhone),
-    '0546697478',
-    'le compte d’encaissement servi à la boutique doit rester le numéro confirmé'
-  );
-
-  // Un seul moyen de paiement : Wave Côte d'Ivoire.
-  assert.equal(catalogue.data.paymentMethods.length, 1);
-  assert.equal(catalogue.data.paymentMethods[0].id, 'wave');
+  assert.deepEqual(catalogue.data.paymentMethods.map((method) => method.id), ['orange', 'mtn', 'moov', 'djamo']);
+  assert.equal(catalogue.data.settings.checkoutProvider, 'jeko');
+  assert.equal(catalogue.data.settings.jekoCheckoutEnabled, true);
+  assert.equal(Object.hasOwn(catalogue.data.settings, 'wavePhone'), false);
+  assert.equal(Object.hasOwn(catalogue.data.settings, 'wavePaymentUrl'), false);
+  assert.equal(Object.hasOwn(catalogue.data.brand, 'defaultWavePhone'), false);
+  assert.equal(Object.hasOwn(catalogue.data.brand, 'defaultWavePaymentUrl'), false);
 });

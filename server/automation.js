@@ -1,183 +1,150 @@
 // ==============================================================================
-// PÈRÔKADÔ — Automatisation Paiement 100% Wave Côte d’Ivoire & Webhooks :
-// 1) Wave Business Checkout officiel (https://api.wave.com/v1/checkout/sessions)
-//    + Signature optionnelle de requête (`WAVE_SIGNING_SECRET`)
-//    + Vérification cryptographique du Webhook (`Wave-Signature: t=...,v1=...`)
-// 2) Alertes automatiques vers l'équipe / livreurs (Telegram Bot / Webhook externe)
+// PÈRÔKADÔ — Checkout Jèko côté serveur, webhooks signés et alertes de commande.
 // ==============================================================================
 import crypto from 'node:crypto';
 import { formatFcfa } from '../shared/catalog.js';
 
-export function isWaveAutoCheckoutEnabled() {
-  return Boolean((process.env.WAVE_API_KEY || '').trim());
+export const JEKO_PAYMENT_METHODS = Object.freeze(['orange', 'mtn', 'moov', 'djamo']);
+
+function env(name) {
+  return String(process.env[name] || '').trim();
 }
 
-export function isInstantCheckoutEnabled() {
-  return isWaveAutoCheckoutEnabled();
+export function isJekoCheckoutRequested() {
+  return env('JEKO_ENABLED').toLowerCase() === 'true';
+}
+
+export function isJekoCheckoutConfigured() {
+  return Boolean(
+    env('JEKO_API_KEY') &&
+    env('JEKO_API_KEY_ID') &&
+    env('JEKO_STORE_ID') &&
+    env('JEKO_WEBHOOK_SECRET')
+  );
+}
+
+export function isJekoCheckoutEnabled() {
+  return isJekoCheckoutRequested() && isJekoCheckoutConfigured();
+}
+
+export function getCheckoutProvider() {
+  // Le checkout client a désormais un seul prestataire, même si ses secrets
+  // manquent : l'API répond alors indisponible au lieu de réactiver Wave.
+  return 'jeko';
 }
 
 export function getPaymentIntegrationStatus(origin = '') {
   const cleanOrigin = origin ? origin.replace(/\/+$/, '') : '';
   return {
-    waveAutoConfigured: isWaveAutoCheckoutEnabled(),
-    waveWebhookSecretConfigured: Boolean((process.env.WAVE_WEBHOOK_SECRET || '').trim()),
-    waveWebhookUrl: cleanOrigin ? `${cleanOrigin}/api/webhooks/wave` : '/api/webhooks/wave',
-    telegramConfigured: Boolean(
-      (process.env.TELEGRAM_BOT_TOKEN || '').trim() &&
-        (process.env.TELEGRAM_CHAT_ID || '').trim()
-    ),
+    checkoutProvider: getCheckoutProvider(),
+    jekoEnabled: isJekoCheckoutEnabled(),
+    jekoRequested: isJekoCheckoutRequested(),
+    jekoConfigured: isJekoCheckoutConfigured(),
+    jekoWebhookUrl: cleanOrigin ? `${cleanOrigin}/api/webhooks/jeko` : '/api/webhooks/jeko',
+    telegramConfigured: Boolean(env('TELEGRAM_BOT_TOKEN') && env('TELEGRAM_CHAT_ID')),
   };
 }
 
-/**
- * Crée une session de paiement officielle Wave Business Checkout (XOF).
- * L'application Wave du client s'ouvre automatiquement avec le montant exact verrouillé
- * (0 FCFA de surcoût agrégateur pour le client).
- */
-export async function createWaveCheckoutSession({ amount, reference, trackingToken, origin }) {
-  const apiKey = (process.env.WAVE_API_KEY || '').trim();
-  if (!apiKey) return null;
+export async function createJekoPaymentRequest({ amount, reference, paymentMethod, trackingToken, origin }) {
+  if (!isJekoCheckoutEnabled()) {
+    throw new Error('JEKO_CHECKOUT_NOT_CONFIGURED');
+  }
+  if (!JEKO_PAYMENT_METHODS.includes(paymentMethod)) {
+    throw new Error('JEKO_PAYMENT_METHOD_UNSUPPORTED');
+  }
+  const amountCents = Math.round(Number(amount) * 100);
+  if (!Number.isSafeInteger(amountCents) || amountCents < 100 || amountCents % 100 !== 0) {
+    throw new Error('JEKO_AMOUNT_INVALID');
+  }
 
-  const successUrl = `${origin}/?track=${encodeURIComponent(reference)}&token=${encodeURIComponent(trackingToken)}&paid=1`;
-  const errorUrl = `${origin}/?track=${encodeURIComponent(reference)}&token=${encodeURIComponent(trackingToken)}&payment_error=1`;
-
-  const rawBody = JSON.stringify({
-    amount: String(Math.round(amount)),
+  const cleanOrigin = String(origin || '').replace(/\/+$/, '');
+  const safeReference = String(reference || '').trim();
+  if (!cleanOrigin || !safeReference || safeReference.length < 5 || safeReference.length > 100) {
+    throw new Error('JEKO_PAYMENT_ARGUMENT_INVALID');
+  }
+  const query = new URLSearchParams({ track: safeReference, token: String(trackingToken || '') });
+  const body = {
+    storeId: env('JEKO_STORE_ID'),
+    amountCents,
     currency: 'XOF',
-    client_reference: reference,
-    success_url: successUrl,
-    error_url: errorUrl,
-  });
-
-  const headers = {
-    Authorization: `Bearer ${apiKey}`,
-    'Content-Type': 'application/json',
+    reference: safeReference,
+    paymentDetails: {
+      type: 'redirect',
+      data: {
+        paymentMethod,
+        successUrl: `${cleanOrigin}/?${query.toString()}&payment_return=success`,
+        errorUrl: `${cleanOrigin}/?${query.toString()}&payment_return=error`,
+      },
+    },
   };
 
-  // Support optionnel du Request Signing officiel Wave Business (`WAVE_SIGNING_SECRET`)
-  const signingSecret = (process.env.WAVE_SIGNING_SECRET || '').trim();
-  if (signingSecret) {
-    const timestamp = Math.floor(Date.now() / 1000);
-    const sig = crypto
-      .createHmac('sha256', signingSecret)
-      .update(`${timestamp}${rawBody}`)
-      .digest('hex');
-    headers['Wave-Signature'] = `t=${timestamp},v1=${sig}`;
-  }
-
-  const res = await fetch('https://api.wave.com/v1/checkout/sessions', {
+  const response = await fetch('https://api.jeko.africa/partner_api/payment_requests', {
     method: 'POST',
-    headers,
-    body: rawBody,
+    headers: {
+      'X-API-KEY': env('JEKO_API_KEY'),
+      'X-API-KEY-ID': env('JEKO_API_KEY_ID'),
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(12_000),
   });
-
-  if (!res.ok) {
-    const errBody = await res.text().catch(() => '');
-    throw new Error(`Wave Checkout API (${res.status}): ${errBody.slice(0, 180)}`);
+  const payload = await response.json().catch(() => null);
+  if (!response.ok) {
+    const providerError = String(payload?.id || payload?.message || `HTTP_${response.status}`).slice(0, 120);
+    const error = new Error(`JEKO_API_ERROR:${providerError}`);
+    error.status = response.status;
+    throw error;
   }
 
-  const data = await res.json();
+  let redirect;
+  try {
+    redirect = new URL(payload?.redirectUrl);
+  } catch {
+    throw new Error('JEKO_REDIRECT_URL_INVALID');
+  }
+  if (
+    payload?.storeId !== env('JEKO_STORE_ID') ||
+    payload?.reference !== safeReference ||
+    !payload?.id ||
+    redirect.protocol !== 'https:' ||
+    redirect.hostname !== 'pay.jeko.africa'
+  ) {
+    throw new Error('JEKO_RESPONSE_INVALID');
+  }
   return {
-    provider: 'wave',
-    sessionId: data.id || '',
-    launchUrl: data.wave_launch_url || '',
+    provider: 'jeko',
+    paymentRequestId: String(payload.id),
+    reference: safeReference,
+    storeId: String(payload.storeId),
+    status: String(payload.status || '').toLowerCase(),
+    redirectUrl: redirect.toString(),
+    paymentMethod,
   };
 }
 
-/**
- * Vérifie directement auprès de Wave Business l'état d'une session Checkout
- * (`GET https://api.wave.com/v1/checkout/sessions/:id`).
- */
-export async function fetchWaveCheckoutStatus(sessionId) {
-  const apiKey = (process.env.WAVE_API_KEY || '').trim();
-  if (!apiKey || !sessionId) return null;
-
-  const urlPath = `/v1/checkout/sessions/${encodeURIComponent(sessionId)}`;
-  const headers = {
-    Authorization: `Bearer ${apiKey}`,
-  };
-
-  const signingSecret = (process.env.WAVE_SIGNING_SECRET || '').trim();
-  if (signingSecret) {
-    const timestamp = Math.floor(Date.now() / 1000);
-    const sig = crypto
-      .createHmac('sha256', signingSecret)
-      .update(`${timestamp}`)
-      .digest('hex');
-    headers['Wave-Signature'] = `t=${timestamp},v1=${sig}`;
-  }
-
-  const res = await fetch(`https://api.wave.com${urlPath}`, {
-    method: 'GET',
-    headers,
-  });
-
-  if (!res.ok) return null;
-  const data = await res.json().catch(() => null);
-  if (!data) return null;
-
-  return {
-    id: data.id || sessionId,
-    checkoutStatus: String(data.checkout_status || '').toLowerCase(), // open | complete | expired
-    paymentStatus: String(data.payment_status || '').toLowerCase(), // processing | succeeded | cancelled
-    transactionId: data.transaction_id || '',
-    clientReference: data.client_reference || '',
-  };
+export async function fetchJekoPaymentRequest(paymentRequestId) {
+  if (!isJekoCheckoutEnabled() || !paymentRequestId) return null;
+  const response = await fetch(
+    `https://api.jeko.africa/partner_api/payment_requests/${encodeURIComponent(paymentRequestId)}`,
+    {
+      headers: {
+        'X-API-KEY': env('JEKO_API_KEY'),
+        'X-API-KEY-ID': env('JEKO_API_KEY_ID'),
+      },
+      signal: AbortSignal.timeout(8_000),
+    }
+  );
+  if (!response.ok) return null;
+  return response.json().catch(() => null);
 }
 
-/**
- * Vérifie la signature cryptographique du Webhook Wave (`Wave-Signature: t=...,v1=...`)
- * afin qu'aucune personne malveillante ne puisse simuler un faux paiement.
- * Compatible avec les deux variantes Wave (avec ou sans point séparateur entre timestamp et body).
- */
-export function verifyWaveWebhookSignature(rawBodyBuffer, signatureHeader) {
-  const secret = (process.env.WAVE_WEBHOOK_SECRET || '').trim();
-  if (!secret || !signatureHeader || !Buffer.isBuffer(rawBodyBuffer)) return false;
-
-  const parts = String(signatureHeader)
-    .split(',')
-    .map((s) => s.trim());
-  const timestampPart = parts.find((p) => p.startsWith('t='));
-  const signatures = parts
-    .filter((p) => p.startsWith('v1='))
-    .map((p) => p.slice(3).toLowerCase())
-    .filter((s) => /^[0-9a-f]{64}$/.test(s));
-
-  if (!timestampPart || signatures.length === 0) return false;
-  const timestamp = timestampPart.slice(2);
-
-  // Tolérance anti-rejeu de 10 minutes
-  const tsNum = Number(timestamp);
-  if (!Number.isFinite(tsNum) || tsNum <= 0) return false;
-  const nowSec = Math.floor(Date.now() / 1000);
-  if (Math.abs(nowSec - tsNum) > 600) return false;
-
-  // Wave Signing Secret concatène `${timestamp}${rawBody}` ; certains webhooks historiques signent `${timestamp}.${rawBody}`
-  const expectedNoDot = Buffer.from(
-    crypto
-      .createHmac('sha256', secret)
-      .update(Buffer.concat([Buffer.from(timestamp, 'utf8'), rawBodyBuffer]))
-      .digest('hex')
-      .toLowerCase(),
-    'utf8'
-  );
-  const expectedWithDot = Buffer.from(
-    crypto
-      .createHmac('sha256', secret)
-      .update(Buffer.concat([Buffer.from(`${timestamp}.`, 'utf8'), rawBodyBuffer]))
-      .digest('hex')
-      .toLowerCase(),
-    'utf8'
-  );
-
-  return signatures.some((sig) => {
-    const sigBuf = Buffer.from(sig, 'utf8');
-    const matchNoDot =
-      sigBuf.length === expectedNoDot.length && crypto.timingSafeEqual(sigBuf, expectedNoDot);
-    const matchWithDot =
-      sigBuf.length === expectedWithDot.length && crypto.timingSafeEqual(sigBuf, expectedWithDot);
-    return matchNoDot || matchWithDot;
-  });
+export function verifyJekoWebhookSignature(rawBodyBuffer, signatureHeader) {
+  const secret = env('JEKO_WEBHOOK_SECRET');
+  const received = String(signatureHeader || '').trim().toLowerCase();
+  if (!secret || !Buffer.isBuffer(rawBodyBuffer) || !/^[0-9a-f]{64}$/.test(received)) return false;
+  const expected = crypto.createHmac('sha256', secret).update(rawBodyBuffer).digest();
+  const actual = Buffer.from(received, 'hex');
+  return actual.length === expected.length && crypto.timingSafeEqual(actual, expected);
 }
 
 /**
@@ -194,7 +161,7 @@ export async function dispatchOrderAlert(order, eventType = 'order.created') {
 
   const header =
     eventType === 'payment.confirmed'
-      ? `✅ PAIEMENT WAVE CONFIRMÉ AUTOMATIQUEMENT — ${order.reference}`
+      ? `✅ PAIEMENT JÈKO CONFIRMÉ — ${order.reference}`
       : `🛒 NOUVELLE COMMANDE PÈRÔKADÔ — ${order.reference}`;
 
   const lines = [
@@ -202,8 +169,8 @@ export async function dispatchOrderAlert(order, eventType = 'order.created') {
     `👤 Client : ${order.customerName} (${order.customerPhone})`,
     `📍 Zone : ${order.cityZoneName} — ${order.neighborhood}`,
     `🕒 Créneau : ${order.deliverySlot}`,
-    `💳 Montant total Wave : ${formatFcfa(order.total)} (dont livraison ${formatFcfa(order.deliveryFee)})`,
-    order.waveTransactionRef ? `🧾 Réf Transaction Wave : ${order.waveTransactionRef}` : null,
+    `💳 Montant total : ${formatFcfa(order.total)} (dont livraison ${formatFcfa(order.deliveryFee)})`,
+    order.jekoTransactionId ? `🧾 Réf Jèko : ${order.jekoTransactionId}` : null,
     `📦 Articles :`,
     ...(order.items || []).map((i) => `  • ${i.quantity}× ${i.name} (${formatFcfa(i.lineTotal)})`),
     order.customerNote ? `📝 Note : ${order.customerNote}` : null,

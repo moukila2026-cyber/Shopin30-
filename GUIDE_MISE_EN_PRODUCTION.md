@@ -8,12 +8,12 @@ Votre boutique e-commerce **Pèrôkadô** est déployée en production et 100% o
 
 | Service | Adresse / Numéro officiel | Rôle |
 | :--- | :--- | :--- |
-| **Boutique publique** | **[https://www.perokado.com](https://www.perokado.com)** *(et `www.perokado.com`)* | Catalogue client, Ventes Flash, Panier, Paiement 100% Wave CI & Suivi Code QR |
+| **Boutique publique** | **[https://www.perokado.com](https://www.perokado.com)** *(et `www.perokado.com`)* | Catalogue client, Ventes Flash, Panier, Paiement Jèko & Suivi Code QR |
 | **Console Vendeur (Seller Central)** | **[https://www.perokado.com/gestion](https://www.perokado.com/gestion)** | Gestion des commandes, ajout/modification de produits & prix FCFA, codes promo, livreurs et paramètres |
-| **Numéro Wave Paiements (exclusif)** | **`+225 05 46 69 74 78`** | Réception dédiée uniquement aux paiements Wave des commandes clients |
-| **Service Client WhatsApp** | **`+225 05 01 30 33 43`** | Assistance client WhatsApp & suivi après-vente (distinct du numéro d’encaissement Wave) |
+| **Paiement clients** | Checkout sécurisé Jèko | Les commandes sont confirmées uniquement après validation serveur |
+| **Service Client WhatsApp** | **`+225 05 01 30 33 43`** | Assistance client WhatsApp & suivi après-vente |
 | **Santé API & Base Neon** | **[https://www.perokado.com/api/health](https://www.perokado.com/api/health)** | Vérification en direct de la connexion PostgreSQL Neon (`"durable": true`) |
-| **Webhook Wave Business signé** | `https://www.perokado.com/api/webhooks/wave` | Confirmation automatique 24h/24 des paiements Wave (`checkout.session.completed`) |
+| **Webhook Jèko signé** | `https://www.perokado.com/api/webhooks/jeko` | Confirmation serveur des paiements Jèko |
 
 ---
 
@@ -25,8 +25,8 @@ Aucune clé secrète n’est présente dans le dépôt GitHub (`.env` et `.env.*
 - `ADMIN_PASSWORD` *(Sensitive)* : Mot de passe principal de connexion à `/gestion`.
 - `SESSION_SECRET` *(Sensitive)* : Clé HMAC-SHA256 de signature des sessions administrateur/agents.
 - `WHATSAPP_NUMBER` : `2250501303343` *(Service client WhatsApp)*.
-- `WAVE_PHONE` : `+225 05 46 69 74 78` *(Numéro Wave dédié aux paiements)*.
-- `WAVE_API_KEY` & `WAVE_WEBHOOK_SECRET` *(Sensitive, dès activation de votre API Wave Business CI)* : Encaissement 100% automatique sans intervention humaine.
+- `JEKO_ENABLED`, `JEKO_API_KEY`, `JEKO_API_KEY_ID`, `JEKO_STORE_ID` et `JEKO_WEBHOOK_SECRET` : requis pour activer le checkout client Jèko.
+- `JEKO_ENABLED=true`, `JEKO_API_KEY`, `JEKO_API_KEY_ID`, `JEKO_STORE_ID` et `JEKO_WEBHOOK_SECRET` *(Sensitive)* : requis pour activer le checkout client Jèko. Sans cette configuration, le site bloque la commande avant son enregistrement.
 - `PUBLIC_ORIGIN` : `https://www.perokado.com`.
 
 ---
@@ -49,7 +49,6 @@ Aucune clé secrète n’est présente dans le dépôt GitHub (`.env` et `.env.*
 
 ---
 
-## 4. Encaissements 100% Wave Côte d’Ivoire (`+225 05 46 69 74 78`)
+## 4. Paiement client via Jèko
 
-1. **Mode Wave Direct (actif immédiatement)** : Le client règle exactement le montant affiché en FCFA (0 F de surcoût agrégateur) vers votre numéro Wave dédié **`+225 05 46 69 74 78`**, indique sa référence Wave et reçoit immédiatement son **Code QR de suivi en direct**.
-2. **Mode Wave Business 100% Automatique (`business.wave.com/dev-portal`)** : Dès que vous ajoutez `WAVE_API_KEY` et `WAVE_WEBHOOK_SECRET` dans Vercel (sans cocher IP Whitelisting), l’application Wave du client s’ouvre automatiquement avec le montant exact verrouillé et sa commande passe toute seule en **« Préparation »** dès confirmation du paiement.
+Le paiement de commande utilise exclusivement le checkout Jèko. Une demande de paiement n’est créée qu’après activation et configuration des variables Jèko ci-dessus. La commande reste en attente jusqu’à une confirmation reçue et vérifiée côté serveur (webhook signé ou réconciliation); le retour du navigateur ne confirme jamais le paiement. Aucun paiement réel ni déploiement ne doit être lancé sans configuration valide et autorisation explicite. Les reversements Marketplace vendeurs sont un flux séparé et ne sont pas modifiés par cette intégration.

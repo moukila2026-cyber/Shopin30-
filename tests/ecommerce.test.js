@@ -1,5 +1,5 @@
 // ==============================================================================
-// PÈRÔKADÔ — Suite de tests automatisés (Tarifs sans gratuité, Wave uniquement, QR Suivi, Sécurité)
+// PÈRÔKADÔ — Suite de tests automatisés (Tarifs, checkout Jèko, QR Suivi, Sécurité)
 // ==============================================================================
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,12 +8,49 @@ import crypto from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { createDatabaseAdapter, createStore } from '../server/store.js';
 import { createApp } from '../server/app.js';
-import { INITIAL_PRODUCTS, isValidWaveTransactionReference } from '../shared/catalog.js';
+import { INITIAL_PRODUCTS, JEKO_CHECKOUT_METHODS } from '../shared/catalog.js';
 
 process.env.ADMIN_PASSWORD = 'TestAdminStrongPassword!2026';
 process.env.SESSION_SECRET = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
-process.env.WAVE_WEBHOOK_SECRET = 'whsec_test_wave_secret_2026';
+process.env.JEKO_ENABLED = 'true';
+process.env.JEKO_API_KEY = 'test-jeko-api-key';
+process.env.JEKO_API_KEY_ID = 'test-jeko-api-key-id';
+process.env.JEKO_STORE_ID = 'test-jeko-store';
+process.env.JEKO_WEBHOOK_SECRET = 'test-jeko-webhook-secret';
 process.env.GOOGLE_CLIENT_ID = 'test-google-client-id.apps.googleusercontent.com';
+
+const nativeFetch = globalThis.fetch;
+let failNextJekoRequest = false;
+globalThis.fetch = async (url, options = {}) => {
+  const target = String(url);
+  if (target === 'https://api.jeko.africa/partner_api/payment_requests' && options.method === 'POST') {
+    if (failNextJekoRequest) {
+      failNextJekoRequest = false;
+      return new Response(JSON.stringify({ message: 'simulated provider outage' }), { status: 503 });
+    }
+    const body = JSON.parse(options.body);
+    const id = `jeko-request-${body.reference}`;
+    return new Response(JSON.stringify({
+      id,
+      storeId: process.env.JEKO_STORE_ID,
+      reference: body.reference,
+      status: 'pending',
+      redirectUrl: `https://pay.jeko.africa/pay_request/pr/${encodeURIComponent(id)}`,
+    }), { status: 201, headers: { 'Content-Type': 'application/json' } });
+  }
+  if (target.startsWith('https://api.jeko.africa/partner_api/payment_requests/')) {
+    const id = target.split('/').pop();
+    return new Response(JSON.stringify({
+      id,
+      storeId: process.env.JEKO_STORE_ID,
+      reference: '',
+      paymentMethod: 'orange',
+      status: 'pending',
+      transaction: { id: '', status: 'pending', amount: { amount: 0, currency: 'XOF' } },
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  }
+  return nativeFetch(url, options);
+};
 
 let store;
 let server;
@@ -65,46 +102,32 @@ async function reqJson(path, { method = 'GET', body, token, origin, cookie } = {
   return { status: res.status, headers: res.headers, data };
 }
 
-test('Le checkout invité et les pages légales n’exigent pas de connexion Google', async () => {
+test('Le checkout invité, les règles et le guide de paiement utilisent Jèko sans connexion Google', async () => {
   const privacy = await readFile(new URL('../public/legal/confidentialite.html', import.meta.url), 'utf8');
   const terms = await readFile(new URL('../public/legal/conditions.html', import.meta.url), 'utf8');
   const checkout = await readFile(new URL('../src/components/CartDrawer.jsx', import.meta.url), 'utf8');
+  const guide = await readFile(new URL('../public/paiement.html', import.meta.url), 'utf8');
   assert.match(privacy, /La commande se fait sans compte et sans connexion Google/);
   assert.match(privacy, /coordonnées exactes sont traitées uniquement si vous appuyez volontairement/);
   assert.match(privacy, /perokado\.com@gmail\.com/);
   assert.match(terms, /Commande sans compte/);
-  assert.match(terms, /www\.perokado\.com/);
+  assert.match(terms, /checkout sécurisé Jèko/);
   assert.match(checkout, /Aucune connexion Google ni aucun mot de passe requis/);
   assert.match(checkout, /disabled=\{!canSubmitOrder\}/);
-  assert.match(checkout, /une référence de transaction Wave valide/);
-  assert.doesNotMatch(checkout, /accounts\.google\.com\/gsi\/client|fenêtre de connexion Google ne peut pas être chargée/);
+  assert.match(checkout, /checkout Jèko/);
+  assert.doesNotMatch(checkout, /Wave|accounts\.google\.com\/gsi\/client/);
+  assert.match(guide, /Comment commander et payer par Jèko/);
+  assert.match(guide, /le retour sur le site.*ne constitue pas une preuve/i);
+  assert.match(guide, /ne payez pas via un lien générique/i);
 });
 
-test('Une référence Wave doit avoir une forme plausible, sans espace et avec une longueur valide', () => {
-  assert.equal(isValidWaveTransactionReference('T7K9P2M4'), true);
-  assert.equal(isValidWaveTransactionReference('WV_TXN-2026/001'), true);
-  assert.equal(isValidWaveTransactionReference('ABC12'), false);
-  assert.equal(isValidWaveTransactionReference('ABC 1234'), false);
-  assert.equal(isValidWaveTransactionReference(''), false);
-});
-
-test('Le compte marchand Wave reste unique et les étapes de paiement sont publiées', async () => {
-  const attemptedChange = await store.updateSettings({
-    wavePhone: '+225 07 00 00 00 00',
-    wavePaymentUrl: 'https://pay.wave.com/m/autre-compte',
-  });
-  assert.equal(attemptedChange.wavePhone, '+225 05 46 69 74 78');
-  assert.equal(attemptedChange.wavePaymentUrl, '');
-
-  const settings = await store.getSettings();
-  assert.equal(settings.wavePhone, '+225 05 46 69 74 78');
-  assert.equal(settings.wavePaymentUrl, '');
-
-  const guide = await readFile(new URL('../public/paiement.html', import.meta.url), 'utf8');
-  assert.match(guide, /Comment commander et payer par Wave/);
-  assert.match(guide, /\+225 05 46 69 74 78/);
-  assert.match(guide, /la vérification du paiement est manuelle/i);
-  assert.match(guide, /Ne payez pas un autre numéro/i);
+test('Le catalogue client propose uniquement des méthodes Jèko, sans Wave direct ni Wave comme opérateur', async () => {
+  assert.deepEqual(JEKO_CHECKOUT_METHODS.map((method) => method.id), ['orange', 'mtn', 'moov', 'djamo']);
+  const catalog = await reqJson('/api/catalog');
+  assert.equal(catalog.status, 200);
+  assert.deepEqual(catalog.data.paymentMethods.map((method) => method.id), ['orange', 'mtn', 'moov', 'djamo']);
+  assert.equal(catalog.data.settings.checkoutProvider, 'jeko');
+  assert.equal(catalog.data.settings.jekoCheckoutEnabled, true);
 });
 
 test('Le référencement utilise www, un sitemap cohérent et des pages canoniques', async () => {
@@ -190,9 +213,7 @@ test('Google Sign-In vérifie le justificatif, ouvre une session client isolée 
     cityZoneId: 'daloa-commune',
     neighborhood: 'Tazibouo',
     deliverySlot: 'matin',
-    paymentMethod: 'wave',
-    waveSenderPhone: '0708091011',
-    waveTransactionRef: 'WV_GOOGLE_TEST',
+    paymentMethod: 'orange',
     items: [{ productId: 'google-auth-test-product', quantity: 1 }],
   }, { customerId: login.data.customer.id });
   const linkedOrder = await db.query('SELECT customer_id FROM orders WHERE reference = $1', [order.order.reference]);
@@ -226,10 +247,10 @@ test('1. Catalogue & Grille tarifaire : Daloa Commune 1000 F, Périphérie 1500 
   assert.equal(issia?.fee, 2000);
   assert.equal(vavoua?.fee, 2000);
 
-  // Seul Wave Côte d’Ivoire est proposé
+  // Seules les méthodes de paiement prises en charge par Jèko sont proposées
   assert.deepEqual(
     catalog.data.paymentMethods.map((m) => m.id),
-    ['wave']
+    ['orange', 'mtn', 'moov', 'djamo']
   );
 });
 
@@ -411,111 +432,53 @@ test('Synchro de complétude : réinsère les fiches manquantes sans écraser le
   } finally { await first.close(); }
 });
 
-test('2. Protection CSRF / Same-Origin et rejet des moyens de paiement inconnus', async () => {
-  const csrfRes = await reqJson('/api/orders', {
-    method: 'POST',
-    origin: 'https://evil-attacker.example.com',
-    body: {},
-  });
+test('2. Protection CSRF, rejet de Wave et configuration obligatoire du checkout Jèko', async () => {
+  const csrfRes = await reqJson('/api/orders', { method: 'POST', origin: 'https://evil-attacker.example.com', body: {} });
   assert.equal(csrfRes.status, 403);
 
-  const nonWaveRes = await reqJson('/api/orders', {
+  const invalidMethod = await reqJson('/api/orders', {
     method: 'POST',
     body: {
-      requestId: 'req_non_wave_1',
-      customerName: 'Client Test',
-      customerPhone: '0708091011',
-      cityZoneId: 'daloa-commune',
-      neighborhood: 'Lobia',
-      deliverySlot: 'matin',
-      paymentMethod: 'bitcoin-libre',
-      waveSenderPhone: '0708091011',
-      waveTransactionRef: 'TWAVE1234',
+      requestId: 'req_non_jeko_method_1', customerName: 'Client Test', customerPhone: '0708091011',
+      cityZoneId: 'daloa-commune', neighborhood: 'Lobia', deliverySlot: 'matin', paymentMethod: 'wave',
       items: [{ productId: 'ecouteurs-airpulse-pro', quantity: 1 }],
     },
   });
-  assert.equal(nonWaveRes.status, 400);
+  assert.equal(invalidMethod.status, 400, 'Wave ne peut plus être choisi pour une nouvelle commande');
 
   const invalidIvorianPhone = await reqJson('/api/orders', {
     method: 'POST',
     body: {
-      requestId: 'req_invalid_ci_phone',
-      customerName: 'Client Test',
-      customerPhone: '1234567890',
-      cityZoneId: 'daloa-commune',
-      neighborhood: 'Lobia',
-      deliverySlot: 'matin',
-      paymentMethod: 'wave',
-      waveSenderPhone: '0708091011',
-      waveTransactionRef: 'TWAVE1234',
+      requestId: 'req_invalid_ci_phone', customerName: 'Client Test', customerPhone: '1234567890',
+      cityZoneId: 'daloa-commune', neighborhood: 'Lobia', deliverySlot: 'matin', paymentMethod: 'orange',
       items: [{ productId: 'ecouteurs-airpulse-pro', quantity: 1 }],
     },
   });
   assert.equal(invalidIvorianPhone.status, 400, 'Un faux numéro mobile ne peut pas créer de commande');
   assert.match(invalidIvorianPhone.data.error, /ivoirien|01, 05 ou 07/i);
 
-  const invalidWavePhone = await reqJson('/api/orders', {
-    method: 'POST',
-    body: {
-      requestId: 'req_invalid_wave_phone',
-      customerName: 'Client Test',
-      customerPhone: '0708091011',
-      cityZoneId: 'daloa-commune',
-      neighborhood: 'Lobia',
-      deliverySlot: 'matin',
-      paymentMethod: 'wave',
-      waveSenderPhone: '1234567890',
-      waveTransactionRef: 'TWAVE1234',
-      items: [{ productId: 'ecouteurs-airpulse-pro', quantity: 1 }],
-    },
-  });
-  assert.equal(invalidWavePhone.status, 400, 'Un faux numéro Wave ne peut pas créer de commande');
-
-  const originalWaveApiKey = process.env.WAVE_API_KEY;
-  delete process.env.WAVE_API_KEY;
+  const oldEnabled = process.env.JEKO_ENABLED;
+  process.env.JEKO_ENABLED = 'false';
   try {
-    const missingReference = await reqJson('/api/orders', {
+    const disabled = await reqJson('/api/orders', {
       method: 'POST',
       body: {
-        requestId: 'req_missing_wave_ref',
-        customerName: 'Client Test',
-        customerPhone: '0708091011',
-        cityZoneId: 'daloa-commune',
-        neighborhood: 'Lobia',
-        deliverySlot: 'matin',
-        paymentMethod: 'wave',
-        waveSenderPhone: '0708091011',
-        waveTransactionRef: '',
+        requestId: 'req_jeko_disabled', customerName: 'Client Test', customerPhone: '0708091011',
+        cityZoneId: 'daloa-commune', neighborhood: 'Lobia', deliverySlot: 'matin', paymentMethod: 'orange',
         items: [{ productId: 'ecouteurs-airpulse-pro', quantity: 1 }],
       },
     });
-    assert.equal(missingReference.status, 400);
-    assert.equal(missingReference.data.code, 'PAYMENT_REF_REQUIRED');
-
-    const malformedReference = await reqJson('/api/orders', {
-      method: 'POST',
-      body: {
-        requestId: 'req_malformed_wave_ref',
-        customerName: 'Client Test',
-        customerPhone: '0708091011',
-        cityZoneId: 'daloa-commune',
-        neighborhood: 'Lobia',
-        deliverySlot: 'matin',
-        paymentMethod: 'wave',
-        waveSenderPhone: '0708091011',
-        waveTransactionRef: 'ABC 123',
-        items: [{ productId: 'ecouteurs-airpulse-pro', quantity: 1 }],
-      },
-    });
-    assert.equal(malformedReference.status, 400);
-    assert.equal(malformedReference.data.code, 'VALIDATION_ERROR');
+    assert.equal(disabled.status, 503);
+    assert.equal(disabled.data.code, 'JEKO_CHECKOUT_NOT_CONFIGURED');
   } finally {
-    if (originalWaveApiKey === undefined) delete process.env.WAVE_API_KEY;
-    else process.env.WAVE_API_KEY = originalWaveApiKey;
+    process.env.JEKO_ENABLED = oldEnabled;
   }
+
+  const removedWaveWebhook = await fetch(`${baseUrl}/api/webhooks/wave`, { method: 'POST' });
+  assert.equal(removedWaveWebhook.status, 404);
 });
 
-test('3. Commande Wave > 50 000 FCFA : livraison toujours facturée (pas de gratuité), référence + jeton QR de suivi en direct', async () => {
+test('3. Commande Jèko > 50 000 FCFA : livraison toujours facturée, commande idempotente et jeton QR de suivi', async () => {
   const beforeCat = await reqJson('/api/catalog');
   const phoneProd = beforeCat.data.products.find((p) => p.id === 'smartphone-nova-x12');
   assert.ok(phoneProd);
@@ -532,9 +495,7 @@ test('3. Commande Wave > 50 000 FCFA : livraison toujours facturée (pas de grat
     latitude: 6.8772,
     longitude: -6.4503,
     deliverySlot: 'matin',
-    paymentMethod: 'wave',
-    waveSenderPhone: '0708091011',
-    waveTransactionRef: 'TWAVE987654',
+    paymentMethod: 'orange',
     promoCode: 'BIENVENUE10',
     items: [{ productId: phoneProd.id, quantity: 1 }],
   };
@@ -544,8 +505,10 @@ test('3. Commande Wave > 50 000 FCFA : livraison toujours facturée (pas de grat
   assert.equal(created.data.duplicate, false);
   const order = created.data.order;
   assert.match(order.reference, /^PKD-[A-Z0-9]{6}$/);
-  assert.equal(order.paymentMethod, 'wave');
-  assert.equal(order.waveTransactionRef, 'TWAVE987654');
+  assert.equal(order.paymentMethod, 'orange');
+  assert.equal(order.paymentProvider, 'jeko');
+  assert.ok(order.jekoPaymentRequestId);
+  assert.match(order.jekoRedirectUrl, /^https:\/\/pay\.jeko\.africa\//);
   assert.equal(order.latitude, 6.8772);
   assert.equal(order.longitude, -6.4503);
   assert.equal(order.mapsUrl, 'https://www.google.com/maps?q=6.8772,-6.4503');
@@ -588,6 +551,38 @@ test('3. Commande Wave > 50 000 FCFA : livraison toujours facturée (pas de grat
     body: { reference: order.reference, phone: '+225 07 08 09 10 11' },
   });
   assert.equal(manualTrack.status, 200);
+});
+
+test('Échec Jèko après enregistrement : reprise avec le même requestId sans seconde décrémentation du stock', async () => {
+  const catalogBefore = await reqJson('/api/catalog');
+  const product = catalogBefore.data.products.find((item) => Number(item.stock) >= 2);
+  assert.ok(product, 'un article en stock est disponible pour le scénario');
+  const stockBefore = Number(product.stock);
+  const payload = {
+    requestId: 'req_jeko_provider_retry_2026',
+    customerName: 'Awa Reprise',
+    customerPhone: '0701010101',
+    cityZoneId: 'daloa-commune',
+    neighborhood: 'Lobia',
+    deliverySlot: 'matin',
+    paymentMethod: 'orange',
+    items: [{ productId: product.id, quantity: 1 }],
+  };
+
+  failNextJekoRequest = true;
+  const failed = await reqJson('/api/orders', { method: 'POST', body: payload });
+  assert.equal(failed.status, 502);
+  assert.equal(failed.data.code, 'JEKO_PAYMENT_REQUEST_FAILED');
+
+  // La commande et sa décrémentation stock ont été conservées. Le même
+  // requestId permet une reprise idempotente au lieu de créer une autre commande.
+  const retry = await reqJson('/api/orders', { method: 'POST', body: payload });
+  assert.equal(retry.status, 200);
+  assert.equal(retry.data.duplicate, true);
+  assert.ok(retry.data.jekoCheckoutUrl);
+  const catalogAfter = await reqJson('/api/catalog');
+  const productAfter = catalogAfter.data.products.find((item) => item.id === product.id);
+  assert.equal(Number(productAfter.stock), stockBefore - 1);
 });
 
 test('4. Admin, Agents révocables, Annulation avec restitution stock et Expédition Issia à 2 000 F', async () => {
@@ -637,9 +632,7 @@ test('4. Admin, Agents révocables, Annulation avec restitution stock et Expédi
       cityZoneId: 'expedition-issia',
       neighborhood: 'Issia Gare',
       deliverySlot: 'soir',
-      paymentMethod: 'wave',
-      waveSenderPhone: '0504030201',
-      waveTransactionRef: 'TWAVE555888',
+      paymentMethod: 'orange',
       items: [{ productId: 'ecouteurs-airpulse-pro', quantity: 1 }],
     },
   });
@@ -707,199 +700,110 @@ test('5. Upload photo binaire sécurisé : rejette un faux fichier et accepte un
   assert.deepEqual(removed.data.product.photoSlots, [true, false, true]);
 });
 
-test('6. Webhook Wave Business 100% automatique : rejette une fausse signature et valide automatiquement un paiement signé', async () => {
-  // Créer une commande en attente
+test('6. Webhook Jèko : rejette une fausse signature et confirme seulement la transaction correspondante', async () => {
   const created = await reqJson('/api/orders', {
     method: 'POST',
     body: {
-      requestId: 'req_auto_webhook_001',
-      customerName: 'Awa Bamba',
-      customerPhone: '0709112233',
-      cityZoneId: 'daloa-commune',
-      neighborhood: 'Tazibouo',
-      deliverySlot: 'matin',
-      paymentMethod: 'wave',
-      waveSenderPhone: '0709112233',
-      waveTransactionRef: 'PENDING',
+      requestId: 'req_jeko_webhook_001', customerName: 'Awa Bamba', customerPhone: '0709112233',
+      cityZoneId: 'daloa-commune', neighborhood: 'Tazibouo', deliverySlot: 'matin', paymentMethod: 'orange',
       items: [{ productId: 'bouilloire-inox-2l', quantity: 1 }],
     },
   });
   assert.equal(created.status, 201);
   assert.equal(created.data.order.status, 'pending');
 
-  const payloadStr = JSON.stringify({
-    type: 'checkout.session.completed',
-    data: {
-      client_reference: created.data.order.reference,
-      transaction_id: 'WAVE_AUTO_TX_998877',
-      sender_mobile: '+2250709112233',
-    },
-  });
-
-  // 1) Rejet d'un webhook falsifié
-  const badRes = await fetch(`${baseUrl}/api/webhooks/wave`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Wave-Signature': 't=1700000000,v1=deadbeef',
-    },
-    body: payloadStr,
+  const payload = {
+    id: 'jeko-transaction-auto-1',
+    amount: { amount: created.data.order.total * 100, currency: 'XOF' },
+    status: 'success',
+    paymentMethod: 'orange',
+    transactionType: 'payment',
+    storeId: process.env.JEKO_STORE_ID,
+    transactionDetails: { id: created.data.order.jekoPaymentRequestId, reference: created.data.order.reference },
+  };
+  const payloadStr = JSON.stringify(payload);
+  const badRes = await fetch(`${baseUrl}/api/webhooks/jeko`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'Jeko-Event': 'TRANSACTION_COMPLETED', 'Jeko-Signature': 'deadbeef' }, body: payloadStr,
   });
   assert.equal(badRes.status, 401);
 
-  // 2) Validation automatique avec signature HMAC-SHA256 authentique
-  const ts = Math.floor(Date.now() / 1000);
-  const hmac = crypto
-    .createHmac('sha256', process.env.WAVE_WEBHOOK_SECRET)
-    .update(`${ts}.${payloadStr}`)
-    .digest('hex');
-
-  const goodRes = await fetch(`${baseUrl}/api/webhooks/wave`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Wave-Signature': `t=${ts},v1=${hmac}`,
-    },
-    body: payloadStr,
+  const signature = crypto.createHmac('sha256', process.env.JEKO_WEBHOOK_SECRET).update(payloadStr).digest('hex');
+  const goodRes = await fetch(`${baseUrl}/api/webhooks/jeko`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'Jeko-Event': 'TRANSACTION_COMPLETED', 'Jeko-Signature': signature }, body: payloadStr,
   });
   assert.equal(goodRes.status, 200);
+  assert.equal((await goodRes.json()).newlyConfirmed, true);
 
-  // Vérifier que le suivi QR client est passé tout seul à 'preparing' (Wave validé) sans aucune action humaine
   const tracked = await reqJson('/api/orders/track', {
-    method: 'POST',
-    body: {
-      reference: created.data.order.reference,
-      token: created.data.order.trackingToken,
-    },
+    method: 'POST', body: { reference: created.data.order.reference, token: created.data.order.trackingToken },
   });
   assert.equal(tracked.status, 200);
   assert.equal(tracked.data.order.status, 'preparing');
-  assert.equal(tracked.data.order.waveTransactionRef, 'WAVE_AUTO_TX_998877');
+  assert.equal(tracked.data.order.jekoTransactionId, 'jeko-transaction-auto-1');
 });
 
-test('7. Gamme SMART TECHNOLOGY, séparation stricte Wave (+225 05 46 69 74 78) vs WhatsApp (+225 05 01 30 33 43) & Webhook signé Wave Business', async () => {
-  // 1) Vérifier le catalogue public + les 2 numéros officiels distincts
+test('7. Checkout Jèko : le paiement est associé au Store ID et à la commande, WhatsApp reste distinct', async () => {
   const cat = await reqJson('/api/catalog');
   assert.equal(cat.status, 200);
-  assert.equal(cat.data.settings.wavePhone, '+225 05 46 69 74 78');
   assert.equal(cat.data.settings.whatsappNumber, '2250501303343');
-  assert.deepEqual(
-    cat.data.paymentMethods.map((m) => m.id),
-    ['wave']
-  );
+  assert.deepEqual(cat.data.paymentMethods.map((method) => method.id), ['orange', 'mtn', 'moov', 'djamo']);
+  assert.ok(!cat.data.paymentMethods.some((method) => method.id === 'wave'));
 
   const smartFrigo = cat.data.products.find((p) => p.id === 'smart-frigo-4-portes-inverter-inox');
   const smartFoutou = cat.data.products.find((p) => p.id === 'smart-broyeur-foutou-stpe-792');
   const smartMicro = cat.data.products.find((p) => p.id === 'smart-micro-ondes-25l-stmw-25wg');
-  assert.ok(smartFrigo, 'Réfrigérateur 4 portes SMART présent');
-  assert.ok(smartFoutou, 'Machine à foutou SMART présente');
-  assert.ok(smartMicro, 'Micro-ondes 25L SMART présent');
+  assert.ok(smartFrigo && smartFoutou && smartMicro, 'Catalogue SMART TECHNOLOGY disponible');
 
-  // 2) Vérifier que l'administrateur peut modifier un prix SMART TECHNOLOGY à tout moment selon le fournisseur
-  const adminLogin = await reqJson('/api/admin/login', {
-    method: 'POST',
-    body: { credential: process.env.ADMIN_PASSWORD },
-  });
+  const adminLogin = await reqJson('/api/admin/login', { method: 'POST', body: { credential: process.env.ADMIN_PASSWORD } });
   const adminToken = adminLogin.data.token;
-
   const updatedRes = await reqJson(`/api/admin/products/${smartMicro.id}`, {
-    method: 'PUT',
-    token: adminToken,
+    method: 'PUT', token: adminToken,
     body: {
-      name: smartMicro.name,
-      category: smartMicro.category,
-      price: 43500,
-      compareAtPrice: 65000,
-      stock: 12,
-      badge: smartMicro.badge,
-      featured: true,
-      active: true,
-      shortDescription: smartMicro.shortDescription,
-      description: smartMicro.description,
-      specs: smartMicro.specs,
+      name: smartMicro.name, category: smartMicro.category, price: 43500, compareAtPrice: 65000,
+      stock: 12, badge: smartMicro.badge, featured: true, active: true,
+      shortDescription: smartMicro.shortDescription, description: smartMicro.description, specs: smartMicro.specs,
     },
   });
   assert.equal(updatedRes.status, 200);
   assert.equal(updatedRes.data.product.price, 43500);
 
-  // 3) Créer une commande sur la machine à foutou SMART TECHNOLOGY
   const created = await reqJson('/api/orders', {
     method: 'POST',
     body: {
-      requestId: 'req_wave_webhook_smart_01',
-      customerName: 'Koné Mariam',
-      customerPhone: '0744556677',
-      cityZoneId: 'daloa-commune',
-      neighborhood: 'Commerce',
-      deliverySlot: 'apres-midi',
-      paymentMethod: 'wave',
-      waveSenderPhone: '0744556677',
-      waveTransactionRef: 'PENDING_WAVE',
+      requestId: 'req_jeko_smart_01', customerName: 'Koné Mariam', customerPhone: '0744556677',
+      cityZoneId: 'daloa-commune', neighborhood: 'Commerce', deliverySlot: 'apres-midi', paymentMethod: 'orange',
       items: [{ productId: smartFoutou.id, quantity: 1 }],
     },
   });
   assert.equal(created.status, 201);
-  const orderRef = created.data.order.reference;
-  const qrTok = created.data.order.trackingToken;
+  assert.equal(created.data.order.paymentProvider, 'jeko');
 
-  // 4) Rejeter un webhook Wave avec un horodatage expiré (> 600s) ou une mauvaise signature
-  const waveBody = JSON.stringify({
-    id: 'ae_wave_evt_01',
-    type: 'checkout.session.completed',
-    data: {
-      id: 'cos-18qq25rgr100a',
-      client_reference: orderRef,
-      transaction_id: 'TWAVE2026CI001',
-      sender_mobile: '+2250744556677',
-      currency: 'XOF',
-      amount: String(created.data.order.total),
-      payment_status: 'succeeded',
-      checkout_status: 'complete',
-    },
+  const eventPayload = JSON.stringify({
+    id: 'jeko-smart-transaction-01',
+    amount: { amount: created.data.order.total * 100, currency: 'XOF' },
+    status: 'success', paymentMethod: 'orange', transactionType: 'payment', storeId: process.env.JEKO_STORE_ID,
+    transactionDetails: { id: created.data.order.jekoPaymentRequestId, reference: created.data.order.reference },
   });
-
-  const expiredTs = String(Math.floor(Date.now() / 1000) - 900);
-  const expiredSig = crypto
-    .createHmac('sha256', process.env.WAVE_WEBHOOK_SECRET)
-    .update(`${expiredTs}${waveBody}`)
-    .digest('hex');
-
-  const expiredRes = await fetch(`${baseUrl}/api/webhooks/wave`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Wave-Signature': `t=${expiredTs},v1=${expiredSig}`,
-    },
-    body: waveBody,
+  const signature = crypto.createHmac('sha256', process.env.JEKO_WEBHOOK_SECRET).update(eventPayload).digest('hex');
+  const invalidStorePayload = JSON.stringify({ ...JSON.parse(eventPayload), storeId: 'another-store' });
+  const invalidStoreSignature = crypto.createHmac('sha256', process.env.JEKO_WEBHOOK_SECRET).update(invalidStorePayload).digest('hex');
+  const rejected = await fetch(`${baseUrl}/api/webhooks/jeko`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'Jeko-Event': 'TRANSACTION_COMPLETED', 'Jeko-Signature': invalidStoreSignature }, body: invalidStorePayload,
   });
-  assert.equal(expiredRes.status, 401, 'Doit rejeter un webhook Wave expiré');
+  assert.equal(rejected.status, 200);
+  assert.equal((await rejected.json()).ignored, true, 'Un autre Store ID ne doit pas valider la commande');
 
-  // 5) Valider automatiquement avec un webhook Wave authentique (HMAC valide)
-  const freshTs = String(Math.floor(Date.now() / 1000));
-  const freshSig = crypto
-    .createHmac('sha256', process.env.WAVE_WEBHOOK_SECRET)
-    .update(`${freshTs}${waveBody}`)
-    .digest('hex');
-
-  const validRes = await fetch(`${baseUrl}/api/webhooks/wave`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Wave-Signature': `t=${freshTs},v1=${freshSig}`,
-    },
-    body: waveBody,
+  const accepted = await fetch(`${baseUrl}/api/webhooks/jeko`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'Jeko-Event': 'TRANSACTION_COMPLETED', 'Jeko-Signature': signature }, body: eventPayload,
   });
-  assert.equal(validRes.status, 200);
-
-  // 6) Le suivi QR client doit afficher 'preparing' automatiquement
+  assert.equal(accepted.status, 200);
   const tracked = await reqJson('/api/orders/track', {
-    method: 'POST',
-    body: { reference: orderRef, token: qrTok },
+    method: 'POST', body: { reference: created.data.order.reference, token: created.data.order.trackingToken },
   });
   assert.equal(tracked.status, 200);
   assert.equal(tracked.data.order.status, 'preparing');
-  assert.equal(tracked.data.order.paymentProvider, 'wave');
-  assert.equal(tracked.data.order.waveTransactionRef, 'TWAVE2026CI001');
+  assert.equal(tracked.data.order.paymentProvider, 'jeko');
+  assert.equal(tracked.data.order.jekoTransactionId, 'jeko-smart-transaction-01');
 });
 
 test('8. Produits lourds (lave-linge, gazinières, frigos & nouveaux produits) : 2 500 F dans Daloa et 5 000 F hors Daloa', async () => {
@@ -926,9 +830,7 @@ test('8. Produits lourds (lave-linge, gazinières, frigos & nouveaux produits) :
       cityZoneId: 'daloa-commune',
       neighborhood: 'Tazibouo',
       deliverySlot: 'matin',
-      paymentMethod: 'wave',
-      waveSenderPhone: '0708091011',
-      waveTransactionRef: 'WV_HEAVY_DALOA',
+      paymentMethod: 'orange',
       items: [{ productId: laveLinge.id, quantity: 1 }],
     },
   });
@@ -946,9 +848,7 @@ test('8. Produits lourds (lave-linge, gazinières, frigos & nouveaux produits) :
       cityZoneId: 'daloa-peripherie',
       neighborhood: 'Bribouo',
       deliverySlot: 'apres-midi',
-      paymentMethod: 'wave',
-      waveSenderPhone: '0504030201',
-      waveTransactionRef: 'WV_HEAVY_PERIPH',
+      paymentMethod: 'orange',
       items: [{ productId: gaziniere.id, quantity: 1 }],
     },
   });
@@ -965,9 +865,7 @@ test('8. Produits lourds (lave-linge, gazinières, frigos & nouveaux produits) :
       cityZoneId: 'expedition-issia',
       neighborhood: 'Quartier Commerce Issia',
       deliverySlot: 'matin',
-      paymentMethod: 'wave',
-      waveSenderPhone: '0102030405',
-      waveTransactionRef: 'WV_HEAVY_ISSIA',
+      paymentMethod: 'orange',
       items: [{ productId: gaziniere.id, quantity: 1 }],
     },
   });
@@ -1005,9 +903,7 @@ test('8. Produits lourds (lave-linge, gazinières, frigos & nouveaux produits) :
       cityZoneId: 'expedition-vavoua',
       neighborhood: 'Centre Vavoua',
       deliverySlot: 'soir',
-      paymentMethod: 'wave',
-      waveSenderPhone: '0799887766',
-      waveTransactionRef: 'WV_FUTURE_HEAVY',
+      paymentMethod: 'orange',
       items: [{ productId: newProdRes.data.product.id, quantity: 1 }],
     },
   });
@@ -1059,9 +955,7 @@ test('9. Rayon dédié Motos & Tricycles Cargo (16 modèles officiels, prix FCFA
       cityZoneId: 'daloa-commune',
       neighborhood: 'Tazibouo',
       deliverySlot: 'matin',
-      paymentMethod: 'wave',
-      waveSenderPhone: '0708091011',
-      waveTransactionRef: 'WV_MOTO_DALOA',
+      paymentMethod: 'orange',
       items: [{ productId: 'moto-apsonic-125-30', quantity: 1 }],
     },
   });
@@ -1114,9 +1008,7 @@ test('Rayon Jouets & Enfants : 14 produits identifiés avec marges conformes (<=
       cityZoneId: 'daloa-commune',
       neighborhood: 'Lobia',
       deliverySlot: 'apres-midi',
-      paymentMethod: 'wave',
-      waveSenderPhone: '0504030201',
-      waveTransactionRef: 'WV_TOY_DALOA_01',
+      paymentMethod: 'orange',
       items: [{ productId: 'jouet-cogo-5818-moto-600pcs', quantity: 1 }],
     },
   });
@@ -1199,9 +1091,7 @@ test('10. Arrivage Nov. 2026 : Quincaillerie INGCO/FRENCIA (27), Nouveautés SMA
       cityZoneId: 'daloa-commune',
       neighborhood: 'Commerce',
       deliverySlot: 'matin',
-      paymentMethod: 'wave',
-      waveSenderPhone: '0708091011',
-      waveTransactionRef: 'WV_INGCO_DALOA',
+      paymentMethod: 'orange',
       items: [{ productId: 'ingco-perceuse-percussion-1100w', quantity: 1 }],
     },
   });
@@ -1219,9 +1109,7 @@ test('10. Arrivage Nov. 2026 : Quincaillerie INGCO/FRENCIA (27), Nouveautés SMA
       cityZoneId: 'expedition-issia',
       neighborhood: 'Issia Centre',
       deliverySlot: 'apres-midi',
-      paymentMethod: 'wave',
-      waveSenderPhone: '0504030201',
-      waveTransactionRef: 'WV_WC_ISSIA',
+      paymentMethod: 'orange',
       items: [{ productId: 'frencia-wc001', quantity: 1 }],
     },
   });
@@ -1239,9 +1127,7 @@ test('10. Arrivage Nov. 2026 : Quincaillerie INGCO/FRENCIA (27), Nouveautés SMA
       cityZoneId: 'daloa-commune',
       neighborhood: 'Kennedy',
       deliverySlot: 'soir',
-      paymentMethod: 'wave',
-      waveSenderPhone: '0102030405',
-      waveTransactionRef: 'WV_TV85_DALOA',
+      paymentMethod: 'orange',
       items: [{ productId: 'smart-google-tv-85-4k-stt8580k', quantity: 1 }],
     },
   });
@@ -1291,9 +1177,7 @@ test('11. Rayon Cuisine & Art de la table : 8 produits showroom (sucriers, soupi
       cityZoneId: 'daloa-commune',
       neighborhood: 'Lobia',
       deliverySlot: 'matin',
-      paymentMethod: 'wave',
-      waveSenderPhone: '0506070809',
-      waveTransactionRef: 'WV_SUCRIER_DALOA_01',
+      paymentMethod: 'orange',
       items: [{ productId: 'cuisine-sucrier-inox-dore', quantity: 1 }],
     },
   });
@@ -1628,10 +1512,10 @@ test('12. Arrivage BTP Décembre 2026 : 99 fiches retravaillées Pèrôkadô (lo
 });
 
 // ==============================================================================
-// 14. Wave exclusivement,
+// 14. Checkout Jèko uniquement,
 //     supplément quartier, avis réels modérés et relance panier abandonné.
 // ==============================================================================
-test('14. Paiements non Wave refusés, quartier Zakoua majoré, avis modéré et panier abandonné', async () => {
+test('14. Méthodes non prises en charge refusées, quartier Zakoua majoré, avis modéré et panier abandonné', async () => {
   const baseOrder = {
     requestId: 'req_wave_14a',
     customerName: 'Yao Serge',
@@ -1639,9 +1523,7 @@ test('14. Paiements non Wave refusés, quartier Zakoua majoré, avis modéré et
     cityZoneId: 'daloa-commune',
     neighborhood: 'Lobia',
     deliverySlot: 'apres-midi',
-    paymentMethod: 'wave',
-    waveSenderPhone: '0744556677',
-    waveTransactionRef: 'WAVE123456',
+    paymentMethod: 'orange',
     items: [{ productId: 'bouilloire-inox-2l', quantity: 1 }],
   };
 
@@ -1659,7 +1541,6 @@ test('14. Paiements non Wave refusés, quartier Zakoua majoré, avis modéré et
       ...baseOrder,
       requestId: 'req_zakoua_14d',
       neighborhood: 'Zakoua',
-      waveTransactionRef: 'WAVE654321',
     },
   });
   assert.equal(zakoua.status, 201, JSON.stringify(zakoua.data));
@@ -1731,6 +1612,88 @@ test('14. Paiements non Wave refusés, quartier Zakoua majoré, avis modéré et
   });
   assert.equal(reminded.status, 200);
   assert.equal(reminded.data.status, 'reminded');
+});
+
+test('Checkout Jèko intégré : création simulée, webhook signé, contrôle montant et idempotence', async () => {
+  const savedEnv = Object.fromEntries(['JEKO_ENABLED', 'JEKO_API_KEY', 'JEKO_API_KEY_ID', 'JEKO_STORE_ID', 'JEKO_WEBHOOK_SECRET'].map((key) => [key, process.env[key]]));
+  const originalFetch = globalThis.fetch;
+  Object.assign(process.env, {
+    JEKO_ENABLED: 'true',
+    JEKO_API_KEY: 'test-jeko-api-key',
+    JEKO_API_KEY_ID: 'test-jeko-key-id',
+    JEKO_STORE_ID: 'test-jeko-store',
+    JEKO_WEBHOOK_SECRET: 'test-jeko-webhook-secret',
+  });
+  let paymentRequestBody;
+  globalThis.fetch = async (url, options) => {
+    if (String(url) !== 'https://api.jeko.africa/partner_api/payment_requests') return originalFetch(url, options);
+    paymentRequestBody = JSON.parse(options.body);
+    return new Response(JSON.stringify({
+      id: 'jeko-request-test-uuid',
+      storeId: 'test-jeko-store',
+      reference: paymentRequestBody.reference,
+      status: 'pending',
+      redirectUrl: 'https://pay.jeko.africa/pay_request/pr/jeko-request-test-uuid',
+    }), { status: 201, headers: { 'Content-Type': 'application/json' } });
+  };
+  try {
+    const catalog = await reqJson('/api/catalog');
+    const product = catalog.data.products.find((item) => item.stock > 0 && !item.isMarketplace);
+    assert.ok(product);
+    const created = await reqJson('/api/orders', {
+      method: 'POST',
+      body: {
+        requestId: 'req_jeko_integration_simulation_1',
+        customerName: 'Awa Jèko',
+        customerPhone: '0701234567',
+        cityZoneId: 'daloa-commune',
+        neighborhood: 'Lobia',
+        deliverySlot: 'matin',
+        paymentMethod: 'orange',
+        items: [{ productId: product.id, quantity: 1 }],
+      },
+    });
+    assert.equal(created.status, 201);
+    assert.equal(created.data.paymentProvider, 'jeko');
+    assert.equal(created.data.checkoutUrl, 'https://pay.jeko.africa/pay_request/pr/jeko-request-test-uuid');
+    assert.equal(paymentRequestBody.amountCents, created.data.order.total * 100);
+    assert.equal(created.data.order.status, 'pending');
+
+    const eventBody = JSON.stringify({
+      id: 'jeko-transaction-test-id',
+      amount: { amount: created.data.order.total * 100, currency: 'XOF' },
+      status: 'success',
+      paymentMethod: 'orange',
+      transactionType: 'payment',
+      storeId: 'test-jeko-store',
+      transactionDetails: { id: 'jeko-request-test-uuid', reference: created.data.order.reference },
+    });
+    const signature = crypto.createHmac('sha256', process.env.JEKO_WEBHOOK_SECRET).update(eventBody).digest('hex');
+    const postWebhook = () => fetch(`${baseUrl}/api/webhooks/jeko`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Jeko-Event': 'TRANSACTION_COMPLETED', 'Jeko-Signature': signature },
+      body: eventBody,
+    });
+    const firstWebhook = await postWebhook();
+    assert.equal(firstWebhook.status, 200);
+    assert.equal((await firstWebhook.json()).newlyConfirmed, true);
+    const duplicateWebhook = await postWebhook();
+    assert.equal(duplicateWebhook.status, 200);
+    assert.equal((await duplicateWebhook.json()).newlyConfirmed, false);
+
+    const tracked = await reqJson('/api/orders/track', {
+      method: 'POST', body: { reference: created.data.order.reference, token: created.data.order.trackingToken },
+    });
+    assert.equal(tracked.status, 200);
+    assert.equal(tracked.data.order.status, 'preparing');
+    assert.equal(tracked.data.order.jekoTransactionId, 'jeko-transaction-test-id');
+  } finally {
+    globalThis.fetch = originalFetch;
+    for (const [key, value] of Object.entries(savedEnv)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
 });
 
 test('Migration catalogue : conserve prix et photos des fiches existantes', async () => {

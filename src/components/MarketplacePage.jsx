@@ -2,7 +2,7 @@
 // PÈRÔKADÔ — MARCHÉ DES VENDEURS (Marketplace)
 // Vitrine publique des commerçants partenaires : /marketplace et /boutique/:slug
 // Les articles partenaires vivent dans le même catalogue que les articles de la
-// maison Pèrokadô, donc le panier, la livraison et le paiement Wave fonctionnent
+// maison Pèrokadô, donc le panier, la livraison et le paiement Jèko fonctionnent
 // exactement de la même manière pour le client.
 // ==============================================================================
 import React from 'react';
@@ -146,7 +146,7 @@ export function MarketplacePage({
               <Truck className="w-3.5 h-3.5 text-[#007185]" /> Livraison Pèrokadô (Daloa & expéditions)
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <ShieldCheck className="w-3.5 h-3.5 text-[#007600]" /> Paiement Wave sécurisé
+              <ShieldCheck className="w-3.5 h-3.5 text-[#007600]" /> Paiement Jèko sécurisé
             </span>
             <span className="inline-flex items-center gap-1.5">
               <Package className="w-3.5 h-3.5 text-[#C7511F]" /> Stock mis à jour par le vendeur
@@ -167,7 +167,7 @@ export function MarketplacePage({
               <p className="text-sm text-white/80 mt-3 max-w-2xl leading-relaxed">
                 Mèches, alimentation, mode, quincaillerie, high-tech… des boutiques partenaires
                 publient leurs articles ici. Vous commandez comme d’habitude : même panier, même
-                livraison à Daloa et dans les villes voisines, même paiement Wave sécurisé.
+                livraison à Daloa et dans les villes voisines, même paiement Jèko sécurisé.
               </p>
 
               <div className="flex flex-wrap items-center gap-3 mt-5">

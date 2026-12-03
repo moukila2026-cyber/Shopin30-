@@ -49,7 +49,7 @@ Voilà la règle : c'est elle qui fixe son prix. Pèrôkadô ajoute 10 % au prix
 **Scène 11** — `scene-11-l-argent-arrive.mp3`
 
 ```
-Étape 5 : dès que Pèrôkadô a reçu l'argent du client et le colis, il valide et envoie son argent sur le numéro Wave qu'elle a enregistré. Elle voit exactement ce qu'elle reçoit.
+Étape 5 : dès que Pèrôkadô a confirmé le paiement Jèko du client et le colis, il valide et envoie son argent sur le numéro Wave qu'elle a enregistré. Elle voit exactement ce qu'elle reçoit.
 ```
 
 **Scène 12** — `scene-12-appel-a-l-action.mp3`
@@ -78,7 +78,7 @@ qui contient déjà les cinq phrases neuves ci-dessus.
 | 5 | `scene-05-publier-l-article.mp3` | 4,8 s | **5 s** |
 | 6 | `scene-06-la-regle-des-10-pour-cent.mp3` | **11,9 s** | **12 s** ⭐ |
 | 7 | `scene-07-visible-dans-tout-le-pays.mp3` | 4,5 s | **5 s** |
-| 8 | `scene-08-le-client-paie-par-wave.mp3` | 5,7 s | **6 s** |
+| 8 | `scene-08-le-client-paie-par-jeko.mp3` | 5,7 s | **6 s** |
 | 9 | `scene-09-preparer-le-colis.mp3` | 7,4 s | **8 s** |
 | 10 | `scene-10-perokado-livre.mp3` | 5,2 s | **5 s** |
 | 11 | `scene-11-l-argent-arrive.mp3` | 7,2 s | **8 s** |
@@ -119,7 +119,7 @@ et plus facile à caler. Garde l'option B si tu veux poser l'audio d'un seul cou
 | 5 | 3 photos (3 coloris) + étiquette de prix + 3 cubes de stock | 5 s | `scene-05` | `3. J'ajoute mon article` · `3 vues` · `25 000 F` |
 | 6 | ⭐ Un étage de 10 % se pose SUR le prix, le vendeur garde tout son bloc | **12 s** | `scene-06` | `25 000 F` → `Affiché 27 500 F` → `TOI 25 000 F` |
 | 7 | 3 téléphones en éventail + carte du pays | 5 s | `scene-07` | `Daloa, Issia, Vavoua, Bouaflé, Gagnoa…` |
-| 8 | Client paie par Wave, ticket + code QR | 6 s | `scene-08` | `Le client paie avec Wave` |
+| 8 | Client paie par Jèko, ticket + code QR | 6 s | `scene-08` | `Le client paie avec Jèko` |
 | 9 | Aminata prépare le colis et le dépose | 8 s | `scene-09` | `4. Nom du client · Quartier · Dépôt sous 12 h` |
 | 10 | Livreur en moto-tricycle, suivi 4 étapes | 5 s | `scene-10` | `Vérifié → Préparé → En route → Livré` |
 | 11 | Tableau des gains + notification Wave | 8 s | `scene-11` | `Mon prix 60 000 F → je reçois 60 000 F` |
@@ -167,6 +167,6 @@ Accroche à incruster dès la première seconde :
      une fois **l'argent reçu ET le colis reçu**.
 - ✅ Inscription vendeur **gratuite**, boutique validée automatiquement.
 - ✅ Bouton **Espace vendeur** en haut à droite, **avant le panier**.
-- ✅ 8 villes desservies ; paiement Wave ; livraison suivie en 4 étapes.
+- ✅ 8 villes desservies ; paiement Jèko ; livraison suivie en 4 étapes.
 - ✅ Contact : **05 01 30 33 43** · `https://wa.me/2250501303343`
 - ✅ Lien de la vidéo : **https://www.perokado.com/vendeur**

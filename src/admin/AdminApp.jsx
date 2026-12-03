@@ -35,8 +35,8 @@ import {
 } from '../lib/api.js';
 
 const ORDER_STATUS_LABELS = {
-  pending: { label: 'Wave à vérifier (Nouvelle)', badge: 'bg-amber-100 text-amber-900' },
-  preparing: { label: 'Wave validé · Préparation', badge: 'bg-blue-100 text-blue-900' },
+  pending: { label: 'Paiement Jèko à vérifier (nouvelle)', badge: 'bg-amber-100 text-amber-900' },
+  preparing: { label: 'Paiement validé · Préparation', badge: 'bg-blue-100 text-blue-900' },
   shipped: { label: 'Expédiée / En livraison', badge: 'bg-indigo-100 text-indigo-900' },
   delivered: { label: 'Livrée', badge: 'bg-emerald-100 text-emerald-900' },
   cancelled: { label: 'Annulée (stock restitué)', badge: 'bg-red-100 text-red-900' },
@@ -228,8 +228,8 @@ export default function AdminApp() {
   }
 
   /**
-   * Validation d'un reversement : l'argent du client est-il reçu sur le compte
-   * Wave Pèrokadô, et le colis du partenaire est-il reçu ? Les deux conditions
+   * Validation d'un reversement : l'argent du client est-il reçu via le checkout
+   * Jèko, et le colis du partenaire est-il reçu ? Les deux conditions
    * réunies rendent le reversement exigible (prêt à envoyer au vendeur).
    */
   async function handlePayoutCondition(payout, field, value) {
@@ -585,8 +585,6 @@ export default function AdminApp() {
         method: 'PUT',
         body: {
           whatsappNumber: settingsForm.whatsappNumber,
-          wavePhone: BRAND.defaultWavePhone,
-          wavePaymentUrl: '',
           shippingDisclaimer: settingsForm.shippingDisclaimer || '',
           announcementBanner: settingsForm.announcementBanner,
           storeOpen: Boolean(settingsForm.storeOpen),
@@ -994,11 +992,11 @@ export default function AdminApp() {
                             <strong>Créneau :</strong> {order.deliverySlot} ·{' '}
                             <strong>Paiement :</strong>{' '}
                             <span className="font-bold text-[#007BB5]">
-                              Wave ({order.waveSenderPhone || order.customerPhone})
+                              Jèko · {order.paymentMethod || 'paiement'}
                             </span>
-                            {order.waveTransactionRef && (
+                            {order.jekoTransactionId && (
                               <span className="ml-1 px-2 py-0.5 rounded-md bg-[#E8F7FE] text-[#053B54] font-bold">
-                                Réf Wave: {order.waveTransactionRef}
+                                Réf Jèko: {order.jekoTransactionId}
                               </span>
                             )}
                           </p>
@@ -1029,7 +1027,7 @@ export default function AdminApp() {
                             <span>{formatFcfa(order.deliveryFee)}</span>
                           </div>
                           <div className="flex justify-between pt-1 border-t border-[#E5DEC9] text-sm font-extrabold text-[#0F443E]">
-                            <span>Total payé Wave</span>
+                            <span>Total commande</span>
                             <span>{formatFcfa(order.total)}</span>
                           </div>
                         </div>
@@ -1044,7 +1042,7 @@ export default function AdminApp() {
                               onClick={() => handleOrderStatus(order.reference, 'preparing')}
                               className="px-3 py-1.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer"
                             >
-                              Valider Wave & Préparer
+                              Valider le paiement & Préparer
                             </button>
                           )}
                           {order.status === 'preparing' && (
@@ -1897,7 +1895,7 @@ export default function AdminApp() {
                       )}
                     </h3>
                     <p className="text-xs text-stone-600 mt-1">
-                      Cochez les deux conditions : l’argent du client est reçu sur votre numéro Wave
+                      Cochez les deux conditions : le paiement client Jèko est reçu par Pèrokadô
                       <strong> ET</strong> le colis du partenaire est reçu (dépôt sous 12 heures après la
                       commande). Le reversement devient alors exigible et peut être envoyé au vendeur.
                     </p>
@@ -2099,59 +2097,32 @@ export default function AdminApp() {
               Paramètres de la boutique & Livraison Daloa
             </h2>
 
-            {/* Diagnostic Wave Business Côte d'Ivoire & Webhooks */}
+            {/* Diagnostic du checkout Jèko & webhook */}
             {overview?.paymentIntegration && (
               <div className="p-4 rounded-2xl bg-[#EBF8FF] border border-[#B3E5FC] space-y-2.5 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="font-extrabold text-[#053B54] text-sm">
-                    Paiement 100% Wave Côte d’Ivoire (`business.wave.com`) & Webhooks
-                  </p>
-                  <span
-                    className={`px-2.5 py-1 rounded-full font-bold ${
-                      overview.paymentIntegration.waveAutoConfigured
-                        ? 'bg-[#009EE3] text-white'
-                        : 'bg-amber-100 text-amber-900'
-                    }`}
-                  >
-                    {overview.paymentIntegration.waveAutoConfigured
-                      ? 'Wave Business API Actif (100% Auto)'
-                      : 'Wave Direct (+225 05 46 69 74 78)'}
+                  <p className="font-extrabold text-[#053B54] text-sm">Checkout Jèko — encaissement des commandes</p>
+                  <span className={`px-2.5 py-1 rounded-full font-bold ${overview.paymentIntegration.jekoEnabled ? 'bg-emerald-600 text-white' : 'bg-amber-100 text-amber-900'}`}>
+                    {overview.paymentIntegration.jekoEnabled ? 'Activé' : 'En attente de configuration'}
                   </span>
                 </div>
                 <p className="text-stone-700 leading-relaxed">
-                  Dès l’ouverture de votre portail <strong>business.wave.com/dev-portal</strong>,
-                  collez cette URL Webhook pour valider les paiements automatiquement 24h/24
-                  (événement <code>checkout.session.completed</code>) :
+                  Le paiement client utilise Jèko uniquement. Configurez les clés API, le Store ID et le secret du webhook dans les variables serveur Vercel; ne les saisissez jamais dans cette page.
                 </p>
                 <div className="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-xl border border-[#B3E5FC] font-mono text-[11px] break-all">
-                  <span>{overview.paymentIntegration.waveWebhookUrl}</span>
+                  <span>{overview.paymentIntegration.jekoWebhookUrl}</span>
                   <button
                     type="button"
                     onClick={() => {
-                      navigator.clipboard?.writeText(overview.paymentIntegration.waveWebhookUrl);
-                      showToast('URL Webhook Wave copiée !');
+                      navigator.clipboard?.writeText(overview.paymentIntegration.jekoWebhookUrl);
+                      showToast('URL du webhook Jèko copiée.');
                     }}
                     className="px-2.5 py-1 rounded-lg bg-[#009EE3] text-white font-sans font-bold shrink-0 cursor-pointer"
-                  >
-                    Copier
-                  </button>
+                  >Copier</button>
                 </div>
-                <div className="grid sm:grid-cols-3 gap-2 pt-1 text-[11px]">
-                  <div className="p-2 rounded-lg bg-white border border-[#B3E5FC]">
-                    <strong>Clé API (`WAVE_API_KEY`) :</strong>{' '}
-                    {overview.paymentIntegration.waveAutoConfigured ? '✅ Configurée' : '⏳ Optionnel (Auto)'}
-                  </div>
-                  <div className="p-2 rounded-lg bg-white border border-[#B3E5FC]">
-                    <strong>Secret (`WAVE_WEBHOOK_SECRET`) :</strong>{' '}
-                    {overview.paymentIntegration.waveWebhookSecretConfigured
-                      ? '✅ Configuré'
-                      : '⏳ Optionnel'}
-                  </div>
-                  <div className="p-2 rounded-lg bg-white border border-[#B3E5FC]">
-                    <strong>Alerte Telegram :</strong>{' '}
-                    {overview.paymentIntegration.telegramConfigured ? '✅ Active' : 'Optionnel'}
-                  </div>
-                </div>
+                <p className="text-[11px] text-stone-600">
+                  Variables requises : <code>JEKO_ENABLED=true</code>, <code>JEKO_API_KEY</code>, <code>JEKO_API_KEY_ID</code>, <code>JEKO_STORE_ID</code> et <code>JEKO_WEBHOOK_SECRET</code>. Vérifiez la disponibilité des moyens de paiement auprès de Jèko avant activation.
+                </p>
               </div>
             )}
 
@@ -2244,32 +2215,17 @@ export default function AdminApp() {
               </div>
             </div>
 
-            <div className="grid sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-bold mb-1">
-                  Numéro WhatsApp du Service Client (+225 05 01 30 33 43) *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={settingsForm.whatsappNumber}
-                  onChange={(e) =>
-                    setSettingsForm({ ...settingsForm, whatsappNumber: e.target.value })
-                  }
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#FAF7F0] border border-[#DED6C1] text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold mb-1">
-                  Numéro Wave marchand unique — paiements clients
-                </label>
-                <p className="w-full px-3.5 py-2.5 rounded-xl bg-[#EAF7FD] border border-[#B5E3F7] text-sm font-extrabold text-[#053B54]">
-                  {BRAND.defaultWavePhone}
-                </p>
-                <p className="text-[11px] text-[#6B6252] mt-1.5">
-                  Numéro verrouillé : toutes les commandes Pèrôkadô sont payées sur ce compte. Il ne peut pas être remplacé par un numéro WhatsApp, vendeur ou partenaire.
-                </p>
-              </div>
+            <div>
+              <label className="block text-xs font-bold mb-1">
+                Numéro WhatsApp du Service Client (+225 05 01 30 33 43) *
+              </label>
+              <input
+                type="text"
+                required
+                value={settingsForm.whatsappNumber}
+                onChange={(e) => setSettingsForm({ ...settingsForm, whatsappNumber: e.target.value })}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#FAF7F0] border border-[#DED6C1] text-sm"
+              />
             </div>
 
             <div>

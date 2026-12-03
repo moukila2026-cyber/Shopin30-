@@ -17,7 +17,7 @@ import { apiFetch, buildOrderTrackingUrl, buildWhatsappServiceUrl } from '../lib
 
 const STATUS_META = {
   pending: {
-    label: 'Commande reçue — Vérification du paiement Wave en cours',
+    label: 'Commande reçue — Vérification du paiement en cours',
     color: 'bg-[#FEF8F2] text-[#B12704] border-[#F5D3B3]',
     step: 1,
   },
@@ -163,7 +163,7 @@ export function OrderTrackerModal({ open, onClose, initialTrack, whatsappNumber 
 
         <div className="p-5 sm:p-6 overflow-y-auto space-y-4">
           <p className="text-xs text-[#565959]">
-            Scannez le <strong>Code QR</strong> reçu lors de votre commande Wave pour un accès
+            Scannez le <strong>Code QR</strong> reçu lors de votre commande pour un accès
             instantané, ou saisissez votre référence (ex. <strong>PKD-8K4M2X</strong>) et votre
             numéro de téléphone.
           </p>
@@ -256,20 +256,20 @@ export function OrderTrackerModal({ open, onClose, initialTrack, whatsappNumber 
                 <span>{meta.label}</span>
               </div>
 
-              {/* Si le client n'a pas encore finalisé son paiement dans Wave Business, lui permettre d'ouvrir Wave en 1 clic */}
-              {order.status === 'pending' && order.waveCheckoutUrl && (
+              {/* Si le client n'a pas encore finalisé son paiement dans Jèko, lui permettre d'ouvrir Jèko en 1 clic */}
+              {order.status === 'pending' && order.jekoRedirectUrl && (
                 <a
-                  href={order.waveCheckoutUrl}
-                  className="w-full py-2.5 px-4 rounded-full bg-[#009EE3] hover:bg-[#0086C3] text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-2xs"
+                  href={order.jekoRedirectUrl}
+                  className="w-full py-2.5 px-4 rounded-full bg-[#2855A6] hover:bg-[#1F4387] text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-2xs"
                 >
-                  <span>Finaliser mon paiement dans l’application Wave ({formatFcfa(order.total)})</span>
+                  <span>Finaliser mon paiement dans l’application Jèko ({formatFcfa(order.total)})</span>
                 </a>
               )}
 
               {/* Barre de progression Amazon Package Tracking */}
               {order.status !== 'cancelled' && (
                 <div className="grid grid-cols-4 gap-1.5 text-[10px] sm:text-xs text-center font-bold">
-                  {['Wave reçu', 'Préparation', 'En transit', 'Livrée'].map((lbl, idx) => {
+                  {['Paiement reçu', 'Préparation', 'En transit', 'Livrée'].map((lbl, idx) => {
                     const done = meta.step >= idx + 1;
                     return (
                       <div
@@ -302,8 +302,8 @@ export function OrderTrackerModal({ open, onClose, initialTrack, whatsappNumber 
                       <strong>Paiement :</strong>{' '}
                       {order.paymentMethod === 'especes-livraison'
                         ? 'Espèces à la livraison'
-                        : order.waveTransactionRef
-                          ? `Réf ${order.waveTransactionRef}`
+                        : order.jekoTransactionId
+                          ? `Réf ${order.jekoTransactionId}`
                           : 'Mobile money en ligne'}
                     </p>
                   </div>
@@ -341,7 +341,7 @@ export function OrderTrackerModal({ open, onClose, initialTrack, whatsappNumber 
                     <span>{formatFcfa(order.deliveryFee)}</span>
                   </div>
                   <div className="flex justify-between pt-1.5 border-t border-[#D5D9D9] font-extrabold text-sm text-[#B12704]">
-                    <span>Total réglé par Wave</span>
+                    <span>Total de la commande</span>
                     <span>{formatFcfa(order.total)}</span>
                   </div>
                 </div>

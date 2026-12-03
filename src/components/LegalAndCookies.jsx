@@ -177,12 +177,9 @@ export function LegalModal({ openTab, onClose, onSelectTab, whatsappNumber, onRe
                   calculés de manière transparente avant validation finale du panier.
                 </li>
                 <li>
-                  <strong>Paiement sécurisé 100% Wave CI :</strong> Les règlements s’effectuent
-                  exclusivement via <strong>Wave Côte d’Ivoire</strong> sur le compte dédié aux
-                  encaissements Pèrôkadô (<strong>+225 05 46 69 74 78</strong>, distinct du numéro
-                  WhatsApp du Service Client +225 05 01 30 33 43) ou via Wave Business Checkout.
-                  Aucune clé ni code secret Mobile Money n’est jamais stocké sur les serveurs de
-                  Pèrôkadô.
+                  <strong>Paiement sécurisé 100% Jèko :</strong> Les règlements s’effectuent
+                  via le checkout sécurisé Jèko. Pèrôkadô ne reçoit ni ne stocke les clés ou codes
+                  secrets Mobile Money. La commande n’est confirmée qu’après validation du paiement.
                 </li>
                 <li>
                   <strong>Preuve et suivi de commande :</strong> Dès l’enregistrement de la commande,
@@ -234,7 +231,7 @@ export function LegalModal({ openTab, onClose, onSelectTab, whatsappNumber, onRe
                 </p>
                 <p>
                   Vous bénéficiez des <strong>mêmes garanties</strong> que sur le reste de la
-                  boutique : paiement par Wave Côte d’Ivoire, contrôle avant expédition,
+                  boutique : paiement par Jèko, contrôle avant expédition,
                   remboursement en cas d’indisponibilité constatée.
                 </p>
                 <p>
@@ -266,7 +263,7 @@ export function LegalModal({ openTab, onClose, onSelectTab, whatsappNumber, onRe
                 </li>
                 <li>
                   <strong>Encaissement :</strong> le client règle exclusivement par{' '}
-                  <strong>Wave Côte d’Ivoire</strong>. Les fonds sont encaissés par Pèrôkadô, qui
+                  <strong>Jèko</strong>. Les fonds sont encaissés par Pèrôkadô, qui
                   garantit au client l’exécution de la commande (préparation, livraison,
                   remboursement le cas échéant).
                 </li>

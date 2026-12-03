@@ -1,7 +1,7 @@
 // =============================================================================
 // PÈRÔKADÔ — AUDIT FONCTIONNEL COMPLET
 // Vérifie TOUT le site de bout en bout : boutique client, référencement, PWA,
-// sécurité, avis, promos, commande Wave + suivi, panier abandonné, console
+// sécurité, avis, promos, checkout Jèko sans transaction réelle, panier abandonné, console
 // admin (/gestion) et Marketplace vendeur (/vendeur) : commission de 10 %
 // AJOUTÉE au prix du commerçant, reversements validés (argent reçu + colis reçu).
 //
@@ -22,7 +22,7 @@ import {
   INITIAL_PRODUCTS,
   DELIVERY_ZONES,
   DELIVERY_SLOTS,
-  PAYMENT_METHODS,
+  JEKO_CHECKOUT_METHODS,
   computeZoneDeliveryFee,
 } from '../shared/catalog.js';
 
@@ -227,8 +227,8 @@ async function main() {
   check('Route API inconnue → 404 JSON', apiUnknown.status === 404 && apiUnknown.json !== null, `HTTP ${apiUnknown.status}`);
   const badBody = await req('/api/orders', { method: 'POST', body: {} });
   check(
-    'Commande invalide → 400 avec message clair (aucune stacktrace)',
-    badBody.status === 400 && typeof badBody.json?.error === 'string' && !/at .*\(.*\.js/.test(badBody.text),
+    'Commande invalide ou checkout inactif → refus sûr (aucune stacktrace)',
+    (badBody.status === 400 || badBody.status === 503) && typeof badBody.json?.error === 'string' && !/at .*\(.*\.js/.test(badBody.text),
     `HTTP ${badBody.status}`
   );
   const noAuthAdmin = await req('/api/admin/overview');
@@ -269,20 +269,17 @@ async function main() {
   const validCategoryIds = CATEGORIES.map((c) => c.id);
   check('Rayons servis = rayons du code', JSON.stringify((cat.categories || []).map((c) => c.id)) === JSON.stringify(validCategoryIds), `${(cat.categories || []).length} rayons`);
   check('Rayon Alimentation présent (Marketplace)', validCategoryIds.includes('alimentation'));
-  check('Paiement : Wave uniquement', (cat.paymentMethods || []).length === 1 && cat.paymentMethods[0].id === 'wave');
-  // Toutes les transactions du site — articles maison et articles partenaires —
-  // passent par LE numéro Wave de Pèrokadô, confirmé par le propriétaire le
-  // 29/11/2026 : +225 05 46 69 74 78. Contrôlé à chaque déploiement pour
-  // qu'aucun réglage ne le fasse dériver silencieusement. Les numéros Wave sont
-  // normalisés en chiffres à l'enregistrement : la comparaison porte donc sur les
-  // chiffres seuls, jamais sur la mise en forme.
-  // Comparaison tolérante à la mise en forme — l'indicatif +225 peut être
-  // présent ou absent — mais stricte sur les chiffres du compte : c'est le même
-  // numéro Wave qui doit encaisser toutes les transactions du site.
-  const waveAttendu = '0546697478';
-  const wavePublic = String(cat.settings?.wavePhone || cat.brand?.defaultWavePhone || '').replace(/\D/g, '');
-  const waveLocal = wavePublic.startsWith('225') ? wavePublic.slice(3) : wavePublic;
-  check('Numéro Wave d’encaissement unique = 05 46 69 74 78', waveLocal === waveAttendu, wavePublic || 'absent du catalogue public');
+  const publicMethods = cat.paymentMethods || [];
+  check('Checkout provider = Jèko', cat.settings?.checkoutProvider === 'jeko');
+  check('Aucun flux ou opérateur Wave proposé', !publicMethods.some((method) => method.id === 'wave'));
+  check(
+    'Méthodes Jèko uniquement (ou aucune avant configuration)',
+    cat.settings?.jekoCheckoutEnabled
+      ? JSON.stringify(publicMethods.map((method) => method.id)) === JSON.stringify(JEKO_CHECKOUT_METHODS.map((method) => method.id))
+      : publicMethods.length === 0,
+    `${publicMethods.map((method) => method.id).join(', ') || 'checkout bloqué jusqu’à configuration'}`
+  );
+  check('Numéro Wave et lien Wave absents des réglages publics', !Object.hasOwn(cat.settings || {}, 'wavePhone') && !Object.hasOwn(cat.settings || {}, 'wavePaymentUrl'));
   check('Créneaux de livraison servis', Array.isArray(cat.deliverySlots) && cat.deliverySlots.length >= 2, `${(cat.deliverySlots || []).length} créneaux`);
   check('Zones de livraison servies', Array.isArray(cat.settings?.deliveryZones) && cat.settings.deliveryZones.length >= DELIVERY_ZONES.length, `${(cat.settings?.deliveryZones || []).length} zones (code : ${DELIVERY_ZONES.length})`);
   check('Marque + WhatsApp servis', Boolean(cat.brand?.name) && Boolean(cat.brand?.defaultWhatsapp || cat.settings?.whatsappNumber));
@@ -396,7 +393,7 @@ async function main() {
   const homepage = await req('/');
   check('Accueil → 200 HTML avec canonique www', homepage.status === 200 && /<link rel="canonical" href="https:\/\/www\.perokado\.com\//i.test(homepage.text));
   const paymentGuide = await req('/paiement.html');
-  check('Guide de paiement Wave → 200 et canonique www', paymentGuide.status === 200 && paymentGuide.text.includes('https://www.perokado.com/paiement.html') && paymentGuide.text.includes('+225 05 46 69 74 78'));
+  check('Guide de paiement Jèko → 200 et canonique www', paymentGuide.status === 200 && paymentGuide.text.includes('https://www.perokado.com/paiement.html') && paymentGuide.text.includes('Comment commander et payer par Jèko') && !paymentGuide.text.includes('+225 05 46 69 74 78'));
 
   const confidentiality = await req('/legal/confidentialite.html');
   check('Confidentialité Google OAuth → canonique www', confidentiality.status === 200 && confidentiality.text.includes('https://www.perokado.com/legal/confidentialite.html'));
@@ -566,76 +563,13 @@ async function main() {
     check('Réglages boutique : bannière modifiée puis visible', setSettings.status === 200 && catAfterSettings.json?.settings?.announcementBanner === newBanner, `HTTP ${setSettings.status}`);
     await req('/api/admin/settings', { method: 'PUT', token: adminToken, body: { ...settingsBefore, announcementBanner: settingsBefore.announcementBanner ?? '' } });
 
-    // Commande client complète (Wave) + suivi + stocks
-    section('8. Commande Wave, suivi client et stocks');
-    const zones = catAfterSettings.json?.settings?.deliveryZones || DELIVERY_ZONES;
-    const slots = catAfterSettings.json?.deliverySlots || DELIVERY_SLOTS;
-    const orderable = (catAfterSettings.json?.products || []).find((p) => !p.vendorId && Number(p.stock) >= 4);
-    check('Un produit commandable existe (stock ≥ 4)', Boolean(orderable), orderable?.id || '');
-    if (orderable) {
-      const stockBefore = Number(orderable.stock);
-      const zone = zones[0];
-      const requestId = `audit-${STAMP}-1`;
-      const orderBody = {
-        requestId,
-        customerName: 'Kouassi Audit',
-        customerPhone: '0501303343',
-        cityZoneId: zone.id,
-        neighborhood: 'Quartier Commerce',
-        addressDetails: 'Face à la pharmacie',
-        deliverySlot: slots[0].id,
-        paymentMethod: 'wave',
-        waveSenderPhone: '0501303343',
-        waveTransactionRef: `WV${STAMP}`,
-        customerNote: 'Commande de test audit',
-        items: [{ productId: orderable.id, quantity: 2 }],
-      };
-      const placed = await req('/api/orders', { method: 'POST', body: orderBody });
-      const order = placed.json?.order;
-      check('Passation de commande → 201', placed.status === 201 && Boolean(order?.reference), `HTTP ${placed.status} ${placed.json?.error || ''}`);
-      check('Référence au format PKD-XXXXXX', /^PKD-[A-Z0-9]{4,10}$/i.test(String(order?.reference || '')), String(order?.reference || ''));
-      check('Jeton de suivi (Code QR) fourni', Boolean(order?.trackingToken) && String(order.trackingToken).length >= 16);
-      const expectedFee = computeZoneDeliveryFee(zone.id, { items: [{ product: orderable, quantity: 2 }] });
-      const expectedTotal = Number(orderable.price) * 2 + (Number.isFinite(expectedFee) ? expectedFee : Number(order?.deliveryFee || 0));
-      check(
-        'Total = articles + livraison',
-        Number(order?.total) === expectedTotal || Number(order?.total) === Number(order?.subtotal ?? 0) + Number(order?.deliveryFee ?? 0),
-        `total ${order?.total}, livraison ${order?.deliveryFee}, attendu ${expectedTotal}`
-      );
-      const catAfterOrder = await req('/api/catalog');
-      const stockAfter = (catAfterOrder.json?.products || []).find((p) => p.id === orderable.id)?.stock;
-      check('Stock décrémenté en temps réel', Number(stockAfter) === stockBefore - 2, `${stockBefore} → ${stockAfter}`);
-      const dup = await req('/api/orders', { method: 'POST', body: orderBody });
-      check('Même requestId renvoyé → commande dupliquée détectée', dup.status === 200 && dup.json?.duplicate === true && dup.json?.order?.reference === order?.reference, `HTTP ${dup.status}`);
-      const tracked = await req('/api/orders/track', { method: 'POST', body: { reference: order.reference, phone: '0501303343' } });
-      check('Suivi de commande par téléphone → 200', tracked.status === 200 && tracked.json?.order?.reference === order.reference, `HTTP ${tracked.status}`);
-      check('Suivi : statut, articles et montants renvoyés au client', Boolean(tracked.json?.order?.status) && Array.isArray(tracked.json?.order?.items) && Number(tracked.json?.order?.total) > 0, `statut ${tracked.json?.order?.status}`);
-      const trackedByToken = await req('/api/orders/track', { method: 'POST', body: { reference: order.reference, token: order.trackingToken } });
-      check('Suivi par jeton (scan du Code QR) → 200', trackedByToken.status === 200, `HTTP ${trackedByToken.status}`);
-      const wrongTrack = await req('/api/orders/track', { method: 'POST', body: { reference: order.reference, phone: '0700000000' } });
-      check('Suivi avec un autre téléphone → refusé', wrongTrack.status >= 400 && wrongTrack.status < 500, `HTTP ${wrongTrack.status}`);
-      const overStock = await req('/api/orders', { method: 'POST', body: { ...orderBody, requestId: `audit-${STAMP}-2`, items: [{ productId: orderable.id, quantity: Math.min(50, stockBefore + 1) }] } });
-      check('Quantité supérieure au stock → 409', overStock.status === 409, `HTTP ${overStock.status} ${overStock.json?.code || ''}`);
-      const unknownItem = await req('/api/orders', { method: 'POST', body: { ...orderBody, requestId: `audit-${STAMP}-3`, items: [{ productId: 'produit-inexistant', quantity: 1 }] } });
-      check('Produit inexistant → 4xx', unknownItem.status >= 400 && unknownItem.status < 500, `HTTP ${unknownItem.status}`);
-
-      const statuses = ['preparing', 'shipped', 'delivered'];
-      let lastStatus = null;
-      for (const st of statuses) {
-        const r = await req(`/api/admin/orders/${order.reference}/status`, { method: 'PATCH', token: adminToken, body: { status: st } });
-        lastStatus = r.status;
-      }
-      check('Avancement du statut (préparation → en route → livré)', lastStatus === 200, `HTTP ${lastStatus}`);
-      const afterDelivered = await req('/api/orders/track', { method: 'POST', body: { reference: order.reference, phone: '0501303343' } });
-      check('Le client voit sa commande livrée', afterDelivered.json?.order?.status === 'delivered', String(afterDelivered.json?.order?.status));
-
-      const cancelBody = { ...orderBody, requestId: `audit-${STAMP}-4`, items: [{ productId: orderable.id, quantity: 1 }] };
-      const second = await req('/api/orders', { method: 'POST', body: cancelBody });
-      const stockBeforeCancel = (await req('/api/catalog')).json?.products?.find((p) => p.id === orderable.id)?.stock;
-      const cancelled = await req(`/api/admin/orders/${second.json?.order?.reference}/status`, { method: 'PATCH', token: adminToken, body: { status: 'cancelled' } });
-      const stockAfterCancel = (await req('/api/catalog')).json?.products?.find((p) => p.id === orderable.id)?.stock;
-      check('Annulation → 200 et stock remis en rayon', cancelled.status === 200 && Number(stockAfterCancel) === Number(stockBeforeCancel) + 1, `${stockBeforeCancel} → ${stockAfterCancel}`);
-    }
+    // Création d'une Payment Request Jèko = appel de paiement réel : aucun
+    // audit en ligne ne doit créer de demande, car Jèko ne fournit pas de sandbox.
+    section('8. Checkout Jèko — sécurité sans créer de transaction');
+    const methodsForCheckout = catAfterSettings.json?.paymentMethods || [];
+    check('Le site n’accepte plus Wave pour les nouvelles commandes', !methodsForCheckout.some((method) => method.id === 'wave'));
+    check('Checkout Jèko configuré ou fermé par défaut', catAfterSettings.json?.settings?.checkoutProvider === 'jeko');
+    skipped('Création de commande, ouverture checkout et confirmation de paiement', 'Jèko n’a pas de sandbox; les appels généreraient une vraie demande de paiement');
 
     // -------------------------------------------------------------------------
     // 9. PANIER ABANDONNÉ
@@ -656,8 +590,7 @@ async function main() {
       const patchAb = await req(`/api/admin/cart-abandonments/${found.id}`, { method: 'PATCH', token: adminToken, body: { status: 'converted' } });
       check('Statut de relance modifiable (converted)', patchAb.status === 200, `HTTP ${patchAb.status}`);
     }
-    const alreadyOrdered = await req('/api/cart-abandonment', { method: 'POST', body: { customerPhone: '0501303343', customerName: 'Client Audit', subtotal: 1000, items: [] } });
-    check('Un numéro qui a déjà commandé n’est pas compté comme abandon', alreadyOrdered.json?.saved === false && alreadyOrdered.json?.reason === 'already_ordered', JSON.stringify(alreadyOrdered.json || {}));
+    skipped('Détection du numéro déjà commandé', 'aucune commande de test n’est créée pour éviter une transaction Jèko réelle');
 
     // -------------------------------------------------------------------------
     // 10. MARKETPLACE : ESPACE VENDEUR + COMMISSION 10 %
@@ -738,134 +671,17 @@ async function main() {
     const statsViews = await req('/api/vendor/stats', { token: vendorToken });
     check('Le vendeur voit sa couverture de vues (1 article sur 3 vues)', Number(statsViews.json?.products?.withThreePhotos) === 1 && Number(statsViews.json?.products?.missingPhotos) === 0, JSON.stringify(statsViews.json?.products || {}));
 
-    // Vente réelle : 2 × 33 000 F encaissés (le vendeur reçoit 2 × 30 000 F)
-    const zoneForOrder = (catWithVendor.json?.settings?.deliveryZones || DELIVERY_ZONES)[0];
-    const slotsForOrder = catWithVendor.json?.deliverySlots || DELIVERY_SLOTS;
-    const sale = await req('/api/orders', {
-      method: 'POST',
-      body: {
-        requestId: `audit-vendor-${STAMP}`,
-        customerName: 'Fatou Cliente', customerPhone: '0707070707',
-        cityZoneId: zoneForOrder.id, neighborhood: 'Lobia', deliverySlot: slotsForOrder[0].id,
-        paymentMethod: 'wave', waveSenderPhone: '0707070707', waveTransactionRef: `WVV${STAMP}`,
-        items: [{ productId: vProd.id, quantity: 2 }],
-      },
-    });
-    const saleOrder = sale.json?.order;
-    check('Commande client d’un article partenaire → 201', sale.status === 201 && Boolean(saleOrder?.reference), `HTTP ${sale.status} ${sale.json?.error || ''}`);
+    // Une vente Marketplace appellerait aussi le checkout client Jèko :
+    // on garde les diagnostics de catalogue/vendeur, sans générer de paiement.
+    const saleOrder = null;
+    const payout = null;
     const vendorPayouts = await req('/api/vendor/payouts', { token: vendorToken });
-    const payout = (vendorPayouts.json?.payouts || []).find((p) => p.orderReference === saleOrder?.reference);
-    check('Ligne de commission journalisée pour le vendeur', Boolean(payout), JSON.stringify(vendorPayouts.json || {}).slice(0, 100));
-    if (payout) {
-      check('Montant encaissé = 66 000 F (2 × 33 000 F)', Number(payout.grossAmount) === 66000, String(payout.grossAmount));
-      check('Part Pèrokadô = 6 000 F (10 % ajoutés au prix du vendeur)', Number(payout.commissionAmount) === 6000, String(payout.commissionAmount));
-      check('Le vendeur reçoit son prix = 60 000 F', Number(payout.vendorAmount) === 60000, String(payout.vendorAmount));
-      check('Addition exacte : encaissé = part Pèrokadô + vendeur', Number(payout.grossAmount) === Number(payout.commissionAmount) + Number(payout.vendorAmount));
-      check('Reversement en attente de validation', payout.status === 'pending', String(payout.status));
-      check('Conditions non réunies au départ', payout.moneyReceived === false && payout.parcelReceived === false && payout.conditionsMet === false, JSON.stringify({ m: payout.moneyReceived, p: payout.parcelReceived }));
-    }
-    const vendorOrders = await req('/api/vendor/orders', { token: vendorToken });
-    const vOrder = (vendorOrders.json?.orders || []).find((o) => o.reference === saleOrder?.reference);
-    check('Le vendeur voit la commande et le client', Boolean(vOrder?.customerName) && Boolean(vOrder?.customerPhone), JSON.stringify(vOrder || {}).slice(0, 100));
-    check('Dépôt du colis sous 12 heures annoncé au vendeur', Number(vOrder?.parcelDropOffHours) === 12 && Boolean(vOrder?.parcelDropOffDeadline), `${vOrder?.parcelDropOffHours} h`);
-    check('Échéance = commande + 12 heures', vOrder && (new Date(vOrder.parcelDropOffDeadline).getTime() - new Date(vOrder.createdAt).getTime()) === 12 * 3600 * 1000, String(vOrder?.parcelDropOffDeadline));
-    const statsBefore = await req('/api/vendor/stats', { token: vendorToken });
-    check('Statistiques vendeur → 200', statsBefore.status === 200 && Boolean(statsBefore.json?.sales), `HTTP ${statsBefore.status}`);
-    note('Ventes du vendeur (avant livraison)', JSON.stringify(statsBefore.json?.sales || {}));
-
+    check('Liste reversements vendeur consultable sans créer de vente', vendorPayouts.status === 200 && Array.isArray(vendorPayouts.json?.payouts), `HTTP ${vendorPayouts.status}`);
     const adminMarket = await req('/api/admin/marketplace', { token: adminToken });
     check('Console admin : vue Marketplace → 200', adminMarket.status === 200 && Boolean(adminMarket.json?.overview), `HTTP ${adminMarket.status}`);
     const adminPayouts = await req('/api/admin/payouts', { token: adminToken });
     check('Console admin : journal des reversements → 200', adminPayouts.status === 200 && Array.isArray(adminPayouts.json?.payouts), `HTTP ${adminPayouts.status}`);
-
-    await req(`/api/admin/orders/${saleOrder.reference}/status`, { method: 'PATCH', token: adminToken, body: { status: 'delivered' } });
-    const payoutsAfterDelivery = await req('/api/vendor/payouts', { token: vendorToken });
-    const afterDelivery = (payoutsAfterDelivery.json?.payouts || []).find((p) => p.id === payout?.id);
-    check('La livraison seule ne rend PAS le reversement exigible', afterDelivery?.status === 'pending', String(afterDelivery?.status));
-
-    const adminPayoutList = await req('/api/admin/payouts', { token: adminToken });
-    const adminPayoutRow = (adminPayoutList.json?.payouts || []).find((p) => p.id === payout?.id);
-    check('La console admin voit le numéro Wave du vendeur', Boolean(adminPayoutRow?.payoutPhone), String(adminPayoutRow?.payoutPhone));
-
-    const payTooEarly = await req(`/api/admin/payouts/${payout.id}`, { method: 'PATCH', token: adminToken, body: { status: 'paid' } });
-    check('Payer avant validation → 409', payTooEarly.status === 409 && payTooEarly.json?.code === 'PAYOUT_CONDITIONS_NOT_MET', `HTTP ${payTooEarly.status} ${payTooEarly.json?.code || ''}`);
-
-    const conditionsByVendor = await req(`/api/admin/payouts/${payout.id}/conditions`, { method: 'PATCH', token: vendorToken, body: { moneyReceived: true, parcelReceived: true } });
-    check('Un vendeur ne peut pas valider ses propres conditions → 403', conditionsByVendor.status === 403, `HTTP ${conditionsByVendor.status}`);
-
-    const moneyOnly = await req(`/api/admin/payouts/${payout.id}/conditions`, { method: 'PATCH', token: adminToken, body: { moneyReceived: true } });
-    check('Argent reçu sur le compte Wave Pèrokadô → enregistré', moneyOnly.status === 200 && moneyOnly.json?.payout?.moneyReceived === true, `HTTP ${moneyOnly.status}`);
-    check('Une seule condition : toujours pas exigible', moneyOnly.json?.payout?.status === 'pending', String(moneyOnly.json?.payout?.status));
-
-    const parcelToo = await req(`/api/admin/payouts/${payout.id}/conditions`, { method: 'PATCH', token: adminToken, body: { parcelReceived: true } });
-    check('Colis reçu → les deux conditions sont réunies', parcelToo.status === 200 && parcelToo.json?.payout?.conditionsMet === true, `HTTP ${parcelToo.status}`);
-    check('Reversement validé → exigible', parcelToo.json?.payout?.status === 'due', String(parcelToo.json?.payout?.status));
-    check('Validation tracée (date et auteur)', Boolean(parcelToo.json?.payout?.validatedAt) && Boolean(parcelToo.json?.payout?.validatedBy), String(parcelToo.json?.payout?.validatedBy));
-
-    const settle = await req(`/api/admin/vendors/${vendor.id}/settle`, { method: 'POST', token: adminToken, body: {} });
-    check('Reversement réglé par l’admin → 200', settle.status === 200, `HTTP ${settle.status} ${settle.json?.error || ''}`);
-    const payoutsPaid = await req('/api/vendor/payouts', { token: vendorToken });
-    const paidPayout = (payoutsPaid.json?.payouts || []).find((p) => p.id === payout?.id);
-    check('Gain marqué payé', paidPayout?.status === 'paid' && Boolean(paidPayout?.paidAt), String(paidPayout?.status));
-    const lockedAfterPay = await req(`/api/admin/payouts/${payout.id}/conditions`, { method: 'PATCH', token: adminToken, body: { moneyReceived: false } });
-    check('Un reversement payé est verrouillé → 409', lockedAfterPay.status === 409 && lockedAfterPay.json?.code === 'PAYOUT_ALREADY_PAID', `HTTP ${lockedAfterPay.status}`);
-    const statsAfter = await req('/api/vendor/stats', { token: vendorToken });
-    check('Solde vendeur cohérent après paiement', Number(statsAfter.json?.sales?.paidAmount) === 60000 && Number(statsAfter.json?.sales?.balanceToReceive) === 0, JSON.stringify(statsAfter.json?.sales || {}));
-
-    // Promotion Pèrokadô : elle ne peut jamais s'appliquer au prix d'un article
-    // partenaire, sinon le vendeur recevrait moins que le prix qu'il a saisi.
-    const promoCodeVendor = `MKP${STAMP.slice(-5).toUpperCase()}`;
-    const promoCreated = await req('/api/admin/promos', {
-      method: 'POST', token: adminToken,
-      body: { code: promoCodeVendor, discountType: 'percent', discountValue: 10, minSubtotal: 1000, description: 'Promo audit Marketplace' },
-    });
-    if (promoCreated.status === 200 || promoCreated.status === 201) {
-      const promoSale = await req('/api/orders', {
-        method: 'POST',
-        body: {
-          requestId: `audit-promo-${STAMP}`,
-          customerName: 'Cliente Promo', customerPhone: '0708080808',
-          cityZoneId: zoneForOrder.id, neighborhood: 'Kennedy', deliverySlot: slotsForOrder[0].id,
-          paymentMethod: 'wave', waveSenderPhone: '0708080808', waveTransactionRef: `WVP${STAMP}`,
-          promoCode: promoCodeVendor,
-          items: [{ productId: vProd.id, quantity: 1 }],
-        },
-      });
-      check('Panier 100 % partenaire + code promo → 400', promoSale.status === 400 && promoSale.json?.code === 'PROMO_NOT_ELIGIBLE', `HTTP ${promoSale.status} ${promoSale.json?.code || ''}`);
-
-      const promoValidate = await req('/api/promos/validate', { method: 'POST', body: { code: promoCodeVendor, subtotal: 33000, eligibleSubtotal: 0 } });
-      check('Le panier annonce aussi le refus du code promo', promoValidate.status === 400 && promoValidate.json?.code === 'PROMO_NOT_ELIGIBLE', `HTTP ${promoValidate.status} ${promoValidate.json?.code || ''}`);
-
-      // Panier mixte : la remise porte uniquement sur l'article Pèrokadô.
-      const houseForPromo = (catWithVendor.json?.products || []).find((p) => !p.vendorId && Number(p.stock) >= 2);
-      if (houseForPromo) {
-        const mixedSale = await req('/api/orders', {
-          method: 'POST',
-          body: {
-            requestId: `audit-mixte-${STAMP}`,
-            customerName: 'Cliente Mixte', customerPhone: '0709090909',
-            cityZoneId: zoneForOrder.id, neighborhood: 'Kennedy', deliverySlot: slotsForOrder[0].id,
-            paymentMethod: 'wave', waveSenderPhone: '0709090909', waveTransactionRef: `WVM${STAMP}`,
-            promoCode: promoCodeVendor,
-            items: [{ productId: vProd.id, quantity: 1 }, { productId: houseForPromo.id, quantity: 1 }],
-          },
-        });
-        const mixedOrder = mixedSale.json?.order;
-        check('Panier mixte avec code promo → 201', mixedSale.status === 201 && Boolean(mixedOrder?.reference), `HTTP ${mixedSale.status} ${mixedSale.json?.error || ''}`);
-        const expectedDiscount = Math.round((Number(houseForPromo.price) * 10) / 100);
-        check('Remise limitée à l’article Pèrokadô', Number(mixedOrder?.discountAmount) === expectedDiscount, `${mixedOrder?.discountAmount} attendu ${expectedDiscount}`);
-        const partnerLine = (mixedOrder?.items || []).find((i) => i.productId === vProd.id);
-        check('Aucune remise sur la ligne partenaire', Number(partnerLine?.discountShare) === 0 && Number(partnerLine?.netLineTotal) === 33000, JSON.stringify({ d: partnerLine?.discountShare, net: partnerLine?.netLineTotal }));
-        const mixedPayouts = await req('/api/vendor/payouts', { token: vendorToken });
-        const mixedPayout = (mixedPayouts.json?.payouts || []).find((p) => p.orderReference === mixedOrder?.reference);
-        check('Le vendeur reçoit son prix malgré la promo (30 000 F)', Number(mixedPayout?.vendorAmount) === 30000 && Number(mixedPayout?.commissionAmount) === 3000, `${mixedPayout?.vendorAmount} / ${mixedPayout?.commissionAmount}`);
-      } else {
-        check('Un article Pèrokadô disponible pour le test de panier mixte', false, 'aucun article maison avec stock');
-      }
-      await req(`/api/admin/promos/${promoCodeVendor}`, { method: 'DELETE', token: adminToken });
-    } else {
-      check('Création du code promo pour le test Marketplace', false, `HTTP ${promoCreated.status}`);
-    }
+    skipped('Vente Marketplace, rapprochement et reversement de test', 'une commande appellerait le prestataire réel Jèko');
 
     section('11. Marketplace — modération, suspension, cloisonnement et sécurité');
     const secondPhone = uniquePhone();
@@ -887,16 +703,7 @@ async function main() {
     check('Modération : refus d’un article → 200', rejectProduct.status === 200, `HTTP ${rejectProduct.status}`);
     const catAfterReject = await req('/api/catalog');
     check('Article refusé retiré de la boutique', !(catAfterReject.json?.products || []).some((p) => p.id === vProd.id));
-    const orderRejected = await req('/api/orders', {
-      method: 'POST',
-      body: {
-        requestId: `audit-rejected-${STAMP}`, customerName: 'Client Test', customerPhone: '0707070707',
-        cityZoneId: zoneForOrder.id, neighborhood: 'Lobia', deliverySlot: slotsForOrder[0].id,
-        paymentMethod: 'wave', waveSenderPhone: '0707070707', waveTransactionRef: `WVR${STAMP}`,
-        items: [{ productId: vProd.id, quantity: 1 }],
-      },
-    });
-    check('Commande d’un article refusé → 409', orderRejected.status === 409, `HTTP ${orderRejected.status} ${orderRejected.json?.code || ''}`);
+    skipped('Commande d’un article modéré comme refusé', 'aucune commande réelle n’est créée pendant l’audit');
     await req(`/api/admin/vendor-products/${vProd.id}`, { method: 'PATCH', token: adminToken, body: { vendorStatus: 'approved' } });
 
     const suspend = await req(`/api/admin/vendors/${vendor.id}`, { method: 'PATCH', token: adminToken, body: { status: 'suspended' } });

@@ -255,7 +255,7 @@ export function ProductCard({
               onClick={() => onBuyNow(product)}
               className="w-full py-1.5 px-3 rounded-full text-xs font-medium bg-[#FFA41C] hover:bg-[#FA8900] border border-[#FF8F00] text-[#0F1111] shadow-2xs transition cursor-pointer"
             >
-              <span className="sm:hidden">Acheter (Wave)</span>
+              <span className="sm:hidden">Acheter (Jèko)</span>
               <span className="hidden sm:inline">Acheter maintenant</span>
             </button>
           )}
@@ -452,7 +452,7 @@ export function ProductDetailModal({
                 </p>
               )}
               <p className="text-xs text-[#565959]">
-                Paiement en ligne sécurisé uniquement via <strong className="text-[#009EE3]">Wave</strong>.
+                Paiement en ligne sécurisé uniquement via <strong className="text-[#009EE3]">Jèko</strong>.
               </p>
             </div>
 
@@ -567,7 +567,7 @@ export function ProductDetailModal({
               <div className="flex justify-between">
                 <span>Paiement</span>
                 <strong className="text-[#009EE3] flex items-center gap-1">
-                  <Lock className="w-3 h-3" /> Wave Côte d’Ivoire
+                  <Lock className="w-3 h-3" /> Jèko
                 </strong>
               </div>
               <div className="flex justify-between">

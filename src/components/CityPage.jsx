@@ -97,7 +97,7 @@ export function CityPage({ city, products, onOpenProduct, onSelectCategory, cate
             <CreditCard className="w-4 h-4 text-[#C7511F]" /> Paiement accepté
           </h2>
           <p className="text-[11px] text-[#565959] leading-relaxed">
-            Paiement exclusivement par Wave Côte d’Ivoire, avant la livraison ou l’expédition. En mode direct, la référence de transaction est vérifiée avant expédition.
+            Paiement exclusivement par Jèko, avant la livraison ou l’expédition. En mode direct, la référence de transaction est vérifiée avant expédition.
           </p>
         </article>
         <article className="bg-white rounded-md border border-[#D5D9D9] p-4 space-y-1.5">

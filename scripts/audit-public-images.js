@@ -6,7 +6,10 @@ const response = await fetch(`${base}/api/catalog`, { signal: AbortSignal.timeou
 if (!response.ok) throw new Error(`Catalogue HTTP ${response.status}`);
 const { products, paymentMethods, settings } = await response.json();
 if (!Array.isArray(products) || !products.length) throw new Error('Catalogue vide ou invalide');
-if (paymentMethods?.length !== 1 || paymentMethods[0].id !== 'wave') throw new Error('Configuration paiement inattendue');
+if (settings?.checkoutProvider !== 'jeko' || (paymentMethods || []).some((method) => method.id === 'wave')) throw new Error('Le checkout client doit être Jèko uniquement');
+const allowedJekoMethods = ['orange', 'mtn', 'moov', 'djamo'];
+if (settings?.jekoCheckoutEnabled && JSON.stringify(paymentMethods.map((method) => method.id)) !== JSON.stringify(allowedJekoMethods)) throw new Error('Méthodes Jèko inattendues');
+if (!settings?.jekoCheckoutEnabled && (paymentMethods || []).length !== 0) throw new Error('Des méthodes de paiement sont exposées avant la configuration Jèko');
 const otherResponse = await fetch('https://shopin30-market.vercel.app/api/catalog', { signal: AbortSignal.timeout(30000) });
 if (!otherResponse.ok) throw new Error(`Autre catalogue HTTP ${otherResponse.status}`);
 const otherProducts = (await otherResponse.json()).products;
@@ -42,24 +45,11 @@ if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `gestio
 // doivent répondre en production (réécritures Vercel + API + commission).
 // ---------------------------------------------------------------------------
 // ---------------------------------------------------------------------------
-// COMPTE WAVE D'ENCAISSEMENT UNIQUE — confirme par le proprietaire le
-// 29/11/2026 : +225 05 46 69 74 78. Toutes les transactions du site y passent,
-// articles maison comme articles partenaires. La valeur stockee en base prime
-// sur la variable WAVE_PHONE et sur la valeur par defaut du code : c'est donc
-// elle qu'il faut verifier, telle qu'elle est reellement servie a la boutique.
-// Comparaison sur les chiffres seuls, l'indicatif 225 pouvant etre absent.
+// CHECKOUT JÈKO : le contrôle est en lecture seule et n'appelle jamais l'API de paiement.
 // ---------------------------------------------------------------------------
-const WAVE_ATTENDU = '0546697478';
-const waveBrut = String(settings?.wavePhone || '');
-const waveChiffres = waveBrut.replace(/\D/g, '');
-const waveLocal = waveChiffres.startsWith('225') ? waveChiffres.slice(3) : waveChiffres;
-const waveOk = waveLocal === WAVE_ATTENDU;
-const waveComparison = `Compte Wave d'encaissement: ${waveBrut || 'ABSENT'} — ${waveOk ? 'conforme au numero confirme (05 46 69 74 78)' : `NON CONFORME, attendu 05 46 69 74 78 (chiffres lus: ${waveChiffres || 'aucun'})`}`;
-console.log(waveComparison);
-if (process.env.GITHUB_OUTPUT) {
-  appendFileSync(process.env.GITHUB_OUTPUT, `wave=${waveComparison.slice(0, 140)}\n`);
-  appendFileSync(process.env.GITHUB_OUTPUT, `wave_ok=${waveOk ? '1' : '0'}\n`);
-}
+const jekoComparison = `Checkout Jèko: ${settings?.jekoCheckoutEnabled ? 'activé' : 'non configuré (commandes bloquées)'}; méthodes exposées: ${(paymentMethods || []).map((method) => method.id).join(', ') || 'aucune'}`;
+console.log(jekoComparison);
+if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `jeko=${jekoComparison.slice(0, 140)}\njeko_ok=1\n`);
 
 const marketResponse = await fetch(`${base}/api/marketplace`, { signal: AbortSignal.timeout(30000) });
 if (!marketResponse.ok) throw new Error(`API Marketplace HTTP ${marketResponse.status}`);

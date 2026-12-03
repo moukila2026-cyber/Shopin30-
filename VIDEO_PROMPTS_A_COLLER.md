@@ -212,7 +212,7 @@ montrer les trois écrans. Durée 6 secondes.
 
 ---
 
-## SCÈNE 8 — Le client paie par Wave (7 s) ⭐ écran réel
+## SCÈNE 8 — Le client paie par Jèko (7 s) ⭐ écran réel
 
 ```
 Motion design 2D plat vectoriel, style dessin animé moderne très lisible, boutique
@@ -226,8 +226,8 @@ paiement mobile money apparaît : onde bleue, cadenas qui se ferme, coche verte.
 un petit ticket de commande avec un code QR carré s'envole de l'écran en tournoyant.
 Caméra : zoom sur le téléphone, puis sur le code QR. Durée 7 secondes.
 ```
-**Texte à incruster** : `Le client paie avec Wave` · `N° de commande : PKD-XXXXXX`
-**Voix off** : « Un client commande et paie avec Wave. Aminata reçoit la commande tout de suite. »
+**Texte à incruster** : `Le client paie avec Jèko` · `N° de commande : PKD-XXXXXX`
+**Voix off** : « Un client commande et paie avec Jèko. Aminata reçoit la commande tout de suite. »
 
 ---
 
@@ -291,7 +291,7 @@ pièces. Aminata lève les bras, grand sourire. Caméra : zoom sur le téléphon
 vibre. Durée 7 secondes.
 ```
 **Texte à incruster** : `5. Mes gains` · `Mon prix : 60 000 F` · `Ce que je reçois : 60 000 F` · `Payé sur mon numéro Wave`
-**Voix off** : « Étape 5 : dès que Pèrôkadô a reçu l'argent du client et le colis, il valide et envoie son argent sur le numéro Wave qu'elle a enregistré. Elle voit exactement ce qu'elle reçoit. »
+**Voix off** : « Étape 5 : dès que Pèrôkadô a confirmé le paiement Jèko du client et le colis, il valide et envoie son argent sur le numéro Wave qu'elle a enregistré. Elle voit exactement ce qu'elle reçoit. »
 
 ---
 

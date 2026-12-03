@@ -54,7 +54,7 @@ export function Footer({
             <Smartphone className="w-5 h-5 text-[#009EE3] shrink-0 mt-0.5" />
             <div>
               <p className="font-bold text-white">Paiement 100% Sécurisé</p>
-              <p className="text-[#CCCCCC] text-[11px]">Wave CI & Mobile Money chiffré HTTPS</p>
+              <p className="text-[#CCCCCC] text-[11px]">Jèko & Mobile Money chiffré HTTPS</p>
             </div>
           </div>
           <div className="flex items-start gap-2.5">
@@ -89,7 +89,7 @@ export function Footer({
             <div className="pt-1 space-y-1.5 text-xs text-[#FF9900] font-semibold">
               <p className="flex items-center gap-2">
                 <Smartphone className="w-4 h-4 text-[#009EE3] shrink-0" />
-                <span>Wave Côte d’Ivoire uniquement</span>
+                <span>Paiement sécurisé Jèko</span>
               </p>
               <p className="flex items-center gap-2">
                 <QrCode className="w-4 h-4 shrink-0" />
@@ -224,7 +224,7 @@ export function Footer({
             </ul>
             <p className="text-[11px] text-[#CCCCCC] leading-snug pt-1 border-t border-white/10">
               Vous êtes commerçant à Daloa ou ailleurs en Côte d’Ivoire ? Publiez vos articles :
-              Pèrokadô gère la livraison et le paiement Wave : la commission est ajoutée à votre prix, qui vous revient intégralement.
+              Pèrokadô gère la livraison et le paiement Jèko : la commission est ajoutée à votre prix, qui vous revient intégralement.
             </p>
           </div>
 
@@ -317,7 +317,7 @@ export function Footer({
               </li>
               <li>
                 <a href="/paiement.html" className="text-[#FF9900] hover:underline font-bold">
-                  Comment commander et payer par Wave
+                  Comment commander et payer par Jèko
                 </a>
               </li>
               <li>Siège : Daloa, Haut-Sassandra (CI)</li>
@@ -366,7 +366,7 @@ export function Footer({
 
             <div className="flex flex-wrap items-center justify-center gap-2 text-[11px]">
               <span className="px-2.5 py-1 rounded bg-[#009EE3] text-white font-extrabold">
-                PAIEMENT 100% WAVE CI (+225 05 46 69 74 78)
+                PAIEMENT SÉCURISÉ JÈKO
               </span>
               <span className="px-2.5 py-1 rounded bg-[#232F3E] border border-white/15 text-[#25D366] font-semibold">
                 HTTPS / TLS Chiffré

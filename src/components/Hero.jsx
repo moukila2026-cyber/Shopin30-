@@ -19,7 +19,7 @@ const BANNERS = [
     tag: 'NOUVEL ARRIVAGE QUINCAILLERIE, OUTILLAGE INGCO & SANITAIRES FRENCIA',
     title: 'Coupe-Carreaux, Perceuses, Pompes de Forage INGCO & Packs WC FRENCIA',
     subtitle:
-      'Équipez vos chantiers à Daloa : outillage INGCO/DINGQI dès 2 500 FCFA, pompes immergées de forage avec boîtier et sanitaires céramique FRENCIA. Paiement Wave & Suivi QR.',
+      'Équipez vos chantiers à Daloa : outillage INGCO/DINGQI dès 2 500 FCFA, pompes immergées de forage avec boîtier et sanitaires céramique FRENCIA. Paiement Jèko & Suivi QR.',
     ctaLabel: 'Voir Quincaillerie, Outillage & Sanitaires',
     targetCategory: 'quincaillerie-btp',
     darkText: true,
@@ -30,7 +30,7 @@ const BANNERS = [
     tag: 'NOUVEAU RAYON JOUETS, JEUX & ENFANTS — DALOA & CÔTE D’IVOIRE',
     title: 'Voiture F1 R/C Fumée, Motos à Construire, Caisses Enregistreuses & Loisirs Créatifs',
     subtitle:
-      'Idées cadeaux dès 3 500 FCFA : Perles Heishi SentoSphère, UNO Spin, Dinettes Inox & Métal, Pistolets à eau électriques et Coloriage 38-en-1 Stitch. Paiement Wave & Suivi QR.',
+      'Idées cadeaux dès 3 500 FCFA : Perles Heishi SentoSphère, UNO Spin, Dinettes Inox & Métal, Pistolets à eau électriques et Coloriage 38-en-1 Stitch. Paiement Jèko & Suivi QR.',
     ctaLabel: 'Découvrir les jouets & véhicules enfants',
     targetCategory: 'jouets-enfants',
     darkText: true,
@@ -41,7 +41,7 @@ const BANNERS = [
     tag: 'NOUVEAU RAYON MOTOS & TRICYCLES — DALOA & CÔTE D’IVOIRE',
     title: 'Apsonic, Haojue, Sania, TVS Rock Z, KTM, Royal Cross & Tricycles Cargo',
     subtitle:
-      'Motos urbaines dès 400 000 FCFA, routières 125–200 cm³, Cross tout-terrain et Tricycles Cargo Apsonic. Paiement sécurisé Wave / Mobile Money & Suivi Code QR.',
+      'Motos urbaines dès 400 000 FCFA, routières 125–200 cm³, Cross tout-terrain et Tricycles Cargo Apsonic. Paiement sécurisé Jèko / Mobile Money & Suivi Code QR.',
     ctaLabel: 'Voir les 16 Motos & Tricycles',
     targetCategory: 'motos-tricycles',
     darkText: true,
@@ -74,7 +74,7 @@ const BANNERS = [
     tag: 'MODE & ACCESSOIRES — SÉLECTION DES FÊTES',
     title: 'Mode & accessoires : des idées pour les fêtes',
     subtitle:
-      'Découvrez la sélection mode Pèrôkadô pour les fêtes de fin d’année. Paiement Wave Côte d’Ivoire et suivi par code QR.',
+      'Découvrez la sélection mode Pèrôkadô pour les fêtes de fin d’année. Paiement Jèko et suivi par code QR.',
     ctaLabel: 'Découvrir Mode & Accessoires',
     targetCategory: 'mode',
     darkText: true,
@@ -362,19 +362,19 @@ export function Hero({
             </button>
           </div>
 
-          {/* CARTE 4 : Carte Service Pèrôkadô (Paiement Wave + Tarifs Livraison + Suivi QR) */}
+          {/* CARTE 4 : Carte Service Pèrôkadô (Paiement Jèko + Tarifs Livraison + Suivi QR) */}
           <div className="flex flex-col gap-4">
             <div className="bg-white p-5 border border-[#D5D9D9]/80 shadow-xs">
               <div className="flex items-center justify-between gap-2 mb-2">
                 <h2 className="text-base font-bold text-[#0F1111]">
-                  Paiement Wave & Suivi Code QR
+                  Paiement Jèko & Suivi Code QR
                 </h2>
                 <span className="px-2 py-0.5 rounded bg-[#009EE3] text-white text-[10px] font-extrabold">
-                  WAVE
+                  JÈKO
                 </span>
               </div>
               <p className="text-xs text-[#565959] leading-relaxed mb-3">
-                Réglez en ligne uniquement par <strong>Wave</strong> et recevez immédiatement votre
+                Réglez en ligne uniquement par <strong>Jèko</strong> et recevez immédiatement votre
                 référence + <strong>Code QR</strong> pour suivre votre marchandise en direct.
               </p>
               <button
