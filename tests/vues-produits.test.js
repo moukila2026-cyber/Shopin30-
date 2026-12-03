@@ -176,7 +176,7 @@ test('V2. Libellés des trois vues : route dédiée, sans renvoyer la fiche', as
 // ---------------------------------------------------------------------------
 test('V3. Checkout Jèko seul : méthodes proposées et absence des paramètres Wave publics', async () => {
   const catalogue = await reqJson('/api/catalog');
-  assert.deepEqual(catalogue.data.paymentMethods.map((method) => method.id), ['orange', 'mtn', 'moov', 'djamo']);
+  assert.deepEqual(catalogue.data.paymentMethods.map((method) => method.id), ['wave', 'orange', 'mtn', 'moov', 'djamo']);
   assert.equal(catalogue.data.settings.checkoutProvider, 'jeko');
   assert.equal(catalogue.data.settings.jekoCheckoutEnabled, true);
   assert.equal(Object.hasOwn(catalogue.data.settings, 'wavePhone'), false);

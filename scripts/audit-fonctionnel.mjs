@@ -271,7 +271,12 @@ async function main() {
   check('Rayon Alimentation présent (Marketplace)', validCategoryIds.includes('alimentation'));
   const publicMethods = cat.paymentMethods || [];
   check('Checkout provider = Jèko', cat.settings?.checkoutProvider === 'jeko');
-  check('Aucun flux ou opérateur Wave proposé', !publicMethods.some((method) => method.id === 'wave'));
+  check(
+    'Wave est une option du checkout Jèko (sans paiement Wave direct)',
+    cat.settings?.jekoCheckoutEnabled
+      ? publicMethods.some((method) => method.id === 'wave' && /Jèko/i.test(method.label || ''))
+      : publicMethods.length === 0
+  );
   check(
     'Méthodes Jèko uniquement (ou aucune avant configuration)',
     cat.settings?.jekoCheckoutEnabled
@@ -567,7 +572,7 @@ async function main() {
     // audit en ligne ne doit créer de demande, car Jèko ne fournit pas de sandbox.
     section('8. Checkout Jèko — sécurité sans créer de transaction');
     const methodsForCheckout = catAfterSettings.json?.paymentMethods || [];
-    check('Le site n’accepte plus Wave pour les nouvelles commandes', !methodsForCheckout.some((method) => method.id === 'wave'));
+    check('Wave est proposé uniquement via le checkout Jèko', methodsForCheckout.some((method) => method.id === 'wave') && catAfterSettings.json?.settings?.checkoutProvider === 'jeko');
     check('Checkout Jèko configuré ou fermé par défaut', catAfterSettings.json?.settings?.checkoutProvider === 'jeko');
     skipped('Création de commande, ouverture checkout et confirmation de paiement', 'Jèko n’a pas de sandbox; les appels généreraient une vraie demande de paiement');
 

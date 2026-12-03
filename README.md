@@ -15,7 +15,7 @@ Propulsée par **React 19 + Vite + Tailwind CSS 4** côté interface, **Express 
   - **Daloa Périphérie** : `1 500 FCFA`
   - **Expédition vers Issia, Vavoua, Zoukougbeu, Bouaflé, Sinfra & autres villes** : `2 000 FCFA`
   - Mention explicite que le tarif dépend de la taille et du poids de la marchandise, avec lien direct vers le **Service Client**.
-- **Paiement exclusivement par Jèko** : checkout hébergé Jèko, confirmation uniquement par webhook signé / contrôle serveur. Wave n’est plus accepté pour le paiement client. Les reversements Marketplace vendeurs restent indépendants.
+- **Paiement des commandes via Jèko** : checkout hébergé Jèko, confirmation uniquement par webhook signé / contrôle serveur. Wave peut être choisi comme opérateur dans le checkout Jèko; le paiement Wave direct est supprimé. Les reversements Marketplace vendeurs restent indépendants.
 - **Supplément quartier à Daloa** : grille de 16 quartiers (Lobia, Tazibouo, Commerce, Kennedy, Orly, Zakoua, Gonaté, Bédiala…) appliquant 0 à 250 F de supplément sur le tarif commune ou périphérie.
 - **Avis clients réels modérés** : formulaire de dépôt sur chaque fiche produit, mention « achat vérifié » automatique si la référence de commande correspond, publication après validation dans la console Seller Central. Aucune note n'est générée artificiellement.
 - **PWA installable** : manifest + service worker (cache du shell, images en stale-while-revalidate, catalogue en network-first) et raccourcis panier / suivi / rayon BTP.
