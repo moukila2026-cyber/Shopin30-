@@ -30,11 +30,11 @@ export function Footer({
 
   return (
     <footer className="mt-14 text-white">
-      {/* 1. Barre "Retour en haut" emblématique d'Amazon (#37475A) */}
+      {/* 1. Barre "Retour en haut" emblématique d'Amazon (#59614C) */}
       <button
         type="button"
         onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-        className="w-full py-3.5 bg-[#37475A] hover:bg-[#485769] text-white text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 transition cursor-pointer"
+        className="w-full py-3.5 bg-[#59614C] hover:bg-[#485769] text-white text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 transition cursor-pointer"
       >
         <ChevronUp className="w-4 h-4" />
         <span>Retour en haut</span>
@@ -44,21 +44,21 @@ export function Footer({
       <div className="bg-[#1B2531] border-b border-white/10">
         <div className="max-w-[1250px] mx-auto px-4 sm:px-6 py-4 grid grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
           <div className="flex items-start gap-2.5">
-            <ShieldCheck className="w-5 h-5 text-[#FF9900] shrink-0 mt-0.5" />
+            <ShieldCheck className="w-5 h-5 text-[#C6743B] shrink-0 mt-0.5" />
             <div>
               <p className="font-bold text-white">Garantie Officielle SMART</p>
               <p className="text-[#CCCCCC] text-[11px]">Appareils neufs contrôlés avant départ</p>
             </div>
           </div>
           <div className="flex items-start gap-2.5">
-            <Smartphone className="w-5 h-5 text-[#009EE3] shrink-0 mt-0.5" />
+            <Smartphone className="w-5 h-5 text-[#347C88] shrink-0 mt-0.5" />
             <div>
               <p className="font-bold text-white">Paiement 100% Sécurisé</p>
-              <p className="text-[#CCCCCC] text-[11px]">Jèko & Mobile Money chiffré HTTPS</p>
+              <p className="text-[#CCCCCC] text-[11px]">Paiement en ligne protégé</p>
             </div>
           </div>
           <div className="flex items-start gap-2.5">
-            <Truck className="w-5 h-5 text-[#FF9900] shrink-0 mt-0.5" />
+            <Truck className="w-5 h-5 text-[#C6743B] shrink-0 mt-0.5" />
             <div>
               <p className="font-bold text-white">Livraison Daloa & Côte d’Ivoire</p>
               <p className="text-[#CCCCCC] text-[11px]">Standard dès 1 000 F · Lourds 2 500 F / 5 000 F</p>
@@ -74,8 +74,8 @@ export function Footer({
         </div>
       </div>
 
-      {/* 3. Corps 5 colonnes complet #232F3E */}
-      <div className="bg-[#232F3E]">
+      {/* 3. Corps 5 colonnes complet #41463A */}
+      <div className="bg-[#41463A]">
         <div className="max-w-[1250px] mx-auto px-4 sm:px-6 py-10 sm:py-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-8 text-sm">
           {/* Col 1 : À propos de Pèrôkadô */}
           <div className="space-y-2.5">
@@ -86,10 +86,10 @@ export function Footer({
               <strong>Quincaillerie INGCO & Sanitaires FRENCIA</strong>, l’Électroménager{' '}
               <strong>SMART TECHNOLOGY</strong>, le High-Tech, la Mode et la Maison.
             </p>
-            <div className="pt-1 space-y-1.5 text-xs text-[#FF9900] font-semibold">
+            <div className="pt-1 space-y-1.5 text-xs text-[#C6743B] font-semibold">
               <p className="flex items-center gap-2">
-                <Smartphone className="w-4 h-4 text-[#009EE3] shrink-0" />
-                <span>Paiement sécurisé Jèko</span>
+                <Smartphone className="w-4 h-4 text-[#347C88] shrink-0" />
+                <span>Paiement sécurisé en ligne</span>
               </p>
               <p className="flex items-center gap-2">
                 <QrCode className="w-4 h-4 shrink-0" />
@@ -135,7 +135,7 @@ export function Footer({
           {/* Col 3 : Villes desservies — maillage interne SEO local */}
           <div className="space-y-2">
             <h3 className="font-bold text-base text-white flex items-center gap-1.5">
-              <MapPin className="w-4 h-4 text-[#FF9900]" />
+              <MapPin className="w-4 h-4 text-[#C6743B]" />
               <span>Nous livrons à</span>
             </h3>
             <ul className="space-y-1.5 text-xs text-[#DDDDDD]">
@@ -160,7 +160,7 @@ export function Footer({
           {/* Col 4 : Tarifs Livraison & Produits lourds */}
           <div className="space-y-2.5">
             <h3 className="font-bold text-base text-white flex items-center gap-1.5">
-              <MapPin className="w-4 h-4 text-[#FF9900]" />
+              <MapPin className="w-4 h-4 text-[#C6743B]" />
               <span>Livraison & Expédition</span>
             </h3>
             <ul className="space-y-1 text-xs text-[#DDDDDD]">
@@ -170,17 +170,17 @@ export function Footer({
                   <strong className="text-white">{z.fee.toLocaleString('fr-FR')} F</strong>
                 </li>
               ))}
-              <li className="flex items-center justify-between gap-2 pt-1 border-t border-white/10 text-[#FF9900]">
+              <li className="flex items-center justify-between gap-2 pt-1 border-t border-white/10 text-[#C6743B]">
                 <span>Lourds (Daloa)</span>
                 <strong className="text-white">2 500 F</strong>
               </li>
-              <li className="flex items-center justify-between gap-2 text-[#FF9900]">
+              <li className="flex items-center justify-between gap-2 text-[#C6743B]">
                 <span>Lourds (Hors Daloa)</span>
                 <strong className="text-white">5 000 F</strong>
               </li>
             </ul>
             <p className="text-[11px] text-[#CCCCCC] leading-snug flex items-start gap-1.5 pt-1 border-t border-white/10">
-              <Info className="w-3.5 h-3.5 text-[#FF9900] shrink-0 mt-0.5" />
+              <Info className="w-3.5 h-3.5 text-[#C6743B] shrink-0 mt-0.5" />
               <span>{shippingDisclaimer || BRAND.shippingDisclaimer}</span>
             </p>
           </div>
@@ -188,7 +188,7 @@ export function Footer({
           {/* Col 5 : Marketplace — recruter des commerçants partenaires (SEO) */}
           <div className="space-y-2">
             <h3 className="font-bold text-base text-white flex items-center gap-1.5">
-              <Store className="w-4 h-4 text-[#FF9900]" />
+              <Store className="w-4 h-4 text-[#C6743B]" />
               <span>Marketplace</span>
             </h3>
             <ul className="space-y-1.5 text-xs text-[#DDDDDD]">
@@ -198,7 +198,7 @@ export function Footer({
                 </a>
               </li>
               <li>
-                <a href="/vendeur" className="hover:underline hover:text-white font-bold text-[#FF9900]">
+                <a href="/vendeur" className="hover:underline hover:text-white font-bold text-[#C6743B]">
                   Espace vendeur — créer ma boutique
                 </a>
               </li>
@@ -224,14 +224,14 @@ export function Footer({
             </ul>
             <p className="text-[11px] text-[#CCCCCC] leading-snug pt-1 border-t border-white/10">
               Vous êtes commerçant à Daloa ou ailleurs en Côte d’Ivoire ? Publiez vos articles :
-              Pèrokadô gère la livraison et le paiement Jèko : la commission est ajoutée à votre prix, qui vous revient intégralement.
+              Pèrokadô gère la livraison et le paiement sécurisé : la commission est ajoutée à votre prix, qui vous revient intégralement.
             </p>
           </div>
 
           {/* Col 6 : Informations Légales & Conformité CI */}
           <div className="space-y-2">
             <h3 className="font-bold text-base text-white flex items-center gap-1.5">
-              <Scale className="w-4 h-4 text-[#FF9900]" />
+              <Scale className="w-4 h-4 text-[#C6743B]" />
               <span>Informations Légales</span>
             </h3>
             <ul className="space-y-2 text-xs text-[#DDDDDD]">
@@ -293,7 +293,7 @@ export function Footer({
                 <button
                   type="button"
                   onClick={() => onManageCookies?.()}
-                  className="inline-flex items-center gap-1 text-[#FF9900] hover:underline font-semibold text-left cursor-pointer"
+                  className="inline-flex items-center gap-1 text-[#C6743B] hover:underline font-semibold text-left cursor-pointer"
                 >
                   <Cookie className="w-3.5 h-3.5" />
                   <span>Gérer mes préférences cookies</span>
@@ -310,14 +310,14 @@ export function Footer({
                 <button
                   type="button"
                   onClick={onOpenTrack}
-                  className="text-[#FF9900] hover:underline font-bold text-left cursor-pointer"
+                  className="text-[#C6743B] hover:underline font-bold text-left cursor-pointer"
                 >
                   Suivre mon colis en direct (Code QR)
                 </button>
               </li>
               <li>
-                <a href="/paiement.html" className="text-[#FF9900] hover:underline font-bold">
-                  Comment commander et payer par Jèko
+                <a href="/paiement.html" className="text-[#C6743B] hover:underline font-bold">
+                  Comment commander et payer en ligne
                 </a>
               </li>
               <li>Siège : Daloa, Haut-Sassandra (CI)</li>
@@ -335,21 +335,21 @@ export function Footer({
               href={waHref}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#FFD814] hover:bg-[#F7CA00] text-[#0F1111] text-xs font-bold shadow-xs transition"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#E8BD69] hover:bg-[#D7A74F] text-[#0F1111] text-xs font-bold shadow-xs transition"
             >
               <MessageCircle className="w-4 h-4 text-[#128C7E]" />
               <span>Assistance WhatsApp</span>
             </a>
             <p className="text-xs text-[#CCCCCC] flex items-center gap-1.5 pt-0.5">
-              <Phone className="w-3.5 h-3.5 text-[#FF9900]" />
+              <Phone className="w-3.5 h-3.5 text-[#C6743B]" />
               <span>{formatPhoneDisplay(whatsappNumber || BRAND.defaultWhatsapp)}</span>
             </p>
           </div>
         </div>
       </div>
 
-      {/* 4. Sous-barre finale #131921 avec moyens de paiement & liens légaux rapides */}
-      <div className="bg-[#131921] border-t border-[#3A4553]">
+      {/* 4. Sous-barre finale #252820 avec moyens de paiement & liens légaux rapides */}
+      <div className="bg-[#252820] border-t border-[#3A4553]">
         <div className="max-w-[1250px] mx-auto px-4 sm:px-6 py-6 space-y-4 text-xs text-[#CCCCCC]">
           <div className="flex flex-col md:flex-row items-center justify-between gap-4">
             <div className="flex items-center gap-3">
@@ -365,10 +365,10 @@ export function Footer({
             </div>
 
             <div className="flex flex-wrap items-center justify-center gap-2 text-[11px]">
-              <span className="px-2.5 py-1 rounded bg-[#009EE3] text-white font-extrabold">
-                PAIEMENT SÉCURISÉ JÈKO
+              <span className="px-2.5 py-1 rounded bg-[#347C88] text-white font-extrabold">
+                PAIEMENT EN LIGNE SÉCURISÉ
               </span>
-              <span className="px-2.5 py-1 rounded bg-[#232F3E] border border-white/15 text-[#25D366] font-semibold">
+              <span className="px-2.5 py-1 rounded bg-[#41463A] border border-white/15 text-[#25D366] font-semibold">
                 HTTPS / TLS Chiffré
               </span>
             </div>
@@ -410,7 +410,7 @@ export function Footer({
               href={BRAND.studioCredit.whatsappUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="hover:text-[#FF9900] transition"
+              className="hover:text-[#C6743B] transition"
             >
               Propulsé par {BRAND.studioCredit.name} ({BRAND.studioCredit.phoneDisplay})
             </a>

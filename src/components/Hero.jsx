@@ -19,7 +19,7 @@ const BANNERS = [
     tag: 'NOUVEL ARRIVAGE QUINCAILLERIE, OUTILLAGE INGCO & SANITAIRES FRENCIA',
     title: 'Coupe-Carreaux, Perceuses, Pompes de Forage INGCO & Packs WC FRENCIA',
     subtitle:
-      'Équipez vos chantiers à Daloa : outillage INGCO/DINGQI dès 2 500 FCFA, pompes immergées de forage avec boîtier et sanitaires céramique FRENCIA. Paiement Jèko & Suivi QR.',
+      'Équipez vos chantiers à Daloa : outillage INGCO/DINGQI dès 2 500 FCFA, pompes immergées de forage avec boîtier et sanitaires céramique FRENCIA. Paiement sécurisé & suivi QR.',
     ctaLabel: 'Voir Quincaillerie, Outillage & Sanitaires',
     targetCategory: 'quincaillerie-btp',
     darkText: true,
@@ -30,7 +30,7 @@ const BANNERS = [
     tag: 'NOUVEAU RAYON JOUETS, JEUX & ENFANTS — DALOA & CÔTE D’IVOIRE',
     title: 'Voiture F1 R/C Fumée, Motos à Construire, Caisses Enregistreuses & Loisirs Créatifs',
     subtitle:
-      'Idées cadeaux dès 3 500 FCFA : Perles Heishi SentoSphère, UNO Spin, Dinettes Inox & Métal, Pistolets à eau électriques et Coloriage 38-en-1 Stitch. Paiement Jèko & Suivi QR.',
+      'Idées cadeaux dès 3 500 FCFA : Perles Heishi SentoSphère, UNO Spin, Dinettes Inox & Métal, Pistolets à eau électriques et Coloriage 38-en-1 Stitch. Paiement sécurisé & suivi QR.',
     ctaLabel: 'Découvrir les jouets & véhicules enfants',
     targetCategory: 'jouets-enfants',
     darkText: true,
@@ -41,7 +41,7 @@ const BANNERS = [
     tag: 'NOUVEAU RAYON MOTOS & TRICYCLES — DALOA & CÔTE D’IVOIRE',
     title: 'Apsonic, Haojue, Sania, TVS Rock Z, KTM, Royal Cross & Tricycles Cargo',
     subtitle:
-      'Motos urbaines dès 400 000 FCFA, routières 125–200 cm³, Cross tout-terrain et Tricycles Cargo Apsonic. Paiement sécurisé Jèko / Mobile Money & Suivi Code QR.',
+      'Motos urbaines dès 400 000 FCFA, routières 125–200 cm³, Cross tout-terrain et Tricycles Cargo Apsonic. Paiement mobile sécurisé & suivi par code QR.',
     ctaLabel: 'Voir les 16 Motos & Tricycles',
     targetCategory: 'motos-tricycles',
     darkText: true,
@@ -74,7 +74,7 @@ const BANNERS = [
     tag: 'MODE & ACCESSOIRES — SÉLECTION DES FÊTES',
     title: 'Mode & accessoires : des idées pour les fêtes',
     subtitle:
-      'Découvrez la sélection mode Pèrôkadô pour les fêtes de fin d’année. Paiement Jèko et suivi par code QR.',
+      'Découvrez la sélection mode Pèrôkadô pour les fêtes de fin d’année. Paiement sécurisé et suivi par code QR.',
     ctaLabel: 'Découvrir Mode & Accessoires',
     targetCategory: 'mode',
     darkText: true,
@@ -137,15 +137,15 @@ export function Hero({
             className="w-full h-full object-cover object-center transition-opacity duration-500"
           />
 
-          {/* Voile latéral gauche pour lisibilité parfaite du texte + fondu vers #EAEDED en bas */}
+          {/* Voile latéral gauche pour lisibilité parfaite du texte + fondu vers #F6F3EC en bas */}
           <div
             className={`absolute inset-0 ${
               currentSlide.darkText
                 ? 'bg-gradient-to-r from-white/95 via-white/75 to-transparent'
-                : 'bg-gradient-to-r from-[#131921]/95 via-[#131921]/70 to-transparent'
+                : 'bg-gradient-to-r from-[#252820]/95 via-[#252820]/70 to-transparent'
             }`}
           />
-          <div className="absolute inset-x-0 bottom-0 h-28 sm:h-40 bg-gradient-to-t from-[#EAEDED] via-[#EAEDED]/75 to-transparent pointer-events-none" />
+          <div className="absolute inset-x-0 bottom-0 h-28 sm:h-40 bg-gradient-to-t from-[#F6F3EC] via-[#F6F3EC]/75 to-transparent pointer-events-none" />
 
           {/* Contenu éditorial de la bannière */}
           <div className="absolute inset-0 flex items-start sm:items-center pb-16 sm:pb-28 px-4 sm:px-14 lg:px-20">
@@ -154,7 +154,7 @@ export function Hero({
                 className={`inline-block text-[11px] font-extrabold tracking-wider px-2.5 py-1 rounded-xs ${
                   currentSlide.darkText
                     ? 'bg-[#CC0C39] text-white'
-                    : 'bg-[#FF9900] text-[#131921]'
+                    : 'bg-[#C6743B] text-[#252820]'
                 }`}
               >
                 {currentSlide.tag}
@@ -180,7 +180,7 @@ export function Hero({
                     onSelectCategory?.(currentSlide.targetCategory);
                     scrollToCatalog();
                   }}
-                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#FFD814] hover:bg-[#F7CA00] border border-[#FCD200] text-[#0F1111] text-xs sm:text-sm font-bold shadow-xs transition cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#E8BD69] hover:bg-[#D7A74F] border border-[#D5A34A] text-[#0F1111] text-xs sm:text-sm font-bold shadow-xs transition cursor-pointer"
                 >
                   <span>{currentSlide.ctaLabel}</span>
                   <ArrowRight className="w-4 h-4" />
@@ -190,11 +190,11 @@ export function Hero({
                   onClick={onOpenTrack}
                   className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full text-xs sm:text-sm font-semibold border transition cursor-pointer ${
                     currentSlide.darkText
-                      ? 'bg-white/90 hover:bg-white border-[#D5D9D9] text-[#0F1111]'
-                      : 'bg-[#232F3E]/90 hover:bg-[#232F3E] border-white/30 text-white'
+                      ? 'bg-white/90 hover:bg-white border-[#E6DFD2] text-[#0F1111]'
+                      : 'bg-[#41463A]/90 hover:bg-[#41463A] border-white/30 text-white'
                   }`}
                 >
-                  <QrCode className="w-4 h-4 text-[#FF9900]" />
+                  <QrCode className="w-4 h-4 text-[#C6743B]" />
                   <span>Suivi Colis QR</span>
                 </button>
               </div>
@@ -239,12 +239,12 @@ export function Hero({
                   ))}
                 </div>
               </div>
-              <button type="button" onClick={() => { onSelectCategory?.(group.id); scrollToCatalog(); }} className="mt-4 text-xs font-semibold text-[#007185] hover:underline text-left cursor-pointer">Voir tout le rayon →</button>
+              <button type="button" onClick={() => { onSelectCategory?.(group.id); scrollToCatalog(); }} className="mt-4 text-xs font-semibold text-[#1F7055] hover:underline text-left cursor-pointer">Voir tout le rayon →</button>
             </section>
           ))}
 
           {/* CARTE 1 : Motos & Tricycles Cargo */}
-          <div className="bg-white p-2.5 sm:p-5 border border-[#D5D9D9]/80 shadow-xs flex flex-col justify-between">
+          <div className="bg-white p-2.5 sm:p-5 border border-[#E6DFD2]/80 shadow-xs flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between gap-2 mb-3">
                 <h2 className="text-xs sm:text-lg font-bold text-[#0F1111] leading-tight">Motos &amp; Tricycles Cargo</h2>
@@ -260,14 +260,14 @@ export function Hero({
                     onClick={() => onSelectProduct?.(item)}
                     className="text-left group cursor-pointer"
                   >
-                    <div className="aspect-square bg-[#F7F8F8] rounded-xs p-2 flex items-center justify-center overflow-hidden">
+                    <div className="aspect-square bg-[#F6F3EC] rounded-xs p-2 flex items-center justify-center overflow-hidden">
                       <img
                         src={item.imageUrl}
                         alt={item.name}
                         className="w-full h-full object-contain group-hover:scale-105 transition duration-200 mix-blend-multiply"
                       />
                     </div>
-                    <p className="text-[11px] text-[#0F1111] mt-1 line-clamp-1 font-medium group-hover:text-[#C7511F]">
+                    <p className="text-[11px] text-[#0F1111] mt-1 line-clamp-1 font-medium group-hover:text-[#A94E35]">
                       {item.name}
                     </p>
                   </button>
@@ -280,14 +280,14 @@ export function Hero({
                 onSelectCategory?.('motos-tricycles');
                 scrollToCatalog();
               }}
-              className="mt-4 text-xs font-semibold text-[#007185] hover:text-[#C7511F] hover:underline text-left cursor-pointer"
+              className="mt-4 text-xs font-semibold text-[#1F7055] hover:text-[#A94E35] hover:underline text-left cursor-pointer"
             >
               Voir les {allMotos.length || 16} Motos & Tricycles
             </button>
           </div>
 
           {/* CARTE 2 : Réfrigérateurs & Vitrines SMART TECHNOLOGY */}
-          <div className="bg-white p-2.5 sm:p-5 border border-[#D5D9D9]/80 shadow-xs flex flex-col justify-between">
+          <div className="bg-white p-2.5 sm:p-5 border border-[#E6DFD2]/80 shadow-xs flex flex-col justify-between">
             <div>
               <h2 className="text-lg font-bold text-[#0F1111] mb-3">Réfrigérateurs & Vitrines SMART</h2>
               <div className="grid grid-cols-2 gap-1.5 sm:gap-3">
@@ -298,14 +298,14 @@ export function Hero({
                     onClick={() => onSelectProduct?.(item)}
                     className="text-left group cursor-pointer"
                   >
-                    <div className="aspect-square bg-[#F7F8F8] rounded-xs p-2 flex items-center justify-center overflow-hidden">
+                    <div className="aspect-square bg-[#F6F3EC] rounded-xs p-2 flex items-center justify-center overflow-hidden">
                       <img
                         src={item.imageUrl}
                         alt={item.name}
                         className="w-full h-full object-contain group-hover:scale-105 transition duration-200"
                       />
                     </div>
-                    <p className="text-[11px] text-[#0F1111] mt-1 line-clamp-1 font-medium group-hover:text-[#C7511F]">
+                    <p className="text-[11px] text-[#0F1111] mt-1 line-clamp-1 font-medium group-hover:text-[#A94E35]">
                       {item.name}
                     </p>
                   </button>
@@ -318,14 +318,14 @@ export function Hero({
                 onSelectCategory?.('froid');
                 scrollToCatalog();
               }}
-              className="mt-4 text-xs font-semibold text-[#007185] hover:text-[#C7511F] hover:underline text-left cursor-pointer"
+              className="mt-4 text-xs font-semibold text-[#1F7055] hover:text-[#A94E35] hover:underline text-left cursor-pointer"
             >
               Voir tous les Frigos & Vitrines
             </button>
           </div>
 
           {/* CARTE 3 : Lave-linge & Gazinières SMART TECHNOLOGY */}
-          <div className="bg-white p-2.5 sm:p-5 border border-[#D5D9D9]/80 shadow-xs flex flex-col justify-between">
+          <div className="bg-white p-2.5 sm:p-5 border border-[#E6DFD2]/80 shadow-xs flex flex-col justify-between">
             <div>
               <h2 className="text-lg font-bold text-[#0F1111] mb-3">Lave-Linge & Gazinières Inox</h2>
               <div className="grid grid-cols-2 gap-1.5 sm:gap-3">
@@ -336,14 +336,14 @@ export function Hero({
                     onClick={() => onSelectProduct?.(item)}
                     className="text-left group cursor-pointer"
                   >
-                    <div className="aspect-square bg-[#F7F8F8] rounded-xs p-2 flex items-center justify-center overflow-hidden">
+                    <div className="aspect-square bg-[#F6F3EC] rounded-xs p-2 flex items-center justify-center overflow-hidden">
                       <img
                         src={item.imageUrl}
                         alt={item.name}
                         className="w-full h-full object-contain group-hover:scale-105 transition duration-200"
                       />
                     </div>
-                    <p className="text-[11px] text-[#0F1111] mt-1 line-clamp-1 font-medium group-hover:text-[#C7511F]">
+                    <p className="text-[11px] text-[#0F1111] mt-1 line-clamp-1 font-medium group-hover:text-[#A94E35]">
                       {item.name}
                     </p>
                   </button>
@@ -356,53 +356,53 @@ export function Hero({
                 onSelectCategory?.('lavage-cuisson');
                 scrollToCatalog();
               }}
-              className="mt-4 text-xs font-semibold text-[#007185] hover:text-[#C7511F] hover:underline text-left cursor-pointer"
+              className="mt-4 text-xs font-semibold text-[#1F7055] hover:text-[#A94E35] hover:underline text-left cursor-pointer"
             >
               Voir Lavage & Cuisinières SMART
             </button>
           </div>
 
-          {/* CARTE 4 : Carte Service Pèrôkadô (Paiement Jèko + Tarifs Livraison + Suivi QR) */}
+          {/* CARTE 4 : Carte Service Pèrôkadô (Paiement mobile + Tarifs Livraison + Suivi QR) */}
           <div className="flex flex-col gap-4">
-            <div className="bg-white p-5 border border-[#D5D9D9]/80 shadow-xs">
+            <div className="bg-white p-5 border border-[#E6DFD2]/80 shadow-xs">
               <div className="flex items-center justify-between gap-2 mb-2">
                 <h2 className="text-base font-bold text-[#0F1111]">
-                  Paiement Jèko & Suivi Code QR
+                  Paiement sécurisé & suivi de colis
                 </h2>
-                <span className="px-2 py-0.5 rounded bg-[#009EE3] text-white text-[10px] font-extrabold">
-                  JÈKO
+                <span className="px-2 py-0.5 rounded bg-[#347C88] text-white text-[10px] font-extrabold">
+                  MOBILE MONEY
                 </span>
               </div>
               <p className="text-xs text-[#565959] leading-relaxed mb-3">
-                Réglez en ligne uniquement par <strong>Jèko</strong> et recevez immédiatement votre
+                Réglez en ligne par Mobile Money et recevez immédiatement votre
                 référence + <strong>Code QR</strong> pour suivre votre marchandise en direct.
               </p>
               <button
                 type="button"
                 onClick={onOpenTrack}
-                className="w-full py-2 px-4 rounded-full bg-[#FFD814] hover:bg-[#F7CA00] border border-[#FCD200] text-xs font-bold text-[#0F1111] flex items-center justify-center gap-1.5 cursor-pointer"
+                className="w-full py-2 px-4 rounded-full bg-[#E8BD69] hover:bg-[#D7A74F] border border-[#D5A34A] text-xs font-bold text-[#0F1111] flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <QrCode className="w-4 h-4" />
                 <span>Suivre une commande en direct</span>
               </button>
             </div>
 
-            <div className="bg-white p-5 border border-[#D5D9D9]/80 shadow-xs flex-1 flex flex-col justify-between">
+            <div className="bg-white p-5 border border-[#E6DFD2]/80 shadow-xs flex-1 flex flex-col justify-between">
               <div>
                 <h3 className="text-sm font-bold text-[#0F1111] flex items-center gap-1.5 mb-2">
-                  <Truck className="w-4 h-4 text-[#C7511F]" />
+                  <Truck className="w-4 h-4 text-[#A94E35]" />
                   <span>Grille Livraison & Expédition</span>
                 </h3>
                 <ul className="text-xs text-[#0F1111] space-y-1.5">
-                  <li className="flex justify-between border-b border-[#EAEDED] pb-1">
+                  <li className="flex justify-between border-b border-[#F6F3EC] pb-1">
                     <span className="text-[#565959]">Daloa Commune</span>
                     <strong className="font-bold">1 000 FCFA</strong>
                   </li>
-                  <li className="flex justify-between border-b border-[#EAEDED] pb-1">
+                  <li className="flex justify-between border-b border-[#F6F3EC] pb-1">
                     <span className="text-[#565959]">Daloa Périphérie</span>
                     <strong className="font-bold">1 500 FCFA</strong>
                   </li>
-                  <li className="flex justify-between border-b border-[#EAEDED] pb-1">
+                  <li className="flex justify-between border-b border-[#F6F3EC] pb-1">
                     <span className="text-[#565959]">Issia, Vavoua & alentours</span>
                     <strong className="font-bold">2 000 FCFA</strong>
                   </li>
@@ -419,7 +419,7 @@ export function Hero({
                 href={buildWhatsappServiceUrl(whatsappNumber)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="mt-2.5 inline-flex items-center gap-1 text-xs font-semibold text-[#007185] hover:text-[#C7511F] hover:underline"
+                className="mt-2.5 inline-flex items-center gap-1 text-xs font-semibold text-[#1F7055] hover:text-[#A94E35] hover:underline"
               >
                 <MessageCircle className="w-3.5 h-3.5 text-[#25D366]" />
                 <span>Contacter le service client</span>
@@ -448,7 +448,7 @@ export function Hero({
                   onSelectCategory?.('jouets-enfants');
                   scrollToCatalog();
                 }}
-                className="text-xs sm:text-sm font-semibold text-[#007185] hover:text-[#C7511F] hover:underline cursor-pointer"
+                className="text-xs sm:text-sm font-semibold text-[#1F7055] hover:text-[#A94E35] hover:underline cursor-pointer"
               >
                 Ouvrir tout le rayon Jouets & Enfants ({allJouets.length}) →
               </button>
@@ -460,12 +460,12 @@ export function Hero({
                   key={toy.id}
                   type="button"
                   onClick={() => onSelectProduct?.(toy)}
-                  className="w-48 sm:w-56 shrink-0 text-left group border border-[#EAEDED] hover:border-[#FF9900] rounded-md p-3 bg-white transition cursor-pointer flex flex-col justify-between"
+                  className="w-48 sm:w-56 shrink-0 text-left group border border-[#F6F3EC] hover:border-[#C6743B] rounded-md p-3 bg-white transition cursor-pointer flex flex-col justify-between"
                 >
                   <div>
-                    <div className="h-40 sm:h-44 bg-[#F7F8F8] rounded-xs p-2.5 flex items-center justify-center overflow-hidden mb-2.5 relative">
+                    <div className="h-40 sm:h-44 bg-[#F6F3EC] rounded-xs p-2.5 flex items-center justify-center overflow-hidden mb-2.5 relative">
                       {toy.badge && (
-                        <span className="absolute top-1.5 left-1.5 bg-[#232F3E] text-white text-[10px] font-bold px-2 py-0.5 rounded-xs">
+                        <span className="absolute top-1.5 left-1.5 bg-[#41463A] text-white text-[10px] font-bold px-2 py-0.5 rounded-xs">
                           {toy.badge}
                         </span>
                       )}
@@ -476,11 +476,11 @@ export function Hero({
                         className="max-h-full max-w-full object-contain group-hover:scale-105 transition duration-200 mix-blend-multiply"
                       />
                     </div>
-                    <p className="text-xs font-semibold text-[#0F1111] line-clamp-2 group-hover:text-[#C7511F] leading-snug">
+                    <p className="text-xs font-semibold text-[#0F1111] line-clamp-2 group-hover:text-[#A94E35] leading-snug">
                       {toy.name}
                     </p>
                   </div>
-                  <div className="mt-2 pt-2 border-t border-[#F0F2F2]">
+                  <div className="mt-2 pt-2 border-t border-[#EEE9DF]">
                     <div className="flex items-baseline gap-1.5">
                       <span className="text-sm font-extrabold text-[#B12704]">
                         {formatFcfa(toy.price)}
@@ -507,12 +507,12 @@ export function Hero({
           <div className="bg-gradient-to-br from-[#fff7ee] via-white to-[#fff1f3] p-5 sm:p-7 border border-[#f3d8ca] rounded-xl shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
               <div><span className="text-[11px] font-extrabold text-[#a20d32] uppercase tracking-wide">Les fêtes en beauté</span><h2 className="text-lg sm:text-xl font-bold">Mode & accessoires pour les fêtes</h2></div>
-              <button type="button" onClick={() => { onSelectCategory?.('mode'); scrollToCatalog(); }} className="text-sm font-semibold text-[#007185] hover:underline cursor-pointer">Voir toute la mode ({allMode.length}) →</button>
+              <button type="button" onClick={() => { onSelectCategory?.('mode'); scrollToCatalog(); }} className="text-sm font-semibold text-[#1F7055] hover:underline cursor-pointer">Voir toute la mode ({allMode.length}) →</button>
             </div>
             <div className="flex gap-4 overflow-x-auto pb-2">
               {allMode.map((item) => (
-                <button key={item.id} type="button" onClick={() => onSelectProduct?.(item)} className="w-48 sm:w-56 shrink-0 text-left border border-[#EAEDED] hover:border-[#FF9900] rounded-md p-3 bg-white cursor-pointer">
-                  <div className="h-40 sm:h-44 bg-[#F7F8F8] rounded p-2 flex items-center justify-center"><img src={item.imageUrl} alt={item.name} loading="lazy" className="max-h-full max-w-full object-contain" /></div>
+                <button key={item.id} type="button" onClick={() => onSelectProduct?.(item)} className="w-48 sm:w-56 shrink-0 text-left border border-[#F6F3EC] hover:border-[#C6743B] rounded-md p-3 bg-white cursor-pointer">
+                  <div className="h-40 sm:h-44 bg-[#F6F3EC] rounded p-2 flex items-center justify-center"><img src={item.imageUrl} alt={item.name} loading="lazy" className="max-h-full max-w-full object-contain" /></div>
                   <p className="mt-2 text-xs font-semibold line-clamp-2">{item.name}</p>
                   <p className="mt-2 text-sm font-extrabold text-[#B12704]">{formatFcfa(item.price)}</p>
                   <p className="mt-1 text-[11px] font-medium text-[#007600]">{item.stock <= 0 ? 'Temporairement en rupture' : item.stock <= 5 ? `Plus que ${item.stock} en stock` : 'En stock'}</p>
@@ -526,10 +526,10 @@ export function Hero({
       {/* 2A. SECTION DÉDIÉE QUINCAILLERIE, OUTILLAGE INGCO & SANITAIRES FRENCIA */}
       {allQuincaillerie.length > 0 && (
         <div id="section-quincaillerie" className="mt-5 px-3 sm:px-6">
-          <div className="bg-white p-5 border border-[#D5D9D9]/80 shadow-xs">
+          <div className="bg-white p-5 border border-[#E6DFD2]/80 shadow-xs">
             <div className="flex flex-wrap items-baseline justify-between gap-2 mb-4">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="bg-[#FF9900] text-[#131921] text-[11px] font-extrabold px-2 py-0.5 rounded-xs tracking-wide">
+                <span className="bg-[#C6743B] text-[#252820] text-[11px] font-extrabold px-2 py-0.5 rounded-xs tracking-wide">
                   NOUVEL ARRIVAGE CHANTIER & BTP
                 </span>
                 <h2 className="text-lg sm:text-xl font-bold text-[#0F1111]">
@@ -542,7 +542,7 @@ export function Hero({
                   onSelectCategory?.('quincaillerie-btp');
                   scrollToCatalog();
                 }}
-                className="text-xs sm:text-sm font-semibold text-[#007185] hover:text-[#C7511F] hover:underline cursor-pointer"
+                className="text-xs sm:text-sm font-semibold text-[#1F7055] hover:text-[#A94E35] hover:underline cursor-pointer"
               >
                 Ouvrir tout le rayon Quincaillerie & BTP ({allQuincaillerie.length}) →
               </button>
@@ -554,12 +554,12 @@ export function Hero({
                   key={tool.id}
                   type="button"
                   onClick={() => onSelectProduct?.(tool)}
-                  className="w-48 sm:w-56 shrink-0 text-left group border border-[#EAEDED] hover:border-[#FF9900] rounded-md p-3 bg-white transition cursor-pointer flex flex-col justify-between"
+                  className="w-48 sm:w-56 shrink-0 text-left group border border-[#F6F3EC] hover:border-[#C6743B] rounded-md p-3 bg-white transition cursor-pointer flex flex-col justify-between"
                 >
                   <div>
-                    <div className="h-40 sm:h-44 bg-[#F7F8F8] rounded-xs p-2.5 flex items-center justify-center overflow-hidden mb-2.5 relative">
+                    <div className="h-40 sm:h-44 bg-[#F6F3EC] rounded-xs p-2.5 flex items-center justify-center overflow-hidden mb-2.5 relative">
                       {tool.badge && (
-                        <span className="absolute top-1.5 left-1.5 bg-[#232F3E] text-white text-[10px] font-bold px-2 py-0.5 rounded-xs">
+                        <span className="absolute top-1.5 left-1.5 bg-[#41463A] text-white text-[10px] font-bold px-2 py-0.5 rounded-xs">
                           {tool.badge}
                         </span>
                       )}
@@ -570,11 +570,11 @@ export function Hero({
                         className="max-h-full max-w-full object-contain group-hover:scale-105 transition duration-200 mix-blend-multiply"
                       />
                     </div>
-                    <p className="text-xs font-semibold text-[#0F1111] line-clamp-2 group-hover:text-[#C7511F] leading-snug">
+                    <p className="text-xs font-semibold text-[#0F1111] line-clamp-2 group-hover:text-[#A94E35] leading-snug">
                       {tool.name}
                     </p>
                   </div>
-                  <div className="mt-2 pt-2 border-t border-[#F0F2F2]">
+                  <div className="mt-2 pt-2 border-t border-[#EEE9DF]">
                     <div className="flex items-baseline gap-1.5">
                       <span className="text-sm font-extrabold text-[#B12704]">
                         {formatFcfa(tool.price)}
@@ -601,10 +601,10 @@ export function Hero({
       {/* 2C. SECTION DÉDIÉE MOTOS & TRICYCLES CARGO PÈRÔKADÔ */}
       {allMotos.length > 0 && (
         <div id="section-motos" className="mt-5 px-3 sm:px-6">
-          <div className="bg-white p-5 border border-[#D5D9D9]/80 shadow-xs">
+          <div className="bg-white p-5 border border-[#E6DFD2]/80 shadow-xs">
             <div className="flex flex-wrap items-baseline justify-between gap-2 mb-4">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="bg-[#232F3E] text-[#FF9900] text-[11px] font-extrabold px-2 py-0.5 rounded-xs tracking-wide">
+                <span className="bg-[#41463A] text-[#C6743B] text-[11px] font-extrabold px-2 py-0.5 rounded-xs tracking-wide">
                   ESPACE MOTOS & TRICYCLES
                 </span>
                 <h2 className="text-lg sm:text-xl font-bold text-[#0F1111]">
@@ -617,7 +617,7 @@ export function Hero({
                   onSelectCategory?.('motos-tricycles');
                   scrollToCatalog();
                 }}
-                className="text-xs sm:text-sm font-semibold text-[#007185] hover:text-[#C7511F] hover:underline cursor-pointer"
+                className="text-xs sm:text-sm font-semibold text-[#1F7055] hover:text-[#A94E35] hover:underline cursor-pointer"
               >
                 Ouvrir tout le rayon Motos & Tricycles ({allMotos.length}) →
               </button>
@@ -629,12 +629,12 @@ export function Hero({
                   key={moto.id}
                   type="button"
                   onClick={() => onSelectProduct?.(moto)}
-                  className="w-48 sm:w-56 shrink-0 text-left group border border-[#EAEDED] hover:border-[#FF9900] rounded-md p-3 bg-white transition cursor-pointer flex flex-col justify-between"
+                  className="w-48 sm:w-56 shrink-0 text-left group border border-[#F6F3EC] hover:border-[#C6743B] rounded-md p-3 bg-white transition cursor-pointer flex flex-col justify-between"
                 >
                   <div>
-                    <div className="h-40 sm:h-44 bg-[#F7F8F8] rounded-xs p-2.5 flex items-center justify-center overflow-hidden mb-2.5 relative">
+                    <div className="h-40 sm:h-44 bg-[#F6F3EC] rounded-xs p-2.5 flex items-center justify-center overflow-hidden mb-2.5 relative">
                       {moto.badge && (
-                        <span className="absolute top-1.5 left-1.5 bg-[#232F3E] text-white text-[10px] font-bold px-2 py-0.5 rounded-xs">
+                        <span className="absolute top-1.5 left-1.5 bg-[#41463A] text-white text-[10px] font-bold px-2 py-0.5 rounded-xs">
                           {moto.badge}
                         </span>
                       )}
@@ -645,11 +645,11 @@ export function Hero({
                         className="max-h-full max-w-full object-contain group-hover:scale-105 transition duration-200 mix-blend-multiply"
                       />
                     </div>
-                    <p className="text-xs font-semibold text-[#0F1111] line-clamp-2 group-hover:text-[#C7511F] leading-snug">
+                    <p className="text-xs font-semibold text-[#0F1111] line-clamp-2 group-hover:text-[#A94E35] leading-snug">
                       {moto.name}
                     </p>
                   </div>
-                  <div className="mt-2 pt-2 border-t border-[#F0F2F2]">
+                  <div className="mt-2 pt-2 border-t border-[#EEE9DF]">
                     <span className="block text-sm font-extrabold text-[#B12704]">
                       {formatFcfa(moto.price)}
                     </span>
@@ -667,7 +667,7 @@ export function Hero({
       {/* 3. RAIL HORIZONTAL "VENTES FLASH DU JOUR" STYLE AMAZON */}
       {topDeals.length > 0 && (
         <div className="mt-5 px-3 sm:px-6">
-          <div className="bg-white p-5 border border-[#D5D9D9]/80 shadow-xs">
+          <div className="bg-white p-5 border border-[#E6DFD2]/80 shadow-xs">
             <div className="flex flex-wrap items-baseline justify-between gap-2 mb-4">
               <div className="flex items-center gap-2">
                 <h2 className="text-lg sm:text-xl font-bold text-[#0F1111] flex items-center gap-1.5">
@@ -681,7 +681,7 @@ export function Hero({
                   onOpenPromos?.();
                   scrollToCatalog();
                 }}
-                className="text-xs sm:text-sm font-semibold text-[#007185] hover:text-[#C7511F] hover:underline cursor-pointer"
+                className="text-xs sm:text-sm font-semibold text-[#1F7055] hover:text-[#A94E35] hover:underline cursor-pointer"
               >
                 Voir toutes les promotions
               </button>
@@ -699,7 +699,7 @@ export function Hero({
                     onClick={() => onSelectProduct?.(prod)}
                     className="w-44 sm:w-52 shrink-0 text-left group cursor-pointer"
                   >
-                    <div className="h-40 sm:h-44 bg-[#F7F8F8] rounded-xs p-3 flex items-center justify-center overflow-hidden mb-2">
+                    <div className="h-40 sm:h-44 bg-[#F6F3EC] rounded-xs p-3 flex items-center justify-center overflow-hidden mb-2">
                       <img
                         src={prod.imageUrl}
                         alt={prod.name}
@@ -720,7 +720,7 @@ export function Hero({
                         {formatFcfa(prod.compareAtPrice)}
                       </span>
                     </div>
-                    <p className="text-xs text-[#0F1111] line-clamp-1 mt-0.5 group-hover:text-[#C7511F]">
+                    <p className="text-xs text-[#0F1111] line-clamp-1 mt-0.5 group-hover:text-[#A94E35]">
                       {prod.name}
                     </p>
                   </button>

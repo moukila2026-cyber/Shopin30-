@@ -67,8 +67,8 @@ export function Header({
   return (
     <>
       <header className="sticky top-0 z-40 shadow-md">
-        {/* 1. BARRE PRINCIPALE #131921 (Style Amazon) */}
-        <div className="bg-[#131921] text-white">
+        {/* 1. BARRE PRINCIPALE #252820 (Style Amazon) */}
+        <div className="bg-[#252820] text-white">
           <div className="max-w-[1500px] mx-auto px-2 sm:px-4 py-2 flex items-center gap-1 sm:gap-3 min-w-0">
             {/* Bouton Menu Mobile */}
             <button
@@ -103,7 +103,7 @@ export function Header({
                   <span className="hidden min-[360px]:inline text-base sm:text-xl font-extrabold tracking-tight text-white truncate">
                     pèrôkadô
                   </span>
-                  <span className="hidden min-[360px]:inline text-xs font-bold text-[#FF9900]">
+                  <span className="hidden min-[360px]:inline text-xs font-bold text-[#C6743B]">
                     .com
                   </span>
                 </div>
@@ -140,7 +140,7 @@ export function Header({
                   setSearchFocused(false);
                   scrollToCatalog();
                 }}
-                className="flex w-full h-10 rounded-md overflow-hidden focus-within:ring-3 focus-within:ring-[#FF9900]"
+                className="flex w-full h-10 rounded-md overflow-hidden focus-within:ring-3 focus-within:ring-[#C6743B]"
               >
                 <select
                   aria-label="Filtrer par rayon"
@@ -172,7 +172,7 @@ export function Header({
 
                 <button
                   type="submit"
-                  className="bg-[#FEBD69] hover:bg-[#F3A847] text-[#131921] px-4 flex items-center justify-center transition cursor-pointer"
+                  className="bg-[#FEBD69] hover:bg-[#F3A847] text-[#252820] px-4 flex items-center justify-center transition cursor-pointer"
                   aria-label="Rechercher"
                 >
                   <Search className="w-5 h-5 stroke-[2.5]" />
@@ -181,7 +181,7 @@ export function Header({
 
               {/* Menu déroulant d'autocomplétion directe avec vignettes produit */}
               {searchFocused && suggestions.length > 0 && (
-                <div className="absolute left-0 right-0 top-11 bg-white text-[#0F1111] rounded-md shadow-2xl border border-[#D5D9D9] overflow-hidden z-50">
+                <div className="absolute left-0 right-0 top-11 bg-white text-[#0F1111] rounded-md shadow-2xl border border-[#E6DFD2] overflow-hidden z-50">
                   {suggestions.map((prod) => (
                     <button
                       key={prod.id}
@@ -191,12 +191,12 @@ export function Header({
                         setSearchFocused(false);
                         onSelectProduct?.(prod);
                       }}
-                      className="w-full flex items-center gap-3 px-3.5 py-2.5 hover:bg-[#F7FAFA] border-b border-[#EAEDED] last:border-none text-left cursor-pointer"
+                      className="w-full flex items-center gap-3 px-3.5 py-2.5 hover:bg-[#F8F5EE] border-b border-[#F6F3EC] last:border-none text-left cursor-pointer"
                     >
                       <img
                         src={prod.imageUrl}
                         alt=""
-                        className="w-9 h-9 object-contain bg-white rounded border border-[#EAEDED] shrink-0"
+                        className="w-9 h-9 object-contain bg-white rounded border border-[#F6F3EC] shrink-0"
                       />
                       <div className="flex-1 min-w-0">
                         <p className="text-xs sm:text-sm font-medium text-[#0F1111] truncate">
@@ -224,7 +224,7 @@ export function Header({
                 }}
                 className={`hidden xl:flex flex-col justify-center px-2.5 py-1 rounded-sm border transition cursor-pointer ${
                   onlyFavorites
-                    ? 'border-[#FF9900] bg-[#232F3E]'
+                    ? 'border-[#C6743B] bg-[#41463A]'
                     : 'border-transparent hover:border-white'
                 }`}
               >
@@ -232,7 +232,7 @@ export function Header({
                 <span className="text-xs font-bold text-white flex items-center gap-1 mt-0.5">
                   <Heart
                     className={`w-3.5 h-3.5 ${
-                      onlyFavorites || favCount > 0 ? 'fill-[#FF9900] text-[#FF9900]' : ''
+                      onlyFavorites || favCount > 0 ? 'fill-[#C6743B] text-[#C6743B]' : ''
                     }`}
                   />
                   Favoris ({favCount})
@@ -250,7 +250,7 @@ export function Header({
                   Suivi en direct
                 </span>
                 <span className="text-[11px] sm:text-xs font-bold text-white flex items-center gap-1 mt-0.5 whitespace-nowrap">
-                  <QrCode className="w-4 h-4 text-[#FF9900] shrink-0" />
+                  <QrCode className="w-4 h-4 text-[#C6743B] shrink-0" />
                   <span className="hidden min-[400px]:inline">Commandes &amp; QR</span>
                   <span className="min-[400px]:hidden">Suivi</span>
                 </span>
@@ -260,14 +260,14 @@ export function Header({
                   commerçant partenaire, placé juste avant le chariot. */}
               <a
                 href="/vendeur"
-                className="flex flex-col justify-center px-2 sm:px-2.5 py-1 rounded-sm border border-[#FF9900]/60 bg-[#232F3E] hover:bg-[#FF9900] hover:border-[#FF9900] group text-left transition"
+                className="flex flex-col justify-center px-2 sm:px-2.5 py-1 rounded-sm border border-[#C6743B]/60 bg-[#41463A] hover:bg-[#C6743B] hover:border-[#C6743B] group text-left transition"
                 title="Marketplace Pèrôkadô — vendez vos produits, gérez votre boutique, vous fixez votre prix"
               >
-                <span className="hidden sm:block text-[11px] text-[#FF9900] group-hover:text-[#131921] leading-none font-semibold">
+                <span className="hidden sm:block text-[11px] text-[#C6743B] group-hover:text-[#252820] leading-none font-semibold">
                   Marketplace
                 </span>
-                <span className="text-[11px] sm:text-xs font-bold text-white group-hover:text-[#131921] flex items-center gap-1 mt-0.5 whitespace-nowrap">
-                  <Store className="w-4 h-4 text-[#FF9900] group-hover:text-[#131921] shrink-0" />
+                <span className="text-[11px] sm:text-xs font-bold text-white group-hover:text-[#252820] flex items-center gap-1 mt-0.5 whitespace-nowrap">
+                  <Store className="w-4 h-4 text-[#C6743B] group-hover:text-[#252820] shrink-0" />
                   <span className="hidden min-[400px]:inline">Espace vendeur</span>
                   <span className="min-[400px]:hidden">Vendre</span>
                 </span>
@@ -282,7 +282,7 @@ export function Header({
               >
                 <div className="relative">
                   <ShoppingCart className="w-7 h-7 text-white" />
-                  <span className="absolute -top-2 -right-1.5 min-w-5 h-5 px-1 rounded-full bg-[#FF9900] text-[#131921] text-xs font-extrabold flex items-center justify-center">
+                  <span className="absolute -top-2 -right-1.5 min-w-5 h-5 px-1 rounded-full bg-[#C6743B] text-[#252820] text-xs font-extrabold flex items-center justify-center">
                     {cartCount}
                   </span>
                 </div>
@@ -298,7 +298,7 @@ export function Header({
                 e.preventDefault();
                 scrollToCatalog();
               }}
-              className="flex w-full h-10 rounded-md overflow-hidden bg-white focus-within:ring-2 focus-within:ring-[#FF9900]"
+              className="flex w-full h-10 rounded-md overflow-hidden bg-white focus-within:ring-2 focus-within:ring-[#C6743B]"
             >
               <input
                 type="search"
@@ -309,7 +309,7 @@ export function Header({
               />
               <button
                 type="submit"
-                className="bg-[#FEBD69] text-[#131921] px-3.5 flex items-center justify-center"
+                className="bg-[#FEBD69] text-[#252820] px-3.5 flex items-center justify-center"
                 aria-label="Rechercher"
               >
                 <Search className="w-5 h-5 stroke-[2.5]" />
@@ -318,8 +318,8 @@ export function Header({
           </div>
         </div>
 
-        {/* 2. SOUS-BARRE DE NAVIGATION #232F3E (Rayons, Ventes Flash, Tarifs, Jèko) */}
-        <div className="bg-[#232F3E] text-white text-xs sm:text-[13px]">
+        {/* 2. SOUS-BARRE DE NAVIGATION #41463A (Rayons, Ventes Flash, Tarifs, Mobile Money) */}
+        <div className="bg-[#41463A] text-white text-xs sm:text-[13px]">
           <div className="max-w-[1500px] mx-auto px-2 sm:px-4 flex items-center gap-1 overflow-x-auto no-scrollbar py-1">
             <button
               type="button"
@@ -339,8 +339,8 @@ export function Header({
               }}
               className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-sm font-bold shrink-0 border transition cursor-pointer ${
                 onlyPromos
-                  ? 'border-[#FF9900] text-[#FF9900] bg-[#131921]/40'
-                  : 'border-transparent hover:border-white text-[#FF9900]'
+                  ? 'border-[#C6743B] text-[#C6743B] bg-[#252820]/40'
+                  : 'border-transparent hover:border-white text-[#C6743B]'
               }`}
             >
               <Flame className="w-3.5 h-3.5 fill-current" />
@@ -362,7 +362,7 @@ export function Header({
                     }}
                     className={`px-2.5 py-1.5 rounded-sm font-medium shrink-0 border transition cursor-pointer ${
                       isActive
-                        ? 'border-white bg-[#37475A] font-bold text-white'
+                        ? 'border-white bg-[#59614C] font-bold text-white'
                         : 'border-transparent hover:border-white text-white/95'
                     }`}
                   >
@@ -385,13 +385,13 @@ export function Header({
               href="/marketplace"
               className="px-2.5 py-1.5 rounded-sm border border-transparent hover:border-white text-white/95 shrink-0 inline-flex items-center gap-1"
             >
-              <Store className="w-3.5 h-3.5 text-[#FF9900]" />
+              <Store className="w-3.5 h-3.5 text-[#C6743B]" />
               <span>Marché des vendeurs</span>
             </a>
 
             <a
               href="/vendeur"
-              className="md:hidden px-2.5 py-1.5 rounded-sm border border-[#FF9900] text-[#FF9900] font-bold shrink-0 inline-flex items-center gap-1"
+              className="md:hidden px-2.5 py-1.5 rounded-sm border border-[#C6743B] text-[#C6743B] font-bold shrink-0 inline-flex items-center gap-1"
             >
               <Store className="w-3.5 h-3.5" />
               <span>Espace vendeur</span>
@@ -407,10 +407,10 @@ export function Header({
               <span>Service Client</span>
             </a>
 
-            {/* Badge Jèko à droite sur grands écrans */}
+            {/* Badge Mobile Money à droite sur grands écrans */}
             <div className="hidden xl:flex items-center gap-1.5 ml-auto pl-3 text-[11px] font-semibold text-[#A7E6FF] shrink-0">
-              <ShieldCheck className="w-4 h-4 text-[#009EE3]" />
-              <span>Paiement sécurisé Jèko · Daloa dès 1 000 F</span>
+              <ShieldCheck className="w-4 h-4 text-[#347C88]" />
+              <span>Paiement mobile sécurisé · Daloa dès 1 000 F</span>
             </div>
           </div>
         </div>
@@ -419,9 +419,9 @@ export function Header({
         <button
           type="button"
           onClick={() => setZoneModalOpen(true)}
-          className="md:hidden w-full bg-[#37475A] text-white px-3 py-1.5 text-xs flex items-center gap-1.5 cursor-pointer"
+          className="md:hidden w-full bg-[#59614C] text-white px-3 py-1.5 text-xs flex items-center gap-1.5 cursor-pointer"
         >
-          <MapPin className="w-3.5 h-3.5 text-[#FF9900] shrink-0" />
+          <MapPin className="w-3.5 h-3.5 text-[#C6743B] shrink-0" />
           <span className="truncate">
             Livrer à <strong>{currentZone.shortName}</strong> — Tarif de base{' '}
             <strong>{formatFcfa(currentZone.fee)}</strong> (selon taille/poids)
@@ -442,7 +442,7 @@ export function Header({
             className="w-80 max-w-[86vw] bg-white h-full flex flex-col shadow-2xl overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="bg-[#232F3E] text-white px-5 py-4 flex items-center justify-between">
+            <div className="bg-[#41463A] text-white px-5 py-4 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <img
                   src="/images/icon-512.png"
@@ -457,20 +457,20 @@ export function Header({
               <button
                 type="button"
                 onClick={() => setDrawerOpen(false)}
-                className="p-1 text-white hover:text-[#FF9900] cursor-pointer"
+                className="p-1 text-white hover:text-[#C6743B] cursor-pointer"
               >
                 <X className="w-6 h-6" />
               </button>
             </div>
 
-            <div className="p-4 border-b border-[#EAEDED] bg-[#FFF8EF]">
+            <div className="p-4 border-b border-[#F6F3EC] bg-[#FFF8EF]">
               <p className="text-xs font-bold uppercase tracking-wider text-[#565959] mb-2">
                 Marketplace Pèrokadô
               </p>
               <a
                 href="/vendeur"
                 onClick={() => setDrawerOpen(false)}
-                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-md bg-[#FF9900] text-[#131921] font-bold text-sm"
+                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-md bg-[#C6743B] text-[#252820] font-bold text-sm"
               >
                 <Store className="w-4 h-4 shrink-0" />
                 <span className="text-left leading-tight">
@@ -483,14 +483,14 @@ export function Header({
               <a
                 href="/marketplace"
                 onClick={() => setDrawerOpen(false)}
-                className="mt-2 w-full flex items-center gap-2 px-3 py-2 rounded-md border border-[#FF9900]/50 text-[#0F1111] text-sm font-semibold"
+                className="mt-2 w-full flex items-center gap-2 px-3 py-2 rounded-md border border-[#C6743B]/50 text-[#0F1111] text-sm font-semibold"
               >
-                <Store className="w-4 h-4 text-[#FF9900] shrink-0" />
+                <Store className="w-4 h-4 text-[#C6743B] shrink-0" />
                 Voir le Marché des vendeurs
               </a>
             </div>
 
-            <div className="p-4 border-b border-[#EAEDED]">
+            <div className="p-4 border-b border-[#F6F3EC]">
               <p className="text-xs font-bold uppercase tracking-wider text-[#565959] mb-2">
                 Tendances & Offres
               </p>
@@ -502,7 +502,7 @@ export function Header({
                   setDrawerOpen(false);
                   scrollToCatalog();
                 }}
-                className="w-full text-left py-2.5 px-3 rounded hover:bg-[#EAEDED] text-sm font-semibold text-[#CC0C39] flex items-center gap-2 cursor-pointer"
+                className="w-full text-left py-2.5 px-3 rounded hover:bg-[#F6F3EC] text-sm font-semibold text-[#CC0C39] flex items-center gap-2 cursor-pointer"
               >
                 <Flame className="w-4 h-4" />
                 <span>Ventes Flash & Promotions</span>
@@ -514,16 +514,16 @@ export function Header({
                   setDrawerOpen(false);
                   scrollToCatalog();
                 }}
-                className="w-full text-left py-2.5 px-3 rounded hover:bg-[#EAEDED] text-sm text-[#0F1111] flex items-center justify-between cursor-pointer"
+                className="w-full text-left py-2.5 px-3 rounded hover:bg-[#F6F3EC] text-sm text-[#0F1111] flex items-center justify-between cursor-pointer"
               >
                 <span>Ma liste d’envies (Favoris)</span>
-                <span className="text-xs font-bold bg-[#EAEDED] px-2 py-0.5 rounded-full">
+                <span className="text-xs font-bold bg-[#F6F3EC] px-2 py-0.5 rounded-full">
                   {favCount}
                 </span>
               </button>
             </div>
 
-            <div className="p-4 border-b border-[#EAEDED]">
+            <div className="p-4 border-b border-[#F6F3EC]">
               <p className="text-xs font-bold uppercase tracking-wider text-[#565959] mb-2">
                 Acheter par rayon
               </p>
@@ -540,8 +540,8 @@ export function Header({
                     }}
                     className={`w-full text-left py-2.5 px-3 rounded text-sm flex items-center justify-between cursor-pointer ${
                       activeCategory === cat.id && !onlyPromos
-                        ? 'bg-[#EAEDED] font-bold text-[#0F1111]'
-                        : 'text-[#0F1111] hover:bg-[#F7FAFA]'
+                        ? 'bg-[#F6F3EC] font-bold text-[#0F1111]'
+                        : 'text-[#0F1111] hover:bg-[#F8F5EE]'
                     }`}
                   >
                     <span>{cat.label}</span>
@@ -560,7 +560,7 @@ export function Header({
                   setDrawerOpen(false);
                   onOpenTrack();
                 }}
-                className="w-full text-left py-2.5 px-3 rounded hover:bg-[#EAEDED] font-semibold text-[#007185] flex items-center gap-2 cursor-pointer"
+                className="w-full text-left py-2.5 px-3 rounded hover:bg-[#F6F3EC] font-semibold text-[#1F7055] flex items-center gap-2 cursor-pointer"
               >
                 <QrCode className="w-4 h-4" />
                 <span>Suivre ma marchandise (Code QR)</span>
@@ -571,7 +571,7 @@ export function Header({
                   setDrawerOpen(false);
                   setZoneModalOpen(true);
                 }}
-                className="w-full text-left py-2.5 px-3 rounded hover:bg-[#EAEDED] text-[#0F1111] flex items-center gap-2 cursor-pointer"
+                className="w-full text-left py-2.5 px-3 rounded hover:bg-[#F6F3EC] text-[#0F1111] flex items-center gap-2 cursor-pointer"
               >
                 <MapPin className="w-4 h-4 text-[#565959]" />
                 <span>Tarifs Daloa & Expédition ({currentZone.shortName})</span>
@@ -580,7 +580,7 @@ export function Header({
                 href={buildWhatsappServiceUrl(whatsappNumber)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-full py-2.5 px-3 rounded hover:bg-[#EAEDED] text-[#0F1111] flex items-center gap-2"
+                className="w-full py-2.5 px-3 rounded hover:bg-[#F6F3EC] text-[#0F1111] flex items-center gap-2"
               >
                 <MessageCircle className="w-4 h-4 text-[#25D366]" />
                 <span>Contacter le Service Client</span>
@@ -588,7 +588,7 @@ export function Header({
             </div>
 
             {announcement && (
-              <div className="mt-auto p-4 bg-[#F7FAFA] border-t border-[#D5D9D9] text-[11px] text-[#565959]">
+              <div className="mt-auto p-4 bg-[#F8F5EE] border-t border-[#E6DFD2] text-[11px] text-[#565959]">
                 {announcement}
               </div>
             )}
@@ -605,10 +605,10 @@ export function Header({
           aria-modal="true"
         >
           <div
-            className="bg-white rounded-lg max-w-md w-full overflow-hidden shadow-2xl border border-[#D5D9D9]"
+            className="bg-white rounded-lg max-w-md w-full overflow-hidden shadow-2xl border border-[#E6DFD2]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="bg-[#F0F2F2] px-5 py-3.5 border-b border-[#D5D9D9] flex items-center justify-between">
+            <div className="bg-[#EEE9DF] px-5 py-3.5 border-b border-[#E6DFD2] flex items-center justify-between">
               <h3 className="font-bold text-sm sm:text-base text-[#0F1111]">
                 Choisissez votre zone de livraison ou d’expédition
               </h3>
@@ -641,13 +641,13 @@ export function Header({
                       }}
                       className={`w-full text-left p-3 rounded-lg border transition flex items-start justify-between gap-3 cursor-pointer ${
                         selected
-                          ? 'border-[#007185] bg-[#EDFDFF] ring-1 ring-[#007185]'
-                          : 'border-[#D5D9D9] hover:bg-[#F7FAFA]'
+                          ? 'border-[#1F7055] bg-[#EDFDFF] ring-1 ring-[#1F7055]'
+                          : 'border-[#E6DFD2] hover:bg-[#F8F5EE]'
                       }`}
                     >
                       <div className="min-w-0">
                         <p className="text-sm font-bold text-[#0F1111] flex items-center gap-1.5">
-                          {selected && <Check className="w-4 h-4 text-[#007185] shrink-0" />}
+                          {selected && <Check className="w-4 h-4 text-[#1F7055] shrink-0" />}
                           <span>{z.shortName}</span>
                         </p>
                         <p className="text-[11px] text-[#565959] mt-0.5">{z.name}</p>
@@ -661,13 +661,13 @@ export function Header({
                 })}
               </div>
 
-              <div className="pt-2 border-t border-[#EAEDED] text-[11px] text-[#565959]">
+              <div className="pt-2 border-t border-[#F6F3EC] text-[11px] text-[#565959]">
                 Colis volumineux ou lourd ?{' '}
                 <a
                   href={buildWhatsappServiceUrl(whatsappNumber)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-[#007185] hover:text-[#C7511F] hover:underline font-semibold"
+                  className="text-[#1F7055] hover:text-[#A94E35] hover:underline font-semibold"
                 >
                   Contactez le service client sur WhatsApp
                 </a>

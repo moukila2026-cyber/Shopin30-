@@ -28,7 +28,7 @@ export function buildOrganizationSchema(brand) {
       'Boutique en ligne à Daloa : électroménager, motos et tricycles, quincaillerie BTP, maison.',
     telephone: '+225 05 01 30 33 43',
     currenciesAccepted: 'XOF',
-    paymentAccepted: 'Jèko',
+    paymentAccepted: 'Paiement mobile',
     areaServed: [
       { '@type': 'City', name: 'Daloa' },
       { '@type': 'City', name: 'Issia' },
@@ -330,7 +330,7 @@ export function buildRouteMeta({
       path: `/produit/${encodeURIComponent(product.slug || product.id)}`,
       title: `${product.name} — ${price}${compare} | Pèrôkadô Daloa`,
       description: clip(
-        `${product.shortDescription || product.description || product.name} Prix : ${price}${compare}${seller} ${availability} Livraison dès 1 000 F à Daloa, paiement Jèko, suivi par Code QR.`
+        `${product.shortDescription || product.description || product.name} Prix : ${price}${compare}${seller} ${availability} Livraison dès 1 000 F à Daloa, paiement mobile sécurisé, suivi par Code QR.`
       ),
       image: product.imageUrl,
       ogType: 'product',
@@ -343,7 +343,7 @@ export function buildRouteMeta({
         ? {
             path: '/',
             title: DEFAULT_TITLE,
-            description: `${productCount} articles High-Tech, Électroménager, Quincaillerie BTP, Mode & Maison à Daloa. Livraison dès 1 000 F, paiement Jèko, suivi par Code QR.`,
+            description: `${productCount} articles High-Tech, Électroménager, Quincaillerie BTP, Mode & Maison à Daloa. Livraison dès 1 000 F, paiement mobile sécurisé, suivi par Code QR.`,
             image: DEFAULT_IMAGE,
           }
         : notFoundMeta(`/rayon/${encodeURIComponent(param)}`);
@@ -352,7 +352,7 @@ export function buildRouteMeta({
       path: `/rayon/${encodeURIComponent(category.id)}`,
       title: `${category.label} — ${category.count != null ? `${category.count} articles` : 'catalogue'} | Pèrôkadô Daloa`,
       description: clip(
-        `Achetez ${category.label} à Daloa et dans toute la Côte d’Ivoire : ${category.count != null ? `${category.count} articles disponibles` : 'large sélection'}. Livraison dès 1 000 F, paiement Jèko, suivi de colis par Code QR.`
+        `Achetez ${category.label} à Daloa et dans toute la Côte d’Ivoire : ${category.count != null ? `${category.count} articles disponibles` : 'large sélection'}. Livraison dès 1 000 F, paiement mobile, suivi de colis par Code QR.`
       ),
       image: DEFAULT_IMAGE,
     };
@@ -392,7 +392,7 @@ export function buildRouteMeta({
       path: `/boutique/${encodeURIComponent(shop.slug)}`,
       title: `${shop.shopName} — Boutique partenaire | Marketplace Pèrôkadô`,
       description: clip(
-        `${shop.description || `${shop.shopName}, commerçant partenaire Pèrôkadô`}${shop.city ? ` À ${shop.city}, Côte d’Ivoire.` : ''} Commandez ses articles : paiement Jèko, livraison suivie par Code QR.`
+        `${shop.description || `${shop.shopName}, commerçant partenaire Pèrôkadô`}${shop.city ? ` À ${shop.city}, Côte d’Ivoire.` : ''} Commandez ses articles : paiement mobile, livraison suivie par Code QR.`
       ),
       image: shop.logoUrl || DEFAULT_IMAGE,
     };
@@ -403,7 +403,7 @@ export function buildRouteMeta({
   return {
     path: '/',
     title: DEFAULT_TITLE,
-    description: `${productCount} articles High-Tech, Électroménager, Quincaillerie BTP, Mode, Beauté & Maison à Daloa, plus le Marché des vendeurs partenaires. Livraison dès 1 000 F, paiement Jèko, suivi de colis par Code QR.`,
+    description: `${productCount} articles High-Tech, Électroménager, Quincaillerie BTP, Mode, Beauté & Maison à Daloa, plus le Marché des vendeurs partenaires. Livraison dès 1 000 F, paiement mobile, suivi de colis par Code QR.`,
     image: DEFAULT_IMAGE,
   };
 }

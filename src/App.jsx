@@ -7,6 +7,7 @@ import {
   Check,
   Truck,
   QrCode,
+  MessageCircle,
 } from 'lucide-react';
 import {
   CATEGORIES,
@@ -16,7 +17,7 @@ import {
   matchesProductSearch,
   formatFcfa,
 } from '../shared/catalog.js';
-import { apiFetch } from './lib/api.js';
+import { apiFetch, buildWhatsappServiceUrl } from './lib/api.js';
 import { orderFestiveCategories } from './lib/featuredCategories.js';
 import {
   parseRoute,
@@ -94,7 +95,7 @@ export default function App() {
       jekoCheckoutEnabled: false,
       shippingDisclaimer: BRAND.shippingDisclaimer,
       announcementBanner:
-        'Livraison Daloa Commune 1 000 F · Périphérie 1 500 F · Expédition dès 2 000 F · Paiement sécurisé Jèko · Suivi QR',
+        'Livraison Daloa Commune 1 000 F · Périphérie 1 500 F · Expédition dès 2 000 F · Paiement sécurisé en ligne · Suivi QR',
       storeOpen: true,
       deliveryZones: DELIVERY_ZONES,
     },
@@ -465,7 +466,7 @@ export default function App() {
   const currentCity = routeContext.city;
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#EAEDED] text-[#0F1111]">
+    <div className="shop-shell min-h-screen flex flex-col bg-[#F6F3EC] text-[#0F1111]">
       <Header
         announcement={catalogData.settings.announcementBanner}
         cartCount={totalCartItems}
@@ -532,7 +533,7 @@ export default function App() {
       {/* MARCHÉ DES VENDEURS : /marketplace (vitrine) et /boutique/:slug
           (boutique d'un commerçant partenaire). Les articles partenaires sont
           déjà dans le catalogue chargé depuis /api/catalog : même panier,
-          même livraison et même checkout Jèko que les articles Pèrôkadô. */}
+          même livraison et même parcours de paiement que les articles Pèrôkadô. */}
       {!isNotFound && (route.name === 'marketplace' || route.name === 'boutique') && (
         <MarketplacePage
           products={catalogData.products}
@@ -575,8 +576,8 @@ export default function App() {
       >
         {/* Bandeau info si la base de production Vercel attend encore DATABASE_URL */}
         {catalogData.error && (
-          <div className="mb-5 p-3.5 rounded-md bg-white border-l-4 border-[#FF9900] shadow-xs flex items-start gap-3 text-xs text-[#0F1111]">
-            <AlertTriangle className="w-4 h-4 text-[#C7511F] shrink-0 mt-0.5" />
+          <div className="mb-5 p-3.5 rounded-md bg-white border-l-4 border-[#C6743B] shadow-xs flex items-start gap-3 text-xs text-[#0F1111]">
+            <AlertTriangle className="w-4 h-4 text-[#A94E35] shrink-0 mt-0.5" />
             <div>
               <span className="font-bold">Mode aperçu catalogue activé :</span>{' '}
               <span className="text-[#565959]">
@@ -588,12 +589,12 @@ export default function App() {
         )}
 
         {/* Barre supérieure de résultats style Amazon ("1-16 sur 16 résultats pour...") */}
-        <div className="bg-white border border-[#D5D9D9] rounded-md px-4 py-2.5 mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 shadow-2xs">
+        <div className="bg-white border border-[#E6DFD2] rounded-md px-4 py-2.5 mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 shadow-2xs">
           <div className="text-xs sm:text-sm text-[#0F1111]">
             <span>
               <strong>{filteredProducts.length}</strong> résultat
               {filteredProducts.length > 1 ? 's' : ''} dans{' '}
-              <strong className="text-[#C7511F]">
+              <strong className="text-[#A94E35]">
                 {onlyFavorites
                   ? 'Ma liste d’envies'
                   : onlyPromos
@@ -605,7 +606,7 @@ export default function App() {
             {searchQuery.trim() && (
               <span>
                 {' '}
-                pour <strong className="text-[#C7511F]">« {searchQuery.trim()} »</strong>
+                pour <strong className="text-[#A94E35]">« {searchQuery.trim()} »</strong>
               </span>
             )}
           </div>
@@ -622,7 +623,7 @@ export default function App() {
               id="amz-sort"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value)}
-              className="px-3 py-1 rounded-md bg-[#F0F2F2] hover:bg-[#E3E6E6] border border-[#D5D9D9] text-xs font-medium text-[#0F1111] focus:outline-none cursor-pointer"
+              className="px-3 py-1 rounded-md bg-[#EEE9DF] hover:bg-[#E7E0D3] border border-[#E6DFD2] text-xs font-medium text-[#0F1111] focus:outline-none cursor-pointer"
             >
               <option value="featured">Mis en avant</option>
               <option value="discount">Meilleures remises</option>
@@ -634,7 +635,7 @@ export default function App() {
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* COLONNE GAUCHE DE FILTRES FACETTÉS COMME SUR AMAZON (lg:col-span-3 xl:col-span-2) */}
-          <aside className="lg:col-span-3 xl:col-span-2 bg-white border border-[#D5D9D9] rounded-md p-4 space-y-5 text-xs">
+          <aside className="lg:col-span-3 xl:col-span-2 bg-white border border-[#E6DFD2] rounded-md p-4 space-y-5 text-xs">
             {/* Rayons */}
             <div>
               <h3 className="font-bold text-sm text-[#0F1111] mb-2">Rayons</h3>
@@ -649,8 +650,8 @@ export default function App() {
                           setOnlyFavorites(false);
                           setActiveCategory(cat.id);
                         }}
-                        className={`text-left hover:text-[#C7511F] cursor-pointer ${
-                          active ? 'font-bold text-[#C7511F]' : 'text-[#0F1111]'
+                        className={`text-left hover:text-[#A94E35] cursor-pointer ${
+                          active ? 'font-bold text-[#A94E35]' : 'text-[#0F1111]'
                         }`}
                       >
                         {active ? '› ' : ''}
@@ -663,9 +664,9 @@ export default function App() {
             </div>
 
             {/* Offres et disponibilité */}
-            <div className="pt-4 border-t border-[#EAEDED] space-y-2">
+            <div className="pt-4 border-t border-[#F6F3EC] space-y-2">
               <h3 className="font-bold text-sm text-[#0F1111] mb-1">Offres & Stock</h3>
-              <label className="flex items-center gap-2 cursor-pointer text-[#0F1111] hover:text-[#C7511F]">
+              <label className="flex items-center gap-2 cursor-pointer text-[#0F1111] hover:text-[#A94E35]">
                 <input
                   type="checkbox"
                   checked={onlyPromos}
@@ -678,7 +679,7 @@ export default function App() {
                 </span>
               </label>
 
-              <label className="flex items-center gap-2 cursor-pointer text-[#0F1111] hover:text-[#C7511F]">
+              <label className="flex items-center gap-2 cursor-pointer text-[#0F1111] hover:text-[#A94E35]">
                 <input
                   type="checkbox"
                   checked={onlyInStock}
@@ -688,7 +689,7 @@ export default function App() {
                 <span>En stock immédiat</span>
               </label>
 
-              <label className="flex items-center gap-2 cursor-pointer text-[#0F1111] hover:text-[#C7511F]">
+              <label className="flex items-center gap-2 cursor-pointer text-[#0F1111] hover:text-[#A94E35]">
                 <input
                   type="checkbox"
                   checked={onlyFavorites}
@@ -700,7 +701,7 @@ export default function App() {
             </div>
 
             {/* Tranches de prix */}
-            <div className="pt-4 border-t border-[#EAEDED]">
+            <div className="pt-4 border-t border-[#F6F3EC]">
               <h3 className="font-bold text-sm text-[#0F1111] mb-2">Prix</h3>
               <ul className="space-y-1.5">
                 {PRICE_RANGES.map((range) => {
@@ -710,8 +711,8 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => setPriceRangeId(range.id)}
-                        className={`text-left hover:text-[#C7511F] cursor-pointer ${
-                          active ? 'font-bold text-[#C7511F]' : 'text-[#0F1111]'
+                        className={`text-left hover:text-[#A94E35] cursor-pointer ${
+                          active ? 'font-bold text-[#A94E35]' : 'text-[#0F1111]'
                         }`}
                       >
                         {active ? '✓ ' : ''}
@@ -724,9 +725,9 @@ export default function App() {
             </div>
 
             {/* Rappel Livraison & Paiement */}
-            <div className="pt-4 border-t border-[#EAEDED] space-y-2 text-[11px] text-[#565959]">
+            <div className="pt-4 border-t border-[#F6F3EC] space-y-2 text-[11px] text-[#565959]">
               <p className="font-bold text-[#0F1111] flex items-center gap-1.5">
-                <Truck className="w-3.5 h-3.5 text-[#C7511F]" />
+                <Truck className="w-3.5 h-3.5 text-[#A94E35]" />
                 <span>Tarifs de base</span>
               </p>
               <p>• Daloa Commune : 1 000 F</p>
@@ -736,7 +737,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setTrackOpen(true)}
-                className="mt-1 inline-flex items-center gap-1 font-semibold text-[#007185] hover:text-[#C7511F] hover:underline cursor-pointer"
+                className="mt-1 inline-flex items-center gap-1 font-semibold text-[#1F7055] hover:text-[#A94E35] hover:underline cursor-pointer"
               >
                 <QrCode className="w-3.5 h-3.5" />
                 <span>Suivi Colis Code QR</span>
@@ -752,7 +753,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={resetAllFilters}
-                className="w-full py-1.5 px-3 rounded-full bg-[#F0F2F2] hover:bg-[#E3E6E6] border border-[#D5D9D9] text-[#0F1111] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                className="w-full py-1.5 px-3 rounded-full bg-[#EEE9DF] hover:bg-[#E7E0D3] border border-[#E6DFD2] text-[#0F1111] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>Réinitialiser les filtres</span>
@@ -763,7 +764,7 @@ export default function App() {
           {/* GRILLE PRINCIPALE PRODUITS HAUTE DENSITÉ STYLE AMAZON (4 colonnes sur desktop) */}
           <div className="lg:col-span-9 xl:col-span-10">
             {filteredProducts.length === 0 ? (
-              <div className="bg-white rounded-md p-12 text-center border border-[#D5D9D9] space-y-3">
+              <div className="bg-white rounded-md p-12 text-center border border-[#E6DFD2] space-y-3">
                 <p className="text-lg font-bold text-[#0F1111]">
                   Aucun article ne correspond aux filtres sélectionnés
                 </p>
@@ -773,7 +774,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={resetAllFilters}
-                  className="px-5 py-2 rounded-full bg-[#FFD814] hover:bg-[#F7CA00] border border-[#FCD200] text-[#0F1111] text-xs font-bold cursor-pointer"
+                  className="px-5 py-2 rounded-full bg-[#E8BD69] hover:bg-[#D7A74F] border border-[#D5A34A] text-[#0F1111] text-xs font-bold cursor-pointer"
                 >
                   Afficher tous les produits
                 </button>
@@ -782,12 +783,12 @@ export default function App() {
               <div className="space-y-8">
                 {groupedCategories.map(({ category, items }) => (
                   <section key={category.id} id={`cat-${category.id}`} className="space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2 bg-white border border-[#D5D9D9] rounded-md px-4 py-2.5 shadow-2xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2 bg-white border border-[#E6DFD2] rounded-md px-4 py-2.5 shadow-2xs">
                       <div className="flex items-center gap-2.5">
                         <h3 className="text-base sm:text-lg font-extrabold text-[#0F1111]">
                           {category.label}
                         </h3>
-                        <span className="px-2 py-0.5 rounded-full bg-[#F0F2F2] border border-[#D5D9D9] text-[11px] font-bold text-[#565959]">
+                        <span className="px-2 py-0.5 rounded-full bg-[#EEE9DF] border border-[#E6DFD2] text-[11px] font-bold text-[#565959]">
                           {items.length} article{items.length > 1 ? 's' : ''}
                         </span>
                       </div>
@@ -798,7 +799,7 @@ export default function App() {
                           setActiveCategory(category.id);
                           document.getElementById('catalogue')?.scrollIntoView({ behavior: 'smooth' });
                         }}
-                        className="text-xs font-bold text-[#007185] hover:text-[#C7511F] hover:underline cursor-pointer"
+                        className="text-xs font-bold text-[#1F7055] hover:text-[#A94E35] hover:underline cursor-pointer"
                       >
                         Voir tout le rayon →
                       </button>
@@ -852,7 +853,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => setVisibleCount((n) => n + PAGE_SIZE)}
-                        className="px-6 py-2.5 rounded-full bg-[#FFD814] hover:bg-[#F7CA00] border border-[#FCD200] text-[#0F1111] text-xs font-bold cursor-pointer shadow-2xs"
+                        className="px-6 py-2.5 rounded-full bg-[#E8BD69] hover:bg-[#D7A74F] border border-[#D5A34A] text-[#0F1111] text-xs font-bold cursor-pointer shadow-2xs"
                       >
                         Afficher {Math.min(PAGE_SIZE, filteredProducts.length - visibleCount)} articles
                         de plus
@@ -935,6 +936,18 @@ export default function App() {
         initialTrack={initialTrack}
         whatsappNumber={catalogData.settings.whatsappNumber}
       />
+
+      <a
+        className="whatsapp-float"
+        href={buildWhatsappServiceUrl(catalogData.settings.whatsappNumber, 'Bonjour, je souhaite contacter le service client Pèrôkadô.')}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="Contacter le service client sur WhatsApp"
+        title="Service client WhatsApp"
+      >
+        <MessageCircle aria-hidden="true" className="whatsapp-float__icon" />
+        <span className="whatsapp-float__label">Besoin d’aide ? <strong>WhatsApp</strong></span>
+      </a>
     </div>
   );
 }

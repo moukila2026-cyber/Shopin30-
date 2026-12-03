@@ -98,13 +98,13 @@ export const DELIVERY_SLOTS = [
   { id: 'soir', label: 'Fin de journée (16h00 – 19h30)' },
 ];
 
-// Les nouvelles commandes sont réglées exclusivement via le checkout Jèko.
+// Le paiement sécurisé orchestre les moyens de paiement mobile disponibles.
 export const JEKO_CHECKOUT_METHODS = [
-  { id: 'wave', label: 'Wave via Jèko', shortLabel: 'Wave', kind: 'mobile-money', description: 'Paiement sécurisé par Wave via le checkout Jèko.' },
-  { id: 'orange', label: 'Orange Money', shortLabel: 'Orange Money', kind: 'mobile-money', description: 'Paiement sécurisé via Jèko.' },
-  { id: 'mtn', label: 'MTN Mobile Money', shortLabel: 'MTN MoMo', kind: 'mobile-money', description: 'Paiement sécurisé via Jèko.' },
-  { id: 'moov', label: 'Moov Money', shortLabel: 'Moov Money', kind: 'mobile-money', description: 'Paiement sécurisé via Jèko.' },
-  { id: 'djamo', label: 'Djamo', shortLabel: 'Djamo', kind: 'mobile-money', description: 'Paiement sécurisé via Jèko.' },
+  { id: 'wave', label: 'Wave', shortLabel: 'Wave', kind: 'mobile-money', description: 'Paiement sécurisé par Wave.' },
+  { id: 'orange', label: 'Orange Money', shortLabel: 'Orange Money', kind: 'mobile-money', description: 'Paiement sécurisé via Mobile Money.' },
+  { id: 'mtn', label: 'MTN Mobile Money', shortLabel: 'MTN MoMo', kind: 'mobile-money', description: 'Paiement sécurisé via Mobile Money.' },
+  { id: 'moov', label: 'Moov Money', shortLabel: 'Moov Money', kind: 'mobile-money', description: 'Paiement sécurisé via Mobile Money.' },
+  { id: 'djamo', label: 'Djamo', shortLabel: 'Djamo', kind: 'mobile-money', description: 'Paiement sécurisé via Mobile Money.' },
 ];
 
 export const PAYMENT_METHOD_IDS = JEKO_CHECKOUT_METHODS.map((m) => m.id);
@@ -112,10 +112,10 @@ export const PAYMENT_METHOD_IDS = JEKO_CHECKOUT_METHODS.map((m) => m.id);
 export function getPaymentMethod(id) {
   return JEKO_CHECKOUT_METHODS.find((m) => m.id === id) || {
     id: String(id || 'unknown'),
-    label: 'Paiement Jèko',
-    shortLabel: 'Jèko',
+    label: 'Paiement mobile',
+    shortLabel: 'Mobile Money',
     kind: 'mobile-money',
-    description: 'Paiement sécurisé via Jèko.',
+    description: 'Paiement sécurisé via Mobile Money.',
   };
 }
 

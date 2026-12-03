@@ -31,14 +31,14 @@ export function CityPage({ city, products, onOpenProduct, onSelectCategory, cate
     <main className="max-w-[1500px] mx-auto px-3 lg:px-5 py-4 space-y-4">
       {/* Fil d'Ariane */}
       <nav aria-label="Fil d’Ariane" className="text-[11px] text-[#565959] flex flex-wrap items-center gap-1">
-        <a href="/" className="hover:text-[#C7511F] hover:underline">Accueil</a>
+        <a href="/" className="hover:text-[#A94E35] hover:underline">Accueil</a>
         <span>›</span>
         <span>Villes desservies</span>
         <span>›</span>
         <span className="font-bold text-[#0F1111]">{city.name}</span>
       </nav>
 
-      <header className="bg-white rounded-md border border-[#D5D9D9] p-4 sm:p-6 space-y-3">
+      <header className="bg-white rounded-md border border-[#E6DFD2] p-4 sm:p-6 space-y-3">
         <div className="flex items-start gap-3">
           <span className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-[#FFF3D6] text-[#B12704] shrink-0">
             <MapPin className="w-5 h-5" />
@@ -56,7 +56,7 @@ export function CityPage({ city, products, onOpenProduct, onSelectCategory, cate
 
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-2">
           {city.highlights.map((h) => (
-            <div key={h} className="flex items-start gap-2 rounded border border-[#EAEDED] bg-[#F7F8F8] p-2.5 text-[11px] text-[#0F1111]">
+            <div key={h} className="flex items-start gap-2 rounded border border-[#F6F3EC] bg-[#F6F3EC] p-2.5 text-[11px] text-[#0F1111]">
               <ShieldCheck className="w-3.5 h-3.5 text-[#067D62] shrink-0 mt-0.5" />
               <span>{h}</span>
             </div>
@@ -66,14 +66,14 @@ export function CityPage({ city, products, onOpenProduct, onSelectCategory, cate
         <div className="flex flex-wrap gap-2 pt-1">
           <a
             href="#produits-ville"
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#FFD814] hover:bg-[#F7CA00] border border-[#FCD200] text-xs font-bold text-[#0F1111]"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#E8BD69] hover:bg-[#D7A74F] border border-[#D5A34A] text-xs font-bold text-[#0F1111]"
           >
             Voir les articles disponibles <ArrowRight className="w-3.5 h-3.5" />
           </a>
           <button
             type="button"
             onClick={onOpenTrack}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white hover:bg-[#F7F8F8] border border-[#D5D9D9] text-xs font-bold text-[#0F1111] cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white hover:bg-[#F6F3EC] border border-[#E6DFD2] text-xs font-bold text-[#0F1111] cursor-pointer"
           >
             <QrCode className="w-3.5 h-3.5" /> Suivre mon colis
           </button>
@@ -82,9 +82,9 @@ export function CityPage({ city, products, onOpenProduct, onSelectCategory, cate
 
       {/* Paiement et logistique locales */}
       <section className="grid md:grid-cols-3 gap-3">
-        <article className="bg-white rounded-md border border-[#D5D9D9] p-4 space-y-1.5">
+        <article className="bg-white rounded-md border border-[#E6DFD2] p-4 space-y-1.5">
           <h2 className="text-sm font-bold text-[#0F1111] flex items-center gap-1.5">
-            <Truck className="w-4 h-4 text-[#C7511F]" /> Comment nous livrons à {city.name}
+            <Truck className="w-4 h-4 text-[#A94E35]" /> Comment nous livrons à {city.name}
           </h2>
           <p className="text-[11px] text-[#565959] leading-relaxed">
             {city.slug === 'daloa'
@@ -92,17 +92,17 @@ export function CityPage({ city, products, onOpenProduct, onSelectCategory, cate
               : `Les colis partent de Daloa par UTB ou AVS. Vous recevez la référence du transporteur sur WhatsApp dès la remise au car, puis le retrait se fait en gare de ${city.name} sur présentation du Code QR.`}
           </p>
         </article>
-        <article className="bg-white rounded-md border border-[#D5D9D9] p-4 space-y-1.5">
+        <article className="bg-white rounded-md border border-[#E6DFD2] p-4 space-y-1.5">
           <h2 className="text-sm font-bold text-[#0F1111] flex items-center gap-1.5">
-            <CreditCard className="w-4 h-4 text-[#C7511F]" /> Paiement accepté
+            <CreditCard className="w-4 h-4 text-[#A94E35]" /> Paiement accepté
           </h2>
           <p className="text-[11px] text-[#565959] leading-relaxed">
-            Paiement exclusivement par Jèko, avant la livraison ou l’expédition. En mode direct, la référence de transaction est vérifiée avant expédition.
+            Paiement mobile sécurisé, avant la livraison ou l’expédition. En mode direct, la référence de transaction est vérifiée avant expédition.
           </p>
         </article>
-        <article className="bg-white rounded-md border border-[#D5D9D9] p-4 space-y-1.5">
+        <article className="bg-white rounded-md border border-[#E6DFD2] p-4 space-y-1.5">
           <h2 className="text-sm font-bold text-[#0F1111] flex items-center gap-1.5">
-            <ShieldCheck className="w-4 h-4 text-[#C7511F]" /> Garantie et retours
+            <ShieldCheck className="w-4 h-4 text-[#A94E35]" /> Garantie et retours
           </h2>
           <p className="text-[11px] text-[#565959] leading-relaxed">
             Appareils électroménagers garantis par le fabricant, fiche de garantie remise avec le colis.
@@ -117,7 +117,7 @@ export function CityPage({ city, products, onOpenProduct, onSelectCategory, cate
           <h2 className="text-base sm:text-lg font-extrabold text-[#0F1111]">
             Articles les plus demandés livrés à {city.name}
           </h2>
-          <a href="/" className="text-xs font-bold text-[#007185] hover:text-[#C7511F] hover:underline">
+          <a href="/" className="text-xs font-bold text-[#1F7055] hover:text-[#A94E35] hover:underline">
             Tout le catalogue →
           </a>
         </div>
@@ -127,9 +127,9 @@ export function CityPage({ city, products, onOpenProduct, onSelectCategory, cate
               key={product.id}
               type="button"
               onClick={() => onOpenProduct(product)}
-              className="text-left bg-white rounded-md border border-[#D5D9D9] hover:border-[#888C8C] overflow-hidden group cursor-pointer"
+              className="text-left bg-white rounded-md border border-[#E6DFD2] hover:border-[#888C8C] overflow-hidden group cursor-pointer"
             >
-              <div className="aspect-square bg-[#F7F8F8] overflow-hidden">
+              <div className="aspect-square bg-[#F6F3EC] overflow-hidden">
                 <img
                   src={product.image}
                   alt={product.name}
@@ -148,14 +148,14 @@ export function CityPage({ city, products, onOpenProduct, onSelectCategory, cate
       </section>
 
       {/* Maillage interne : toutes les villes + rayons */}
-      <section className="bg-white rounded-md border border-[#D5D9D9] p-4 space-y-3">
+      <section className="bg-white rounded-md border border-[#E6DFD2] p-4 space-y-3">
         <h2 className="text-sm font-bold text-[#0F1111]">Nous livrons aussi</h2>
         <div className="flex flex-wrap gap-2">
           {CITIES.filter((c) => c.slug !== city.slug).map((c) => (
             <a
               key={c.slug}
               href={cityPath(c.slug)}
-              className="px-3 py-1.5 rounded-full border border-[#D5D9D9] bg-[#F7F8F8] hover:bg-[#EAEDED] text-[11px] font-semibold text-[#0F1111]"
+              className="px-3 py-1.5 rounded-full border border-[#E6DFD2] bg-[#F6F3EC] hover:bg-[#F6F3EC] text-[11px] font-semibold text-[#0F1111]"
             >
               {c.name}
             </a>
@@ -167,7 +167,7 @@ export function CityPage({ city, products, onOpenProduct, onSelectCategory, cate
             <a
               key={cat.id}
               href={rayonPath(cat.id)}
-              className="px-3 py-1.5 rounded-full border border-[#D5D9D9] bg-[#F7F8F8] hover:bg-[#EAEDED] text-[11px] font-semibold text-[#0F1111]"
+              className="px-3 py-1.5 rounded-full border border-[#E6DFD2] bg-[#F6F3EC] hover:bg-[#F6F3EC] text-[11px] font-semibold text-[#0F1111]"
             >
               {cat.label}
             </a>

@@ -159,7 +159,7 @@ export function CartDrawer({
     QRCode.toDataURL(url, {
       width: 280,
       margin: 2,
-      color: { dark: '#131921', light: '#FFFFFF' },
+      color: { dark: '#252820', light: '#FFFFFF' },
       errorCorrectionLevel: 'M',
     })
       .then((dataUrl) => setQrDataUrl(dataUrl))
@@ -208,7 +208,7 @@ export function CartDrawer({
   if (!DELIVERY_SLOTS.some((slot) => slot.id === deliverySlot)) orderBlockers.push('un créneau de livraison');
   if (!availablePaymentMethods.some((method) => method.id === paymentMethodId)) orderBlockers.push('un moyen de paiement disponible');
   if (settings?.checkoutProvider === 'jeko' && !automaticJekoCheckout) {
-    orderBlockers.push('la configuration Jèko du magasin');
+    orderBlockers.push('la configuration du paiement en ligne du magasin');
   }
   const canSubmitOrder = !submitting && orderBlockers.length === 0;
 
@@ -300,7 +300,7 @@ export function CartDrawer({
       setRequestId(makeRequestId());
       if (onOrderSuccess) onOrderSuccess();
 
-      // Le paiement client passe exclusivement par la page sécurisée Jèko.
+      // Le paiement client passe exclusivement par la page sécurisée Mobile Money.
       const redirectUrl = res.jekoCheckoutUrl || res.checkoutUrl;
       if (redirectUrl && typeof window !== 'undefined') {
         window.location.href = redirectUrl;
@@ -332,32 +332,32 @@ export function CartDrawer({
       style={{ height: '100dvh' }}
     >
       <div
-        className="w-full max-w-lg bg-[#EAEDED] h-full min-h-0 flex flex-col shadow-2xl border-l border-[#D5D9D9]"
+        className="w-full max-w-lg bg-[#F6F3EC] h-full min-h-0 flex flex-col shadow-2xl border-l border-[#E6DFD2]"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* En-tête sombre #232F3E style Amazon Checkout */}
-        <div className="flex-none px-4 sm:px-5 py-3 sm:py-3.5 bg-[#232F3E] text-white flex items-center justify-between">
+        {/* En-tête sombre #41463A style Amazon Checkout */}
+        <div className="flex-none px-4 sm:px-5 py-3 sm:py-3.5 bg-[#41463A] text-white flex items-center justify-between">
           <div className="flex items-center gap-2 min-w-0">
             {step === 'checkout' && (
               <button
                 type="button"
                 onClick={() => setStep('cart')}
-                className="p-1.5 rounded hover:bg-[#37475A] text-white cursor-pointer"
+                className="p-1.5 rounded hover:bg-[#59614C] text-white cursor-pointer"
                 aria-label="Retour au panier"
               >
                 <ArrowLeft className="w-4 h-4" />
               </button>
             )}
-            <ShoppingCart className="w-5 h-5 text-[#FF9900]" />
+            <ShoppingCart className="w-5 h-5 text-[#C6743B]" />
             <h2 className="text-sm sm:text-lg font-bold truncate leading-tight">
               <span className="sm:hidden">
                 {step === 'cart' && 'Panier'}
-                {step === 'checkout' && 'Commande Jèko'}
+                {step === 'checkout' && 'Votre commande'}
                 {step === 'confirmed' && 'Commande confirmée'}
               </span>
               <span className="hidden sm:inline">
                 {step === 'cart' && 'Panier Pèrôkadô'}
-                {step === 'checkout' && 'Passer la commande (Jèko)'}
+                {step === 'checkout' && 'Passer la commande'}
                 {step === 'confirmed' && 'Confirmation & Code QR de suivi'}
               </span>
             </h2>
@@ -365,7 +365,7 @@ export function CartDrawer({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded hover:bg-[#37475A] text-white cursor-pointer"
+            className="p-1.5 rounded hover:bg-[#59614C] text-white cursor-pointer"
             aria-label="Fermer"
           >
             <X className="w-5 h-5" />
@@ -377,8 +377,8 @@ export function CartDrawer({
           <>
             <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3.5 sm:p-4 space-y-3.5">
               {detailedItems.length === 0 ? (
-                <div className="bg-white rounded-md p-8 border border-[#D5D9D9] text-center space-y-3">
-                  <div className="w-16 h-16 mx-auto rounded-full bg-[#F7FAFA] border border-[#D5D9D9] flex items-center justify-center">
+                <div className="bg-white rounded-md p-8 border border-[#E6DFD2] text-center space-y-3">
+                  <div className="w-16 h-16 mx-auto rounded-full bg-[#F8F5EE] border border-[#E6DFD2] flex items-center justify-center">
                     <ShoppingCart className="w-7 h-7 text-[#565959]" />
                   </div>
                   <p className="font-bold text-lg text-[#0F1111]">Votre panier Pèrôkadô est vide</p>
@@ -390,9 +390,9 @@ export function CartDrawer({
               ) : (
                 <>
                   {/* Encadré Tarifs Livraison sans gratuité (Standard vs Produit Lourd) */}
-                  <div className="bg-white rounded-md p-3.5 border border-[#D5D9D9] text-xs space-y-1.5">
+                  <div className="bg-white rounded-md p-3.5 border border-[#E6DFD2] text-xs space-y-1.5">
                     <p className="font-bold text-[#0F1111] flex items-center gap-1.5">
-                      <Truck className="w-4 h-4 text-[#C7511F]" />
+                      <Truck className="w-4 h-4 text-[#A94E35]" />
                       <span>Livraison & Expédition (aucune livraison gratuite)</span>
                     </p>
                     <p className="text-[#333333] leading-relaxed">
@@ -412,7 +412,7 @@ export function CartDrawer({
                         href={buildWhatsappServiceUrl(settings?.whatsappNumber)}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-[#007185] hover:text-[#C7511F] font-semibold underline"
+                        className="text-[#1F7055] hover:text-[#A94E35] font-semibold underline"
                       >
                         Contactez le service client
                       </a>
@@ -421,10 +421,10 @@ export function CartDrawer({
                   </div>
 
                   {/* Liste des articles style Amazon Cart */}
-                  <div className="bg-white rounded-md border border-[#D5D9D9] divide-y divide-[#EAEDED]">
+                  <div className="bg-white rounded-md border border-[#E6DFD2] divide-y divide-[#F6F3EC]">
                     {detailedItems.map(({ product, quantity, lineTotal }) => (
                       <div key={product.id} className="flex gap-3 sm:gap-3.5 p-3 sm:p-3.5">
-                        <div className="w-16 h-16 sm:w-20 sm:h-20 rounded bg-[#F7F8F8] border border-[#EAEDED] p-1.5 flex items-center justify-center shrink-0">
+                        <div className="w-16 h-16 sm:w-20 sm:h-20 rounded bg-[#F6F3EC] border border-[#F6F3EC] p-1.5 flex items-center justify-center shrink-0">
                           <img
                             src={product.imageUrl.replace(
                               /^(.*\/)products\/([^/]+)\.(jpe?g|png)$/i,
@@ -454,7 +454,7 @@ export function CartDrawer({
 
                           <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
                             <div className="flex items-center gap-2">
-                              <div className="inline-flex items-center rounded-full border-2 border-[#FFD814] bg-[#F7FAFA] shadow-2xs">
+                              <div className="inline-flex items-center rounded-full border-2 border-[#E8BD69] bg-[#F8F5EE] shadow-2xs">
                                 <button
                                   type="button"
                                   onClick={() => onUpdateQty(product.id, quantity - 1)}
@@ -479,7 +479,7 @@ export function CartDrawer({
                               <button
                                 type="button"
                                 onClick={() => onRemoveItem(product.id)}
-                                className="text-[11px] text-[#007185] hover:text-[#C7511F] hover:underline cursor-pointer"
+                                className="text-[11px] text-[#1F7055] hover:text-[#A94E35] hover:underline cursor-pointer"
                               >
                                 Supprimer
                               </button>
@@ -496,10 +496,10 @@ export function CartDrawer({
                   {/* Code Promo */}
                   <form
                     onSubmit={handleApplyPromo}
-                    className="bg-white p-3.5 rounded-md border border-[#D5D9D9]"
+                    className="bg-white p-3.5 rounded-md border border-[#E6DFD2]"
                   >
                     <label className="text-xs font-bold text-[#0F1111] flex items-center gap-1.5 mb-2">
-                      <Tag className="w-3.5 h-3.5 text-[#C7511F]" />
+                      <Tag className="w-3.5 h-3.5 text-[#A94E35]" />
                       <span>Chèque-cadeau ou code promotionnel</span>
                     </label>
                     <div className="flex gap-2">
@@ -508,12 +508,12 @@ export function CartDrawer({
                         value={promoInput}
                         onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
                         placeholder="Ex: BIENVENUE10"
-                        className="flex-1 px-3 py-1.5 rounded border border-[#888C8C] text-xs uppercase font-semibold focus:outline-none focus:ring-2 focus:ring-[#007185]"
+                        className="flex-1 px-3 py-1.5 rounded border border-[#888C8C] text-xs uppercase font-semibold focus:outline-none focus:ring-2 focus:ring-[#1F7055]"
                       />
                       <button
                         type="submit"
                         disabled={promoLoading}
-                        className="px-4 py-1.5 rounded-full bg-white hover:bg-[#F7FAFA] border border-[#D5D9D9] text-[#0F1111] text-xs font-medium shadow-2xs cursor-pointer"
+                        className="px-4 py-1.5 rounded-full bg-white hover:bg-[#F8F5EE] border border-[#E6DFD2] text-[#0F1111] text-xs font-medium shadow-2xs cursor-pointer"
                       >
                         {promoLoading ? '...' : 'Appliquer'}
                       </button>
@@ -547,7 +547,7 @@ export function CartDrawer({
             </div>
 
             {detailedItems.length > 0 && (
-              <div className="flex-none p-3.5 sm:p-4 bg-white border-t border-[#D5D9D9] space-y-2.5 sm:space-y-3 pb-[max(0.875rem,env(safe-area-inset-bottom))]">
+              <div className="flex-none p-3.5 sm:p-4 bg-white border-t border-[#E6DFD2] space-y-2.5 sm:space-y-3 pb-[max(0.875rem,env(safe-area-inset-bottom))]">
                 <div className="space-y-1 text-sm">
                   <div className="flex justify-between text-[#0F1111]">
                     <span>
@@ -576,7 +576,7 @@ export function CartDrawer({
                   onClick={() => {
                     setStep('checkout');
                   }}
-                  className="w-full py-2.5 px-5 rounded-full bg-[#FFD814] hover:bg-[#F7CA00] border border-[#FCD200] text-[#0F1111] font-bold text-sm shadow-2xs transition cursor-pointer"
+                  className="w-full py-2.5 px-5 rounded-full bg-[#E8BD69] hover:bg-[#D7A74F] border border-[#D5A34A] text-[#0F1111] font-bold text-sm shadow-2xs transition cursor-pointer"
                 >
                   Passer la commande ({formatFcfa(grandTotal)})
                 </button>
@@ -585,7 +585,7 @@ export function CartDrawer({
           </>
         )}
 
-        {/* ÉTAPE 2 : LIVRAISON & PAIEMENT EN LIGNE JÈKO */}
+        {/* ÉTAPE 2 : LIVRAISON & PAIEMENT EN LIGNE MOBILE MONEY */}
         {step === 'checkout' && (
           <form onSubmit={handleSubmitOrder} className="flex-1 min-h-0 flex flex-col overflow-hidden">
             <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3.5 sm:p-4 space-y-3.5">
@@ -597,12 +597,12 @@ export function CartDrawer({
               )}
 
               {/* Bloc 1 : Adresse de livraison */}
-              <div className="bg-white rounded-md border border-[#D5D9D9] p-4 space-y-3">
-                <h3 className="text-sm font-bold text-[#0F1111] border-b border-[#EAEDED] pb-2">
+              <div className="bg-white rounded-md border border-[#E6DFD2] p-4 space-y-3">
+                <h3 className="text-sm font-bold text-[#0F1111] border-b border-[#F6F3EC] pb-2">
                   1. Adresse de livraison ou d’expédition
                 </h3>
 
-                <div className="rounded-md border border-[#D5D9D9] bg-[#F7FAFA] p-3 space-y-1">
+                <div className="rounded-md border border-[#E6DFD2] bg-[#F8F5EE] p-3 space-y-1">
                   <p className="text-xs font-semibold text-[#0F1111]">Commande sans compte</p>
                   <p className="text-[11px] text-[#565959]">
                     Aucune connexion Google ni aucun mot de passe requis. Renseignez simplement les coordonnées nécessaires à la livraison.
@@ -621,7 +621,7 @@ export function CartDrawer({
                       value={customerName}
                       onChange={(e) => setCustomerName(e.target.value)}
                       placeholder="Ex: Kouamé Yao Jean"
-                      className="w-full px-3 py-2 rounded border border-[#888C8C] text-sm focus:outline-none focus:ring-2 focus:ring-[#007185]"
+                      className="w-full px-3 py-2 rounded border border-[#888C8C] text-sm focus:outline-none focus:ring-2 focus:ring-[#1F7055]"
                     />
                   </div>
 
@@ -641,7 +641,7 @@ export function CartDrawer({
                       }}
                       placeholder="07 00 00 00 00"
                       aria-invalid={customerPhone.length > 0 && !isValidIvorianPhone(customerPhone)}
-                      className="w-full px-3 py-2 rounded border border-[#888C8C] text-sm focus:outline-none focus:ring-2 focus:ring-[#007185]"
+                      className="w-full px-3 py-2 rounded border border-[#888C8C] text-sm focus:outline-none focus:ring-2 focus:ring-[#1F7055]"
                     />
                     {customerPhone.length > 0 && !isValidIvorianPhone(customerPhone) && (
                       <p className="text-[11px] text-red-700 mt-1">Mobile ivoirien requis : 10 chiffres, préfixe 01, 05 ou 07 (ex. 07 08 09 10 11).</p>
@@ -659,7 +659,7 @@ export function CartDrawer({
                       setCityZoneId(e.target.value);
                       onSelectZone?.(e.target.value);
                     }}
-                    className="w-full px-3 py-2 rounded bg-[#F0F2F2] border border-[#888C8C] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#007185]"
+                    className="w-full px-3 py-2 rounded bg-[#EEE9DF] border border-[#888C8C] text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#1F7055]"
                   >
                     {zones.map((z) => {
                       const effectiveFee = computeZoneDeliveryFee(z, { hasHeavyItem, neighborhood });
@@ -678,14 +678,14 @@ export function CartDrawer({
                   )}
 
                   <div className="mt-2 p-2.5 rounded bg-[#FEF8F2] border border-[#F5D3B3] text-[11px] text-[#0F1111] flex items-start gap-2">
-                    <Info className="w-4 h-4 text-[#C7511F] shrink-0 mt-0.5" />
+                    <Info className="w-4 h-4 text-[#A94E35] shrink-0 mt-0.5" />
                     <div>
                       <p>{shippingDisclaimer}</p>
                       <a
                         href={buildWhatsappServiceUrl(settings?.whatsappNumber)}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 font-bold text-[#007185] hover:text-[#C7511F] underline mt-0.5"
+                        className="inline-flex items-center gap-1 font-bold text-[#1F7055] hover:text-[#A94E35] underline mt-0.5"
                       >
                         <MessageCircle className="w-3 h-3 text-[#25D366]" />
                         <span>Contacter le service client (colis volumineux/lourd)</span>
@@ -704,7 +704,7 @@ export function CartDrawer({
                         type="button"
                         onClick={handleUseMyLocation}
                         disabled={locationBusy}
-                        className="inline-flex items-center gap-1.5 rounded-md border border-[#007185] px-3 py-2 text-xs font-bold text-[#007185] hover:bg-[#EAF6F7] disabled:opacity-60"
+                        className="inline-flex items-center gap-1.5 rounded-md border border-[#1F7055] px-3 py-2 text-xs font-bold text-[#1F7055] hover:bg-[#EAF6F7] disabled:opacity-60"
                       >
                         {locationBusy ? <LocateFixed className="w-4 h-4 animate-pulse" /> : <MapPin className="w-4 h-4" />}
                         {locationBusy ? 'Localisation…' : customerLocation ? 'Actualiser ma position' : 'Partager ma position GPS'}
@@ -714,7 +714,7 @@ export function CartDrawer({
                           href={`https://www.google.com/maps?q=${customerLocation.latitude},${customerLocation.longitude}`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-xs font-semibold text-[#007185] underline"
+                          className="text-xs font-semibold text-[#1F7055] underline"
                         >
                           Vérifier sur Google Maps
                         </a>
@@ -730,7 +730,7 @@ export function CartDrawer({
                       value={neighborhood}
                       onChange={(e) => setNeighborhood(e.target.value)}
                       placeholder="Quartier, gare ou localité (facultatif si GPS partagé)"
-                      className="w-full px-3 py-2 rounded border border-[#888C8C] text-sm focus:outline-none focus:ring-2 focus:ring-[#007185]"
+                      className="w-full px-3 py-2 rounded border border-[#888C8C] text-sm focus:outline-none focus:ring-2 focus:ring-[#1F7055]"
                     />
                     <p className="text-[11px] text-[#565959] mt-1">Choisissez quand même votre ville / zone ci-dessus pour calculer les frais de livraison. Le quartier manuel est facultatif si vous partagez votre position.</p>
                   </div>
@@ -741,7 +741,7 @@ export function CartDrawer({
                     <select
                       value={deliverySlot}
                       onChange={(e) => setDeliverySlot(e.target.value)}
-                      className="w-full px-3 py-2 rounded bg-[#F0F2F2] border border-[#888C8C] text-xs sm:text-sm focus:outline-none"
+                      className="w-full px-3 py-2 rounded bg-[#EEE9DF] border border-[#888C8C] text-xs sm:text-sm focus:outline-none"
                     >
                       {DELIVERY_SLOTS.map((s) => (
                         <option key={s.id} value={s.id}>
@@ -766,22 +766,22 @@ export function CartDrawer({
                 </div>
               </div>
 
-              {/* Bloc 2 : paiement sécurisé Jèko */}
-              <div className="bg-white rounded-md border-2 border-[#009EE3] p-4 space-y-3">
-                <div className="flex items-center justify-between border-b border-[#EAEDED] pb-2">
+              {/* Bloc 2 : paiement sécurisé Mobile Money */}
+              <div className="bg-white rounded-md border-2 border-[#347C88] p-4 space-y-3">
+                <div className="flex items-center justify-between border-b border-[#F6F3EC] pb-2">
                   <h3 className="text-sm font-bold text-[#0F1111] flex items-center gap-2">
-                    <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#009EE3] text-white font-extrabold text-xs">
+                    <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#347C88] text-white font-extrabold text-xs">
                       2
                     </span>
                     <span>Paiement</span>
                   </h3>
-                  <Lock className="w-4 h-4 text-[#009EE3]" />
+                  <Lock className="w-4 h-4 text-[#347C88]" />
                 </div>
 
                 {/* Choix des réseaux disponibles selon le prestataire configuré */}
                 {settings?.checkoutProvider === 'jeko' && !automaticJekoCheckout ? (
                   <p role="alert" className="rounded border border-red-300 bg-red-50 p-3 text-xs text-red-800">
-                    Le paiement Jèko est en cours de configuration. La commande en ligne est temporairement indisponible; réessayez plus tard.
+                    Le paiement en ligne est en cours de configuration. La commande en ligne est temporairement indisponible; réessayez plus tard.
                   </p>
                 ) : (
                   <div className="space-y-2">
@@ -792,8 +792,8 @@ export function CartDrawer({
                           key={method.id}
                           className={`flex items-start gap-2.5 p-2.5 rounded-md border text-xs cursor-pointer transition ${
                             selected
-                              ? 'border-[#009EE3] bg-[#EBF8FF] ring-1 ring-[#009EE3]'
-                              : 'border-[#D5D9D9] hover:border-[#888C8C]'
+                              ? 'border-[#347C88] bg-[#EBF8FF] ring-1 ring-[#347C88]'
+                              : 'border-[#E6DFD2] hover:border-[#888C8C]'
                           }`}
                         >
                           <input
@@ -802,7 +802,7 @@ export function CartDrawer({
                             value={method.id}
                             checked={selected}
                             onChange={() => setPaymentMethodId(method.id)}
-                            className="mt-0.5 accent-[#009EE3]"
+                            className="mt-0.5 accent-[#347C88]"
                           />
                           <span className="min-w-0">
                             <span className="block font-bold text-[#0F1111]">{method.label}</span>
@@ -816,7 +816,7 @@ export function CartDrawer({
 
                 {automaticJekoCheckout && (
                   <div className="rounded border border-[#B3E5FC] bg-[#EBF8FF] p-3 text-xs text-[#053B54]">
-                    Après validation de votre commande, vous serez redirigé vers la page sécurisée Jèko pour terminer le paiement avec {getPaymentMethod(paymentMethodId).label}. Le statut sera confirmé par notification serveur; le retour sur le site seul ne confirme pas le paiement.
+                    Après validation de votre commande, vous serez redirigé vers une page sécurisée pour terminer le paiement avec {getPaymentMethod(paymentMethodId).label}. Le statut sera confirmé par notification serveur; le retour sur le site seul ne confirme pas le paiement.
                   </div>
                 )}
 
@@ -837,7 +837,7 @@ export function CartDrawer({
             </div>
 
             {/* Récapitulatif final style Amazon */}
-            <div className="flex-none p-3.5 sm:p-4 bg-white border-t border-[#D5D9D9] space-y-2.5 pb-[max(0.875rem,env(safe-area-inset-bottom))]">
+            <div className="flex-none p-3.5 sm:p-4 bg-white border-t border-[#E6DFD2] space-y-2.5 pb-[max(0.875rem,env(safe-area-inset-bottom))]">
               <div className="space-y-1 text-xs text-[#565959]">
                 <div className="flex justify-between">
                   <span>Articles :</span>
@@ -853,8 +853,8 @@ export function CartDrawer({
                   <span>Livraison ({selectedZone?.shortName}) :</span>
                   <span>{formatFcfa(deliveryFee)}</span>
                 </div>
-                <div className="flex justify-between text-base font-bold text-[#B12704] pt-1 border-t border-[#EAEDED]">
-                  <span>Montant total (Jèko) :</span>
+                <div className="flex justify-between text-base font-bold text-[#B12704] pt-1 border-t border-[#F6F3EC]">
+                  <span>Montant total :</span>
                   <span>{formatFcfa(grandTotal)}</span>
                 </div>
               </div>
@@ -869,7 +869,7 @@ export function CartDrawer({
                 type="submit"
                 disabled={!canSubmitOrder}
                 aria-disabled={!canSubmitOrder}
-                className="w-full py-2.5 px-5 rounded-full bg-[#FFD814] hover:bg-[#F7CA00] border border-[#FCD200] disabled:bg-[#E7E9EC] disabled:border-[#ADB1B8] disabled:text-[#565959] disabled:opacity-80 disabled:cursor-not-allowed text-[#0F1111] font-bold text-sm shadow-2xs transition cursor-pointer inline-flex items-center justify-center gap-2"
+                className="w-full py-2.5 px-5 rounded-full bg-[#E8BD69] hover:bg-[#D7A74F] border border-[#D5A34A] disabled:bg-[#E7E9EC] disabled:border-[#ADB1B8] disabled:text-[#565959] disabled:opacity-80 disabled:cursor-not-allowed text-[#0F1111] font-bold text-sm shadow-2xs transition cursor-pointer inline-flex items-center justify-center gap-2"
               >
                 <QrCode className="w-4 h-4" />
                 <span>
@@ -877,7 +877,7 @@ export function CartDrawer({
                     ? 'Validation & création du Code QR…'
                     : automaticJekoCheckout
                       ? 'Continuer vers le paiement sécurisé'
-                      : 'Paiement Jèko indisponible'}
+                      : 'Paiement en ligne indisponible'}
                 </span>
               </button>
             </div>
@@ -887,7 +887,7 @@ export function CartDrawer({
         {/* ÉTAPE 3 : CONFIRMATION AVEC RÉFÉRENCE + CODE QR DE SUIVI EN DIRECT */}
         {step === 'confirmed' && confirmedData?.order && (
           <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3.5 sm:p-5 space-y-4">
-            <div className="bg-white rounded-md p-5 border border-[#D5D9D9] text-center space-y-4">
+            <div className="bg-white rounded-md p-5 border border-[#E6DFD2] text-center space-y-4">
               <div className="w-12 h-12 mx-auto rounded-full bg-[#E8F8E8] text-[#007600] flex items-center justify-center">
                 <CheckCircle2 className="w-7 h-7" />
               </div>
@@ -901,7 +901,7 @@ export function CartDrawer({
                 </p>
               </div>
 
-              <div className="bg-[#F7FAFA] rounded p-3 border border-[#D5D9D9] flex items-center justify-between">
+              <div className="bg-[#F8F5EE] rounded p-3 border border-[#E6DFD2] flex items-center justify-between">
                 <div className="text-left">
                   <p className="text-[11px] uppercase tracking-wider text-[#565959] font-semibold">
                     N° de commande Pèrôkadô
@@ -913,7 +913,7 @@ export function CartDrawer({
                 <button
                   type="button"
                   onClick={() => copyReference(confirmedData.order.reference)}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white border border-[#D5D9D9] text-xs font-semibold text-[#0F1111] cursor-pointer"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white border border-[#E6DFD2] text-xs font-semibold text-[#0F1111] cursor-pointer"
                 >
                   {copiedRef ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                   <span>{copiedRef ? 'Copié' : 'Copier'}</span>
@@ -921,16 +921,16 @@ export function CartDrawer({
               </div>
 
               {/* CODE QR DE SUIVI EN DIRECT */}
-              <div className="bg-[#F7FAFA] rounded-md p-4 border border-[#D5D9D9] flex flex-col items-center space-y-3">
+              <div className="bg-[#F8F5EE] rounded-md p-4 border border-[#E6DFD2] flex flex-col items-center space-y-3">
                 <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0F1111]">
-                  <QrCode className="w-4 h-4 text-[#C7511F]" />
+                  <QrCode className="w-4 h-4 text-[#A94E35]" />
                   <span>Code QR de suivi en direct</span>
                 </span>
                 {qrDataUrl ? (
                   <img
                     src={qrDataUrl}
                     alt={`Code QR de suivi ${confirmedData.order.reference}`}
-                    className="w-48 h-48 rounded bg-white p-2 border border-[#D5D9D9]"
+                    className="w-48 h-48 rounded bg-white p-2 border border-[#E6DFD2]"
                   />
                 ) : (
                   <div className="w-48 h-48 rounded bg-white animate-pulse" />
@@ -941,7 +941,7 @@ export function CartDrawer({
                     <a
                       href={qrDataUrl}
                       download={`Perokado-${confirmedData.order.reference}-QR.png`}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#FFD814] hover:bg-[#F7CA00] border border-[#FCD200] text-[#0F1111] text-xs font-bold"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#E8BD69] hover:bg-[#D7A74F] border border-[#D5A34A] text-[#0F1111] text-xs font-bold"
                     >
                       <Download className="w-3.5 h-3.5" />
                       <span>Télécharger le Code QR</span>
@@ -957,7 +957,7 @@ export function CartDrawer({
                           token: confirmedData.order.trackingToken,
                         });
                       }}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white hover:bg-[#F7FAFA] text-[#0F1111] border border-[#D5D9D9] text-xs font-semibold cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white hover:bg-[#F8F5EE] text-[#0F1111] border border-[#E6DFD2] text-xs font-semibold cursor-pointer"
                     >
                       <span>Ouvrir le suivi en direct</span>
                     </button>
@@ -965,17 +965,17 @@ export function CartDrawer({
                 </div>
               </div>
 
-              <div className="text-left text-xs space-y-1 bg-[#F7FAFA] p-3 rounded border border-[#EAEDED]">
+              <div className="text-left text-xs space-y-1 bg-[#F8F5EE] p-3 rounded border border-[#F6F3EC]">
                 <p>
                   <strong>Destination :</strong> {confirmedData.order.cityZoneName}
                   {confirmedData.order.neighborhood ? ` — ${confirmedData.order.neighborhood}` : ''}
                 </p>
                 {confirmedData.order.mapsUrl && (
-                  <p className="text-xs mt-1"><a className="text-[#007185] underline font-semibold" href={confirmedData.order.mapsUrl} target="_blank" rel="noopener noreferrer">Ouvrir la position dans Google Maps</a></p>
+                  <p className="text-xs mt-1"><a className="text-[#1F7055] underline font-semibold" href={confirmedData.order.mapsUrl} target="_blank" rel="noopener noreferrer">Ouvrir la position dans Google Maps</a></p>
                 )}
                 <p>
                   <strong>{getPaymentMethod(confirmedData.order.paymentMethod).shortLabel} :</strong>{' '}
-                  Paiement par checkout Jèko — {formatFcfa(confirmedData.order.total)}
+                  Paiement sécurisé — {formatFcfa(confirmedData.order.total)}
                 </p>
               </div>
             </div>
@@ -993,7 +993,7 @@ export function CartDrawer({
             <button
               type="button"
               onClick={onClose}
-              className="w-full py-2.5 px-5 rounded-full bg-white border border-[#D5D9D9] text-[#0F1111] font-medium text-xs sm:text-sm hover:bg-[#F7FAFA] cursor-pointer"
+              className="w-full py-2.5 px-5 rounded-full bg-white border border-[#E6DFD2] text-[#0F1111] font-medium text-xs sm:text-sm hover:bg-[#F8F5EE] cursor-pointer"
             >
               Continuer mes achats sur Pèrôkadô
             </button>

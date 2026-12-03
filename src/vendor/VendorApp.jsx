@@ -657,7 +657,7 @@ function AuthScreen({ onAuthenticated }) {
                 { Icon: Percent, txt: 'Commission ajoutée à votre prix de vente — jamais déduite de vos gains.' },
                 { Icon: Store, txt: 'Votre boutique en ligne avec votre nom, vos photos et vos prix.' },
                 { Icon: Package, txt: 'Publication illimitée d’articles : stock, prix et photos modifiables à tout moment.' },
-                { Icon: ShoppingBag, txt: 'Vos commandes sont payées par Jèko et suivies par Pèrokadô (livraison + confirmation serveur).' },
+                { Icon: ShoppingBag, txt: 'Vos commandes sont payées en ligne et suivies par Pèrokadô (livraison + confirmation serveur).' },
                 { Icon: Wallet, txt: 'Vos gains calculés automatiquement et reversés sur votre numéro Wave.' },
               ].map(({ Icon, txt }) => (
                 <li key={txt} className="flex items-start gap-2.5">
@@ -1228,7 +1228,7 @@ function OrdersTab({ orders, onRefresh }) {
           <h2 className="text-xl font-extrabold">Commandes contenant mes articles</h2>
           <p className="text-xs text-[#565959]">
             La livraison est toujours assurée par Pèrokadô : <strong>déposez votre colis dans les
-            12 heures</strong> qui suivent la commande. Après confirmation du paiement Jèko du client
+            12 heures</strong> qui suivent la commande. Après confirmation du paiement en ligne du client
             et réception de votre colis par Pèrokadô, votre reversement vous est envoyé sur Wave.
           </p>
         </div>

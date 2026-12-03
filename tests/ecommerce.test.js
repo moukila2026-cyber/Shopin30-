@@ -102,7 +102,7 @@ async function reqJson(path, { method = 'GET', body, token, origin, cookie } = {
   return { status: res.status, headers: res.headers, data };
 }
 
-test('Le checkout invité, les règles et le guide de paiement utilisent Jèko sans connexion Google', async () => {
+test('Le paiement invité reste sécurisé et le guide n’expose pas le nom du prestataire', async () => {
   const privacy = await readFile(new URL('../public/legal/confidentialite.html', import.meta.url), 'utf8');
   const terms = await readFile(new URL('../public/legal/conditions.html', import.meta.url), 'utf8');
   const checkout = await readFile(new URL('../src/components/CartDrawer.jsx', import.meta.url), 'utf8');
@@ -111,18 +111,30 @@ test('Le checkout invité, les règles et le guide de paiement utilisent Jèko s
   assert.match(privacy, /coordonnées exactes sont traitées uniquement si vous appuyez volontairement/);
   assert.match(privacy, /perokado\.com@gmail\.com/);
   assert.match(terms, /Commande sans compte/);
-  assert.match(terms, /checkout sécurisé Jèko/);
+  assert.match(terms, /page sécurisée lorsqu’il est activé/);
   assert.match(checkout, /Aucune connexion Google ni aucun mot de passe requis/);
   assert.match(checkout, /disabled=\{!canSubmitOrder\}/);
-  assert.match(checkout, /checkout Jèko/);
+  assert.match(checkout, /page sécurisée pour terminer le paiement/);
   assert.doesNotMatch(checkout, /Wave|accounts\.google\.com\/gsi\/client/);
-  assert.match(guide, /Comment commander et payer par Jèko/);
-  assert.match(guide, /Wave via Jèko, Orange Money, MTN MoMo, Moov Money ou Djamo/);
+  assert.match(guide, /Comment commander et payer en ligne/);
+  assert.match(guide, /Wave, Orange Money, MTN MoMo, Moov Money ou Djamo/);
+  assert.doesNotMatch(guide, /Jèko|Jeko/i);
   assert.match(guide, /le retour sur le site.*ne constitue pas une preuve/i);
   assert.match(guide, /ne payez pas via un lien générique/i);
 });
 
-test('Le catalogue propose Wave par Jèko, sans flux Wave direct', async () => {
+test('Le bouton WhatsApp est un raccourci fixe animé et respecte les préférences de mouvement', async () => {
+  const app = await readFile(new URL('../src/App.jsx', import.meta.url), 'utf8');
+  const css = await readFile(new URL('../src/index.css', import.meta.url), 'utf8');
+  assert.match(app, /className="whatsapp-float"/);
+  assert.match(app, /buildWhatsappServiceUrl\(catalogData\.settings\.whatsappNumber/);
+  assert.match(app, /aria-label="Contacter le service client sur WhatsApp"/);
+  assert.match(css, /\.whatsapp-float\s*\{[^}]*position:\s*fixed/s);
+  assert.match(css, /@keyframes whatsapp-bob/);
+  assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)/);
+});
+
+test('Le catalogue propose Wave via le prestataire sécurisé, sans flux Wave direct', async () => {
   assert.deepEqual(JEKO_CHECKOUT_METHODS.map((method) => method.id), ['wave', 'orange', 'mtn', 'moov', 'djamo']);
   const catalog = await reqJson('/api/catalog');
   assert.equal(catalog.status, 200);
@@ -748,7 +760,7 @@ test('7. Checkout Jèko : le paiement est associé au Store ID et à la commande
   assert.equal(cat.status, 200);
   assert.equal(cat.data.settings.whatsappNumber, '2250501303343');
   assert.deepEqual(cat.data.paymentMethods.map((method) => method.id), ['wave', 'orange', 'mtn', 'moov', 'djamo']);
-  assert.equal(cat.data.paymentMethods.find((method) => method.id === 'wave')?.label, 'Wave via Jèko');
+  assert.equal(cat.data.paymentMethods.find((method) => method.id === 'wave')?.label, 'Wave');
 
   const smartFrigo = cat.data.products.find((p) => p.id === 'smart-frigo-4-portes-inverter-inox');
   const smartFoutou = cat.data.products.find((p) => p.id === 'smart-broyeur-foutou-stpe-792');
