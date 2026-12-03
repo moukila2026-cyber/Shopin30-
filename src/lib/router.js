@@ -98,7 +98,7 @@ export const CITIES = [
     highlights: [
       'Expédition 2 000 F, colis remis au transporteur le jour même',
       'Retrait en gare UTB ou AVS à Issia',
-      'Paiement Paiement sécurisé Jèko',
+      'Paiement sécurisé en ligne',
       'Suivi du colis par Code QR jusqu’au retrait',
     ],
   },
@@ -184,7 +184,7 @@ export const CITIES = [
       'Expédition 2 000 F',
       'Réfrigérateurs et congélateurs emballés d’origine',
       'Garantie constructeur conservée',
-      'Paiement Paiement sécurisé Jèko',
+      'Paiement sécurisé en ligne',
     ],
   },
   {

@@ -34,19 +34,19 @@ function StarRating({ rating, count }) {
   return (
     <div className="flex items-center gap-1.5 text-xs">
       <span className="font-semibold text-[#0F1111]">{rating.toFixed(1).replace('.', ',')}</span>
-      <div className="flex items-center text-[#FFA41C]" aria-label={`Note ${rating} sur 5`}>
+      <div className="flex items-center text-[#DB9250]" aria-label={`Note ${rating} sur 5`}>
         {[0, 1, 2, 3, 4].map((idx) => (
           <Star
             key={idx}
             className={`w-3.5 h-3.5 ${
               idx < fullStars
-                ? 'fill-[#FFA41C] text-[#FFA41C]'
-                : 'fill-[#FFA41C]/40 text-[#FFA41C]'
+                ? 'fill-[#DB9250] text-[#DB9250]'
+                : 'fill-[#DB9250]/40 text-[#DB9250]'
             }`}
           />
         ))}
       </div>
-      <span className="text-[#007185] hover:text-[#C7511F]">({count})</span>
+      <span className="text-[#1F7055] hover:text-[#A94E35]">({count})</span>
     </div>
   );
 }
@@ -94,7 +94,7 @@ export function ProductCard({
     (product.badge || '').toLowerCase().includes('n°1');
 
   return (
-    <article className="group bg-white border border-[#D5D9D9] rounded-md overflow-hidden flex flex-col hover:shadow-md transition duration-200">
+    <article className="group bg-white border border-[#E6DFD2] rounded-md overflow-hidden flex flex-col hover:shadow-md transition duration-200">
       {/* Zone photo sur fond clair style Amazon */}
       <div className="relative aspect-square bg-white p-1 sm:p-2 flex items-center justify-center overflow-hidden">
         <img
@@ -124,7 +124,7 @@ export function ProductCard({
             className={`absolute top-0 left-0 max-w-[75%] truncate px-1.5 sm:px-2.5 py-0.5 sm:py-1 text-[10px] sm:text-[11px] font-bold tracking-tight rounded-br-md shadow-xs ${
               isTopSeller
                 ? 'bg-[#E67A00] text-white'
-                : 'bg-[#232F3E] text-white'
+                : 'bg-[#41463A] text-white'
             }`}
           >
             {isTopSeller ? `#1 ${product.badge}` : product.badge}
@@ -136,7 +136,7 @@ export function ProductCard({
           type="button"
           onClick={() => onToggleFavorite(product.id)}
           aria-label={isFavorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}
-          className="absolute top-1.5 right-1.5 sm:top-2.5 sm:right-2.5 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/95 hover:bg-white shadow-xs border border-[#EAEDED] flex items-center justify-center transition cursor-pointer"
+          className="absolute top-1.5 right-1.5 sm:top-2.5 sm:right-2.5 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/95 hover:bg-white shadow-xs border border-[#F6F3EC] flex items-center justify-center transition cursor-pointer"
         >
           <Heart
             className={`w-4 h-4 ${
@@ -159,7 +159,7 @@ export function ProductCard({
         <div className="space-y-1">
           <h3
             onClick={() => onOpenDetail(product)}
-            className="text-xs sm:text-sm font-medium text-[#0F1111] hover:text-[#C7511F] leading-snug line-clamp-2 cursor-pointer"
+            className="text-xs sm:text-sm font-medium text-[#0F1111] hover:text-[#A94E35] leading-snug line-clamp-2 cursor-pointer"
           >
             {product.name}
           </h3>
@@ -169,7 +169,7 @@ export function ProductCard({
             <a
               href={`/boutique/${product.vendor.slug}`}
               onClick={(e) => e.stopPropagation()}
-              className="inline-flex items-center gap-1 text-[11px] text-[#007185] hover:text-[#C7511F] hover:underline"
+              className="inline-flex items-center gap-1 text-[11px] text-[#1F7055] hover:text-[#A94E35] hover:underline"
               title={`Voir la boutique ${product.vendor.shopName}`}
             >
               <Store className="w-3 h-3 shrink-0" />
@@ -229,7 +229,7 @@ export function ProductCard({
           ) : null}
         </div>
 
-        {/* Boutons d'action Amazon : Jaune #FFD814 "Ajouter au panier" + Orange #FFA41C "Acheter" */}
+        {/* Boutons d'action Amazon : Jaune #E8BD69 "Ajouter au panier" + Orange #DB9250 "Acheter" */}
         <div className="pt-2 space-y-1.5">
           <button
             type="button"
@@ -237,8 +237,8 @@ export function ProductCard({
             onClick={() => onAddToCart(product, 1)}
             className={`w-full py-2 px-2 sm:px-3 rounded-full text-[11px] sm:text-xs font-medium border shadow-2xs transition cursor-pointer ${
               outOfStock
-                ? 'bg-[#EAEDED] border-[#D5D9D9] text-[#888C8C] cursor-not-allowed'
-                : 'bg-[#FFD814] hover:bg-[#F7CA00] border-[#FCD200] text-[#0F1111]'
+                ? 'bg-[#F6F3EC] border-[#E6DFD2] text-[#888C8C] cursor-not-allowed'
+                : 'bg-[#E8BD69] hover:bg-[#D7A74F] border-[#D5A34A] text-[#0F1111]'
             }`}
           >
             <span className="sm:hidden">
@@ -253,9 +253,9 @@ export function ProductCard({
             <button
               type="button"
               onClick={() => onBuyNow(product)}
-              className="w-full py-1.5 px-3 rounded-full text-xs font-medium bg-[#FFA41C] hover:bg-[#FA8900] border border-[#FF8F00] text-[#0F1111] shadow-2xs transition cursor-pointer"
+              className="w-full py-1.5 px-3 rounded-full text-xs font-medium bg-[#DB9250] hover:bg-[#B85D37] border border-[#FF8F00] text-[#0F1111] shadow-2xs transition cursor-pointer"
             >
-              <span className="sm:hidden">Acheter (Jèko)</span>
+              <span className="sm:hidden">Acheter</span>
               <span className="hidden sm:inline">Acheter maintenant</span>
             </button>
           )}
@@ -314,11 +314,11 @@ export function ProductDetailModal({
       aria-label={product.name}
     >
       <div
-        className="relative bg-white rounded-lg max-w-7xl w-full overflow-hidden shadow-2xl border border-[#D5D9D9] my-auto max-h-[92dvh] overflow-y-auto overscroll-contain"
+        className="relative bg-white rounded-lg max-w-7xl w-full overflow-hidden shadow-2xl border border-[#E6DFD2] my-auto max-h-[92dvh] overflow-y-auto overscroll-contain"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Barre supérieure */}
-        <div className="sticky top-0 z-10 bg-[#F0F2F2] px-5 py-3 border-b border-[#D5D9D9] flex items-center justify-between">
+        <div className="sticky top-0 z-10 bg-[#EEE9DF] px-5 py-3 border-b border-[#E6DFD2] flex items-center justify-between">
           <span className="text-[11px] sm:text-xs text-[#565959] font-medium truncate pr-2 sm:pr-4 min-w-0">
             Pèrôkadô › Catalogue › <strong className="text-[#0F1111]">{product.name}</strong>
           </span>
@@ -326,7 +326,7 @@ export function ProductDetailModal({
             type="button"
             onClick={onClose}
             aria-label="Fermer"
-            className="p-1.5 rounded-full hover:bg-[#D5D9D9] text-[#0F1111] cursor-pointer"
+            className="p-1.5 rounded-full hover:bg-[#E6DFD2] text-[#0F1111] cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -336,7 +336,7 @@ export function ProductDetailModal({
         <div className="p-3.5 sm:p-7 grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start">
           {/* Colonne 1 : Image produit grand format + vignettes galerie éventuelles (5 cols) */}
           <div className="lg:col-span-6 space-y-2.5">
-            <button type="button" onClick={() => setZoomed(!zoomed)} aria-label={zoomed ? 'Réduire la photo' : 'Agrandir la photo'} className="w-full bg-white border border-[#EAEDED] rounded-md p-1 flex items-center justify-center aspect-square overflow-hidden cursor-zoom-in">
+            <button type="button" onClick={() => setZoomed(!zoomed)} aria-label={zoomed ? 'Réduire la photo' : 'Agrandir la photo'} className="w-full bg-white border border-[#F6F3EC] rounded-md p-1 flex items-center justify-center aspect-square overflow-hidden cursor-zoom-in">
               <img
                 src={webpSrcSet(activeImageUrl || product.imageUrl, 800)}
                 srcSet={[
@@ -371,10 +371,10 @@ export function ProductDetailModal({
                           onClick={() => { setActiveImageUrl(imgUrl); setZoomed(false); }}
                           aria-label={`Afficher ${label ? `le coloris ${label}` : `l’image ${idx + 1}`} de ${product.name}`}
                           aria-pressed={(activeImageUrl || product.imageUrl) === imgUrl}
-                          className={`relative w-16 h-16 rounded border p-1 bg-[#F7F8F8] flex items-center justify-center cursor-pointer ${
+                          className={`relative w-16 h-16 rounded border p-1 bg-[#F6F3EC] flex items-center justify-center cursor-pointer ${
                             (activeImageUrl || product.imageUrl) === imgUrl
-                              ? 'border-2 border-[#C7511F] ring-1 ring-[#C7511F]'
-                              : 'border-[#D5D9D9]'
+                              ? 'border-2 border-[#A94E35] ring-1 ring-[#A94E35]'
+                              : 'border-[#E6DFD2]'
                           }`}
                         >
                           <img src={imgUrl} alt="" className="max-w-full max-h-full object-contain" />
@@ -395,7 +395,7 @@ export function ProductDetailModal({
           {/* Colonne 2 : Titre, notes, prix, caractéristiques "À propos de cet article" (4 cols) */}
           <div className="lg:col-span-3 space-y-3">
             {product.badge && (
-              <span className="inline-block bg-[#232F3E] text-white text-[11px] font-bold px-2.5 py-0.5 rounded-xs">
+              <span className="inline-block bg-[#41463A] text-white text-[11px] font-bold px-2.5 py-0.5 rounded-xs">
                 {product.badge}
               </span>
             )}
@@ -405,14 +405,14 @@ export function ProductDetailModal({
 
             {/* Marketplace : boutique partenaire qui vend cet article */}
             {product.vendor?.shopName && (
-              <div className="flex flex-wrap items-center gap-2 px-3 py-2 rounded-md bg-[#FFF8EF] border border-[#FF9900]/40">
-                <Store className="w-4 h-4 text-[#FF9900] shrink-0" />
+              <div className="flex flex-wrap items-center gap-2 px-3 py-2 rounded-md bg-[#FFF8EF] border border-[#C6743B]/40">
+                <Store className="w-4 h-4 text-[#C6743B] shrink-0" />
                 <div className="text-xs min-w-0">
                   <p className="font-bold text-[#0F1111]">
                     Vendu par{' '}
                     <a
                       href={`/boutique/${product.vendor.slug}`}
-                      className="text-[#007185] hover:text-[#C7511F] hover:underline"
+                      className="text-[#1F7055] hover:text-[#A94E35] hover:underline"
                     >
                       {product.vendor.shopName}
                     </a>
@@ -426,7 +426,7 @@ export function ProductDetailModal({
               </div>
             )}
 
-            <div className="pb-2 border-b border-[#EAEDED]">
+            <div className="pb-2 border-b border-[#F6F3EC]">
               {count > 0 ? (
                 <StarRating rating={rating} count={count} />
               ) : (
@@ -436,7 +436,7 @@ export function ProductDetailModal({
               )}
             </div>
 
-            <div className="space-y-1 pb-3 border-b border-[#EAEDED]">
+            <div className="space-y-1 pb-3 border-b border-[#F6F3EC]">
               <div className="flex items-baseline gap-2">
                 {discountPct && (
                   <span className="text-xl font-light text-[#CC0C39]">-{discountPct}%</span>
@@ -452,18 +452,18 @@ export function ProductDetailModal({
                 </p>
               )}
               <p className="text-xs text-[#565959]">
-                Paiement en ligne sécurisé uniquement via <strong className="text-[#009EE3]">Jèko</strong>.
+                Paiement en ligne sécurisé par Mobile Money.
               </p>
             </div>
 
             {/* Icônes garanties style Amazon */}
-            <div className="grid grid-cols-3 gap-2 py-2 border-b border-[#EAEDED] text-center text-[11px] text-[#007185]">
+            <div className="grid grid-cols-3 gap-2 py-2 border-b border-[#F6F3EC] text-center text-[11px] text-[#1F7055]">
               <div className="flex flex-col items-center gap-1">
-                <Truck className="w-5 h-5 text-[#C7511F]" />
+                <Truck className="w-5 h-5 text-[#A94E35]" />
                 <span>Daloa & Villes alentours</span>
               </div>
               <div className="flex flex-col items-center gap-1">
-                <QrCode className="w-5 h-5 text-[#007185]" />
+                <QrCode className="w-5 h-5 text-[#1F7055]" />
                 <span>Suivi direct par Code QR</span>
               </div>
               <div className="flex flex-col items-center gap-1">
@@ -488,7 +488,7 @@ export function ProductDetailModal({
           </div>
 
           {/* Colonne 3 : LA "BUY BOX" ENCADRÉE D'AMAZON (3 cols) */}
-          <div className="lg:col-span-3 border border-[#D5D9D9] rounded-lg p-4 space-y-3 bg-white">
+          <div className="lg:col-span-3 border border-[#E6DFD2] rounded-lg p-4 space-y-3 bg-white">
             <div className="text-lg sm:text-xl font-bold text-[#0F1111]">{formatFcfa(product.price)}</div>
 
             <div className="text-xs text-[#0F1111] space-y-1">
@@ -521,7 +521,7 @@ export function ProductDetailModal({
                 <select
                   value={qty}
                   onChange={(e) => setQty(Number(e.target.value))}
-                  className="w-full px-3 py-1.5 rounded-md bg-[#F0F2F2] border border-[#D5D9D9] text-xs font-semibold text-[#0F1111] focus:outline-none"
+                  className="w-full px-3 py-1.5 rounded-md bg-[#EEE9DF] border border-[#E6DFD2] text-xs font-semibold text-[#0F1111] focus:outline-none"
                 >
                   {Array.from({ length: Math.min(10, product.stock) }, (_, i) => i + 1).map((n) => (
                     <option key={n} value={n}>
@@ -540,7 +540,7 @@ export function ProductDetailModal({
                   onAddToCart(product, qty);
                   onClose();
                 }}
-                className="w-full py-2 px-4 rounded-full bg-[#FFD814] hover:bg-[#F7CA00] border border-[#FCD200] text-xs font-medium text-[#0F1111] shadow-2xs disabled:opacity-50 cursor-pointer"
+                className="w-full py-2 px-4 rounded-full bg-[#E8BD69] hover:bg-[#D7A74F] border border-[#D5A34A] text-xs font-medium text-[#0F1111] shadow-2xs disabled:opacity-50 cursor-pointer"
               >
                 Ajouter au panier
               </button>
@@ -552,22 +552,22 @@ export function ProductDetailModal({
                     onClose();
                     onBuyNow(product, qty);
                   }}
-                  className="w-full py-2 px-4 rounded-full bg-[#FFA41C] hover:bg-[#FA8900] border border-[#FF8F00] text-xs font-medium text-[#0F1111] shadow-2xs cursor-pointer"
+                  className="w-full py-2 px-4 rounded-full bg-[#DB9250] hover:bg-[#B85D37] border border-[#FF8F00] text-xs font-medium text-[#0F1111] shadow-2xs cursor-pointer"
                 >
                   Acheter maintenant
                 </button>
               )}
             </div>
 
-            <div className="pt-2 border-t border-[#EAEDED] text-[11px] text-[#565959] space-y-1">
+            <div className="pt-2 border-t border-[#F6F3EC] text-[11px] text-[#565959] space-y-1">
               <div className="flex justify-between">
                 <span>Expédié par</span>
                 <strong className="text-[#0F1111]">Pèrôkadô Daloa</strong>
               </div>
               <div className="flex justify-between">
                 <span>Paiement</span>
-                <strong className="text-[#009EE3] flex items-center gap-1">
-                  <Lock className="w-3 h-3" /> Jèko
+                <strong className="text-[#347C88] flex items-center gap-1">
+                  <Lock className="w-3 h-3" /> Paiement sécurisé
                 </strong>
               </div>
               <div className="flex justify-between">
@@ -583,7 +583,7 @@ export function ProductDetailModal({
               )}
               target="_blank"
               rel="noopener noreferrer"
-              className="w-full pt-1 inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-[#007185] hover:text-[#C7511F] hover:underline"
+              className="w-full pt-1 inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-[#1F7055] hover:text-[#A94E35] hover:underline"
             >
               <MessageCircle className="w-3.5 h-3.5 text-[#25D366]" />
               <span>Question sur le poids ? Service Client</span>

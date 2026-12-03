@@ -121,7 +121,7 @@ export function buildWhatsappOrderUrl(whatsappNumber, order) {
     `*Créneau :* ${order.deliverySlot}`,
     order.paymentMethod === 'especes-livraison'
       ? `*Paiement :* espèces à la livraison`
-      : `*Paiement :* ${order.paymentProvider === 'jeko' ? 'Jèko' : 'en ligne'} — référence ${order.jekoTransactionId || 'confirmée par le prestataire'}`,
+      : `*Paiement :* ${order.paymentProvider === 'jeko' ? 'Mobile Money' : 'en ligne'} — référence ${order.jekoTransactionId || 'confirmée par le prestataire'}`,
     ``,
     `*Articles :*`,
     ...order.items.map(
@@ -147,7 +147,7 @@ export function buildCustomerWhatsappLink(customerPhone, order) {
   let digits = String(customerPhone || '').replace(/\D/g, '');
   if (digits.length === 10 && /^0[157]/.test(digits)) digits = '225' + digits;
   const statusLabels = {
-    pending: 'reçue (paiement Jèko en cours de vérification)',
+    pending: 'reçue (paiement mobile en cours de vérification)',
     preparing: 'confirmée et en cours de préparation à Daloa',
     shipped: 'expédiée / en cours de livraison vers vous',
     delivered: 'livrée. Merci pour votre confiance',

@@ -35,7 +35,7 @@ import {
 } from '../lib/api.js';
 
 const ORDER_STATUS_LABELS = {
-  pending: { label: 'Paiement Jèko à vérifier (nouvelle)', badge: 'bg-amber-100 text-amber-900' },
+  pending: { label: 'Paiement mobile à vérifier (nouvelle)', badge: 'bg-amber-100 text-amber-900' },
   preparing: { label: 'Paiement validé · Préparation', badge: 'bg-blue-100 text-blue-900' },
   shipped: { label: 'Expédiée / En livraison', badge: 'bg-indigo-100 text-indigo-900' },
   delivered: { label: 'Livrée', badge: 'bg-emerald-100 text-emerald-900' },
@@ -229,7 +229,7 @@ export default function AdminApp() {
 
   /**
    * Validation d'un reversement : l'argent du client est-il reçu via le checkout
-   * Jèko, et le colis du partenaire est-il reçu ? Les deux conditions
+   * Mobile Money, et le colis du partenaire est-il reçu ? Les deux conditions
    * réunies rendent le reversement exigible (prêt à envoyer au vendeur).
    */
   async function handlePayoutCondition(payout, field, value) {
@@ -992,11 +992,11 @@ export default function AdminApp() {
                             <strong>Créneau :</strong> {order.deliverySlot} ·{' '}
                             <strong>Paiement :</strong>{' '}
                             <span className="font-bold text-[#007BB5]">
-                              Jèko · {order.paymentMethod || 'paiement'}
+                              Mobile Money · {order.paymentMethod || 'paiement'}
                             </span>
                             {order.jekoTransactionId && (
                               <span className="ml-1 px-2 py-0.5 rounded-md bg-[#E8F7FE] text-[#053B54] font-bold">
-                                Réf Jèko: {order.jekoTransactionId}
+                                Réf Mobile Money: {order.jekoTransactionId}
                               </span>
                             )}
                           </p>
@@ -1895,7 +1895,7 @@ export default function AdminApp() {
                       )}
                     </h3>
                     <p className="text-xs text-stone-600 mt-1">
-                      Cochez les deux conditions : le paiement client Jèko est reçu par Pèrokadô
+                      Cochez les deux conditions : le paiement client Mobile Money est reçu par Pèrokadô
                       <strong> ET</strong> le colis du partenaire est reçu (dépôt sous 12 heures après la
                       commande). Le reversement devient alors exigible et peut être envoyé au vendeur.
                     </p>
@@ -2097,17 +2097,17 @@ export default function AdminApp() {
               Paramètres de la boutique & Livraison Daloa
             </h2>
 
-            {/* Diagnostic du checkout Jèko & webhook */}
+            {/* Diagnostic du espace de paiement sécurisé & webhook */}
             {overview?.paymentIntegration && (
               <div className="p-4 rounded-2xl bg-[#EBF8FF] border border-[#B3E5FC] space-y-2.5 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="font-extrabold text-[#053B54] text-sm">Checkout Jèko — encaissement des commandes</p>
+                  <p className="font-extrabold text-[#053B54] text-sm">Paiement sécurisé — encaissement des commandes</p>
                   <span className={`px-2.5 py-1 rounded-full font-bold ${overview.paymentIntegration.jekoEnabled ? 'bg-emerald-600 text-white' : 'bg-amber-100 text-amber-900'}`}>
                     {overview.paymentIntegration.jekoEnabled ? 'Activé' : 'En attente de configuration'}
                   </span>
                 </div>
                 <p className="text-stone-700 leading-relaxed">
-                  Le paiement client utilise Jèko uniquement. Configurez les clés API, le Store ID et le secret du webhook dans les variables serveur Vercel; ne les saisissez jamais dans cette page.
+                  Le paiement client passe par un prestataire sécurisé.  Configurez les clés API, le Store ID et le secret du webhook dans les variables serveur Vercel; ne les saisissez jamais dans cette page.
                 </p>
                 <div className="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-xl border border-[#B3E5FC] font-mono text-[11px] break-all">
                   <span>{overview.paymentIntegration.jekoWebhookUrl}</span>
@@ -2115,13 +2115,13 @@ export default function AdminApp() {
                     type="button"
                     onClick={() => {
                       navigator.clipboard?.writeText(overview.paymentIntegration.jekoWebhookUrl);
-                      showToast('URL du webhook Jèko copiée.');
+                      showToast('URL du webhook copiée.');
                     }}
                     className="px-2.5 py-1 rounded-lg bg-[#009EE3] text-white font-sans font-bold shrink-0 cursor-pointer"
                   >Copier</button>
                 </div>
                 <p className="text-[11px] text-stone-600">
-                  Variables requises : <code>JEKO_ENABLED=true</code>, <code>JEKO_API_KEY</code>, <code>JEKO_API_KEY_ID</code>, <code>JEKO_STORE_ID</code> et <code>JEKO_WEBHOOK_SECRET</code>. Vérifiez la disponibilité des moyens de paiement auprès de Jèko avant activation.
+                  Variables requises : clés API du prestataire, identifiant boutique, secret webhook et activation du paiement. Configurez ces éléments uniquement dans les variables serveur Vercel.
                 </p>
               </div>
             )}

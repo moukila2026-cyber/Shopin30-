@@ -70,7 +70,7 @@ export function ProductReviews({ product, initialReviews = [] }) {
     : 0;
 
   return (
-    <section className="mt-6 pt-5 border-t border-[#EAEDED] space-y-4">
+    <section className="mt-6 pt-5 border-t border-[#F6F3EC] space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <h3 className="text-base font-extrabold text-[#0F1111]">Avis clients</h3>
         {reviews.length > 0 ? (
@@ -78,12 +78,12 @@ export function ProductReviews({ product, initialReviews = [] }) {
             <span className="font-bold text-[#0F1111]">
               {average.toFixed(1).replace('.', ',')} / 5
             </span>
-            <span className="flex text-[#FFA41C]">
+            <span className="flex text-[#DB9250]">
               {[0, 1, 2, 3, 4].map((i) => (
                 <Star
                   key={i}
                   className={`w-3.5 h-3.5 ${
-                    i < Math.round(average) ? 'fill-[#FFA41C] text-[#FFA41C]' : 'text-[#FFA41C]/40'
+                    i < Math.round(average) ? 'fill-[#DB9250] text-[#DB9250]' : 'text-[#DB9250]/40'
                   }`}
                 />
               ))}
@@ -100,13 +100,13 @@ export function ProductReviews({ product, initialReviews = [] }) {
       {reviews.length > 0 && (
         <ul className="space-y-3">
           {reviews.slice(0, 5).map((r, idx) => (
-            <li key={`${r.authorName}-${idx}`} className="bg-[#F7F8F8] border border-[#EAEDED] rounded-md p-3">
+            <li key={`${r.authorName}-${idx}`} className="bg-[#F6F3EC] border border-[#F6F3EC] rounded-md p-3">
               <div className="flex items-center gap-2 flex-wrap text-[11px]">
-                <span className="flex text-[#FFA41C]">
+                <span className="flex text-[#DB9250]">
                   {[0, 1, 2, 3, 4].map((i) => (
                     <Star
                       key={i}
-                      className={`w-3 h-3 ${i < r.rating ? 'fill-[#FFA41C] text-[#FFA41C]' : 'text-[#FFA41C]/30'}`}
+                      className={`w-3 h-3 ${i < r.rating ? 'fill-[#DB9250] text-[#DB9250]' : 'text-[#DB9250]/30'}`}
                     />
                   ))}
                 </span>
@@ -124,7 +124,7 @@ export function ProductReviews({ product, initialReviews = [] }) {
         </ul>
       )}
 
-      <form onSubmit={handleSubmit} className="bg-white border border-[#D5D9D9] rounded-md p-3.5 space-y-2.5">
+      <form onSubmit={handleSubmit} className="bg-white border border-[#E6DFD2] rounded-md p-3.5 space-y-2.5">
         <h4 className="text-xs font-bold text-[#0F1111]">Donner mon avis</h4>
         <div className="flex items-center gap-1">
           {[1, 2, 3, 4, 5].map((n) => (
@@ -136,7 +136,7 @@ export function ProductReviews({ product, initialReviews = [] }) {
               className="cursor-pointer p-0.5"
             >
               <Star
-                className={`w-5 h-5 ${n <= rating ? 'fill-[#FFA41C] text-[#FFA41C]' : 'text-[#C7C7C7]'}`}
+                className={`w-5 h-5 ${n <= rating ? 'fill-[#DB9250] text-[#DB9250]' : 'text-[#C7C7C7]'}`}
               />
             </button>
           ))}
@@ -149,21 +149,21 @@ export function ProductReviews({ product, initialReviews = [] }) {
             value={authorName}
             onChange={(e) => setAuthorName(e.target.value)}
             placeholder="Votre nom *"
-            className="w-full px-3 py-2 rounded border border-[#888C8C] text-xs focus:outline-none focus:ring-2 focus:ring-[#FF9900]"
+            className="w-full px-3 py-2 rounded border border-[#888C8C] text-xs focus:outline-none focus:ring-2 focus:ring-[#C6743B]"
           />
           <input
             maxLength={60}
             value={authorCity}
             onChange={(e) => setAuthorCity(e.target.value)}
             placeholder="Ville"
-            className="w-full px-3 py-2 rounded border border-[#888C8C] text-xs focus:outline-none focus:ring-2 focus:ring-[#FF9900]"
+            className="w-full px-3 py-2 rounded border border-[#888C8C] text-xs focus:outline-none focus:ring-2 focus:ring-[#C6743B]"
           />
           <input
             maxLength={40}
             value={orderReference}
             onChange={(e) => setOrderReference(e.target.value.toUpperCase())}
             placeholder="Réf. commande (facultatif)"
-            className="w-full px-3 py-2 rounded border border-[#888C8C] text-xs focus:outline-none focus:ring-2 focus:ring-[#FF9900]"
+            className="w-full px-3 py-2 rounded border border-[#888C8C] text-xs focus:outline-none focus:ring-2 focus:ring-[#C6743B]"
           />
         </div>
         <textarea
@@ -172,7 +172,7 @@ export function ProductReviews({ product, initialReviews = [] }) {
           value={comment}
           onChange={(e) => setComment(e.target.value)}
           placeholder="Qualité, livraison, conformité… dites-nous tout (facultatif)"
-          className="w-full px-3 py-2 rounded border border-[#888C8C] text-xs focus:outline-none focus:ring-2 focus:ring-[#FF9900]"
+          className="w-full px-3 py-2 rounded border border-[#888C8C] text-xs focus:outline-none focus:ring-2 focus:ring-[#C6743B]"
         />
         {status.message && (
           <p
@@ -191,7 +191,7 @@ export function ProductReviews({ product, initialReviews = [] }) {
         <button
           type="submit"
           disabled={submitting}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#FFD814] hover:bg-[#F7CA00] border border-[#FCD200] text-xs font-bold text-[#0F1111] cursor-pointer disabled:opacity-60"
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#E8BD69] hover:bg-[#D7A74F] border border-[#D5A34A] text-xs font-bold text-[#0F1111] cursor-pointer disabled:opacity-60"
         >
           <Send className="w-3.5 h-3.5" />
           {submitting ? 'Envoi…' : 'Envoyer mon avis'}

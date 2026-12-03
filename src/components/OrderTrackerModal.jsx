@@ -22,8 +22,8 @@ const STATUS_META = {
     step: 1,
   },
   preparing: {
-    label: 'Paiement mobile money validé — Colis en préparation à Daloa',
-    color: 'bg-[#EDFDFF] text-[#007185] border-[#99E6F2]',
+    label: 'Paiement mobile validé — Colis en préparation à Daloa',
+    color: 'bg-[#EDFDFF] text-[#1F7055] border-[#99E6F2]',
     step: 2,
   },
   shipped: {
@@ -117,7 +117,7 @@ export function OrderTrackerModal({ open, onClose, initialTrack, whatsappNumber 
     QRCode.toDataURL(url, {
       width: 220,
       margin: 2,
-      color: { dark: '#131921', light: '#FFFFFF' },
+      color: { dark: '#252820', light: '#FFFFFF' },
     })
       .then(setQrDataUrl)
       .catch(() => setQrDataUrl(''));
@@ -142,19 +142,19 @@ export function OrderTrackerModal({ open, onClose, initialTrack, whatsappNumber 
       aria-label="Suivi de marchandise en direct"
     >
       <div
-        className="bg-white rounded-lg max-w-lg w-full overflow-hidden shadow-2xl border border-[#D5D9D9] max-h-[92dvh] flex flex-col"
+        className="bg-white rounded-lg max-w-lg w-full overflow-hidden shadow-2xl border border-[#E6DFD2] max-h-[92dvh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Barre supérieure style Amazon */}
-        <div className="bg-[#232F3E] text-white px-5 py-3.5 flex items-center justify-between">
+        <div className="bg-[#41463A] text-white px-5 py-3.5 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <QrCode className="w-5 h-5 text-[#FF9900]" />
+            <QrCode className="w-5 h-5 text-[#C6743B]" />
             <h2 className="text-base font-bold">Suivi de marchandise en direct</h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1 rounded hover:bg-[#37475A] text-white cursor-pointer"
+            className="p-1 rounded hover:bg-[#59614C] text-white cursor-pointer"
             aria-label="Fermer"
           >
             <X className="w-5 h-5" />
@@ -180,7 +180,7 @@ export function OrderTrackerModal({ open, onClose, initialTrack, whatsappNumber 
                   value={reference}
                   onChange={(e) => setReference(e.target.value.toUpperCase())}
                   placeholder="PKD-XXXXXX"
-                  className="w-full px-3 py-2 rounded border border-[#888C8C] text-sm uppercase font-bold focus:outline-none focus:ring-2 focus:ring-[#007185]"
+                  className="w-full px-3 py-2 rounded border border-[#888C8C] text-sm uppercase font-bold focus:outline-none focus:ring-2 focus:ring-[#1F7055]"
                 />
               </div>
               <div>
@@ -193,7 +193,7 @@ export function OrderTrackerModal({ open, onClose, initialTrack, whatsappNumber 
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="07 00 00 00 00"
-                  className="w-full px-3 py-2 rounded border border-[#888C8C] text-sm focus:outline-none focus:ring-2 focus:ring-[#007185]"
+                  className="w-full px-3 py-2 rounded border border-[#888C8C] text-sm focus:outline-none focus:ring-2 focus:ring-[#1F7055]"
                 />
               </div>
             </div>
@@ -201,7 +201,7 @@ export function OrderTrackerModal({ open, onClose, initialTrack, whatsappNumber 
             <button
               type="submit"
               disabled={loading}
-              className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-5 rounded-full bg-[#FFD814] hover:bg-[#F7CA00] border border-[#FCD200] text-[#0F1111] font-bold text-xs sm:text-sm shadow-2xs transition cursor-pointer"
+              className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-5 rounded-full bg-[#E8BD69] hover:bg-[#D7A74F] border border-[#D5A34A] text-[#0F1111] font-bold text-xs sm:text-sm shadow-2xs transition cursor-pointer"
             >
               <Search className="w-4 h-4" />
               <span>{loading ? 'Recherche en cours…' : 'Suivre mon colis en direct'}</span>
@@ -215,7 +215,7 @@ export function OrderTrackerModal({ open, onClose, initialTrack, whatsappNumber 
           )}
 
           {order && meta && (
-            <div className="pt-4 border-t border-[#EAEDED] space-y-4">
+            <div className="pt-4 border-t border-[#F6F3EC] space-y-4">
               {/* Bandeau temps réel */}
               <div className="flex items-center justify-between text-[11px] text-[#565959]">
                 <span className="inline-flex items-center gap-1.5 font-bold text-[#007600]">
@@ -231,7 +231,7 @@ export function OrderTrackerModal({ open, onClose, initialTrack, whatsappNumber 
                       tok: activeToken || order.trackingToken,
                     })
                   }
-                  className="inline-flex items-center gap-1 text-[#007185] hover:text-[#C7511F] font-semibold hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1 text-[#1F7055] hover:text-[#A94E35] font-semibold hover:underline cursor-pointer"
                 >
                   <RefreshCw className={`w-3 h-3 ${loading ? 'animate-spin' : ''}`} />
                   <span>
@@ -256,13 +256,13 @@ export function OrderTrackerModal({ open, onClose, initialTrack, whatsappNumber 
                 <span>{meta.label}</span>
               </div>
 
-              {/* Si le client n'a pas encore finalisé son paiement dans Jèko, lui permettre d'ouvrir Jèko en 1 clic */}
+              {/* Si le client n'a pas encore finalisé son paiement dans Mobile Money, lui permettre d'ouvrir Mobile Money en 1 clic */}
               {order.status === 'pending' && order.jekoRedirectUrl && (
                 <a
                   href={order.jekoRedirectUrl}
                   className="w-full py-2.5 px-4 rounded-full bg-[#2855A6] hover:bg-[#1F4387] text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-2xs"
                 >
-                  <span>Finaliser mon paiement dans l’application Jèko ({formatFcfa(order.total)})</span>
+                  <span>Finaliser mon paiement ({formatFcfa(order.total)})</span>
                 </a>
               )}
 
@@ -275,7 +275,7 @@ export function OrderTrackerModal({ open, onClose, initialTrack, whatsappNumber 
                       <div
                         key={lbl}
                         className={`py-1.5 px-1 rounded ${
-                          done ? 'bg-[#007185] text-white' : 'bg-[#EAEDED] text-[#6F7373]'
+                          done ? 'bg-[#1F7055] text-white' : 'bg-[#F6F3EC] text-[#6F7373]'
                         }`}
                       >
                         {lbl}
@@ -285,7 +285,7 @@ export function OrderTrackerModal({ open, onClose, initialTrack, whatsappNumber 
                 </div>
               )}
 
-              <div className="bg-[#F7FAFA] rounded p-4 border border-[#D5D9D9] text-xs space-y-1.5">
+              <div className="bg-[#F8F5EE] rounded p-4 border border-[#E6DFD2] text-xs space-y-1.5">
                 <div className="flex items-start justify-between gap-3">
                   <div className="space-y-1">
                     <p>
@@ -313,12 +313,12 @@ export function OrderTrackerModal({ open, onClose, initialTrack, whatsappNumber 
                       <img
                         src={qrDataUrl}
                         alt={`QR ${order.reference}`}
-                        className="w-20 h-20 rounded bg-white p-1 border border-[#D5D9D9]"
+                        className="w-20 h-20 rounded bg-white p-1 border border-[#E6DFD2]"
                       />
                       <a
                         href={qrDataUrl}
                         download={`Perokado-${order.reference}-QR.png`}
-                        className="mt-1 inline-flex items-center gap-1 text-[10px] font-bold text-[#007185] hover:underline"
+                        className="mt-1 inline-flex items-center gap-1 text-[10px] font-bold text-[#1F7055] hover:underline"
                       >
                         <Download className="w-3 h-3" />
                         <span>QR</span>
@@ -327,7 +327,7 @@ export function OrderTrackerModal({ open, onClose, initialTrack, whatsappNumber 
                   )}
                 </div>
 
-                <div className="pt-2 mt-2 border-t border-[#D5D9D9] space-y-1">
+                <div className="pt-2 mt-2 border-t border-[#E6DFD2] space-y-1">
                   {order.items.map((it, idx) => (
                     <div key={idx} className="flex justify-between">
                       <span>
@@ -340,7 +340,7 @@ export function OrderTrackerModal({ open, onClose, initialTrack, whatsappNumber 
                     <span>Livraison / Expédition</span>
                     <span>{formatFcfa(order.deliveryFee)}</span>
                   </div>
-                  <div className="flex justify-between pt-1.5 border-t border-[#D5D9D9] font-extrabold text-sm text-[#B12704]">
+                  <div className="flex justify-between pt-1.5 border-t border-[#E6DFD2] font-extrabold text-sm text-[#B12704]">
                     <span>Total de la commande</span>
                     <span>{formatFcfa(order.total)}</span>
                   </div>
@@ -355,7 +355,7 @@ export function OrderTrackerModal({ open, onClose, initialTrack, whatsappNumber 
                   )}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 text-xs font-bold text-[#007185] hover:text-[#C7511F] hover:underline"
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-[#1F7055] hover:text-[#A94E35] hover:underline"
                 >
                   <MessageCircle className="w-4 h-4 text-[#25D366]" />
                   <span>Contacter le service client au sujet de ce colis</span>
