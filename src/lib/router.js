@@ -98,7 +98,7 @@ export const CITIES = [
     highlights: [
       'Expédition 2 000 F, colis remis au transporteur le jour même',
       'Retrait en gare UTB ou AVS à Issia',
-      'Paiement Wave Côte d’Ivoire uniquement',
+      'Paiement Paiement sécurisé Jèko',
       'Suivi du colis par Code QR jusqu’au retrait',
     ],
   },
@@ -184,7 +184,7 @@ export const CITIES = [
       'Expédition 2 000 F',
       'Réfrigérateurs et congélateurs emballés d’origine',
       'Garantie constructeur conservée',
-      'Paiement Wave Côte d’Ivoire uniquement',
+      'Paiement Paiement sécurisé Jèko',
     ],
   },
   {

@@ -12,11 +12,10 @@ import { ZodError } from 'zod';
 import {
   CATEGORIES,
   DELIVERY_SLOTS,
-  PAYMENT_METHODS,
+  JEKO_CHECKOUT_METHODS,
   BRAND,
   getPaymentMethod,
   isValidIvorianPhone,
-  isValidWaveTransactionReference,
 } from '../shared/catalog.js';
 import { BusinessError, DatabaseUnavailableError } from './store.js';
 import {
@@ -63,13 +62,13 @@ import {
 } from './validation.js';
 import { verifyGoogleIdToken } from './google-auth.js';
 import {
-  createWaveCheckoutSession,
+  createJekoPaymentRequest,
   dispatchOrderAlert,
-  fetchWaveCheckoutStatus,
+  fetchJekoPaymentRequest,
   getPaymentIntegrationStatus,
-  isInstantCheckoutEnabled,
-  isWaveAutoCheckoutEnabled,
-  verifyWaveWebhookSignature,
+  isJekoCheckoutEnabled,
+  JEKO_PAYMENT_METHODS,
+  verifyJekoWebhookSignature,
 } from './automation.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -248,41 +247,47 @@ export function createApp({
 
   app.use('/api', generalApiLimiter);
 
-  // ---------------------------------------------------------------------------
-  // WEBHOOK OFFICIEL WAVE BUSINESS CHECKOUT (100% SANS INTERVENTION HUMAINE)
-  // Placé AVANT enforceSameOrigin et express.json() pour vérifier la signature HMAC sur le Buffer brut
-  // ---------------------------------------------------------------------------
   app.post(
-    '/api/webhooks/wave',
+    '/api/webhooks/jeko',
     express.raw({ type: 'application/json', limit: '128kb' }),
     async (req, res) => {
-      const sigHeader = req.headers['wave-signature'];
-      if (!verifyWaveWebhookSignature(req.body, sigHeader)) {
-        return res.status(401).json({ error: 'Signature Webhook Wave invalide.' });
+      if (!isJekoCheckoutEnabled() || !verifyJekoWebhookSignature(req.body, req.headers['jeko-signature'])) {
+        return res.status(401).json({ error: 'Signature Webhook Jèko invalide.' });
+      }
+      if (String(req.headers['jeko-event'] || '') !== 'TRANSACTION_COMPLETED') {
+        return res.json({ received: true, ignored: true });
       }
       try {
         const event = JSON.parse(req.body.toString('utf8'));
-        if (event?.type === 'checkout.session.completed' && event?.data) {
-          const data = event.data;
-          const clientRef = data.client_reference || '';
-          const sessionId = data.id || '';
-          const waveTxId = data.transaction_id || data.id || '';
-          const senderMobile = data.sender_mobile || '';
-          if (clientRef || sessionId) {
-            const { order: confirmedOrder, newlyConfirmed } = await store.confirmWaveWebhookPayment({
-              reference: clientRef,
-              sessionId,
-              waveTransactionId: waveTxId,
-              waveSenderPhone: senderMobile,
-            });
-            if (confirmedOrder && newlyConfirmed) {
-              await dispatchOrderAlert(confirmedOrder, 'payment.confirmed');
-            }
-          }
+        const transactionDetails = event?.transactionDetails || {};
+        if (
+          event?.transactionType !== 'payment' ||
+          event?.status !== 'success' ||
+          event?.storeId !== String(process.env.JEKO_STORE_ID || '').trim() ||
+          String(event?.amount?.currency || '').toUpperCase() !== 'XOF' ||
+          !JEKO_PAYMENT_METHODS.includes(String(event?.paymentMethod || '').toLowerCase())
+        ) {
+          return res.json({ received: true, ignored: true });
         }
-        return res.json({ received: true });
+        const orderReference = String(transactionDetails.reference || '').trim();
+        const requestId = String(transactionDetails.id || '').trim();
+        const transactionId = String(event.id || '').trim();
+        if (!orderReference || !requestId || !transactionId) {
+          return res.status(400).json({ error: 'Données de transaction Jèko incomplètes.' });
+        }
+        const { order, newlyConfirmed } = await store.confirmJekoPayment({
+          reference: orderReference,
+          paymentRequestId: requestId,
+          transactionId,
+          amount: event.amount.amount,
+          currency: event.amount.currency,
+          paymentMethod: event.paymentMethod,
+        });
+        if (!order) return res.json({ received: true, ignored: true });
+        if (newlyConfirmed) dispatchOrderAlert(order, 'payment.confirmed').catch(() => {});
+        return res.json({ received: true, newlyConfirmed });
       } catch {
-        return res.status(400).json({ error: 'Payload Webhook Wave invalide.' });
+        return res.status(400).json({ error: 'Payload Webhook Jèko invalide.' });
       }
     }
   );
@@ -570,14 +575,22 @@ export function createApp({
       // explicite (cache.put dans API_CACHE, indépendant de cet en-tête).
       res.setHeader('Cache-Control', 'no-store, max-age=0');
 
+      const publicBrand = { ...BRAND };
+      delete publicBrand.defaultWavePhone;
+      delete publicBrand.defaultWavePaymentUrl;
+      const publicSettings = { ...settings };
+      delete publicSettings.wavePhone;
+      delete publicSettings.wavePaymentUrl;
+
       res.json({
-        brand: BRAND,
+        brand: publicBrand,
         categories: CATEGORIES,
         deliverySlots: DELIVERY_SLOTS,
-        paymentMethods: PAYMENT_METHODS,
+        paymentMethods: isJekoCheckoutEnabled() ? JEKO_CHECKOUT_METHODS : [],
         settings: {
-          ...settings,
-          waveAutoCheckout: isInstantCheckoutEnabled(),
+          ...publicSettings,
+          checkoutProvider: 'jeko',
+          jekoCheckoutEnabled: isJekoCheckoutEnabled(),
         },
         products: enrichedProducts,
         reviews: reviews.slice(0, 300),
@@ -692,25 +705,16 @@ export function createApp({
 
   app.post('/api/orders', checkoutLimiter, async (req, res, next) => {
     try {
+      if (!isJekoCheckoutEnabled()) {
+        throw new BusinessError(
+          'Le paiement Jèko n’est pas encore activé. Aucune commande n’a été enregistrée; réessayez plus tard.',
+          503,
+          'JEKO_CHECKOUT_NOT_CONFIGURED'
+        );
+      }
       const payload = PlaceOrderSchema.parse(req.body);
-      const waveApiActive = isWaveAutoCheckoutEnabled();
-      const method = getPaymentMethod(payload.paymentMethod);
-      // En mode direct, la référence Wave doit être vérifiée avant expédition.
-      if (!waveApiActive) {
-        if (!isValidIvorianPhone(payload.waveSenderPhone)) {
-          throw new BusinessError(
-            `Veuillez indiquer un numéro mobile ivoirien valide pour le paiement ${method.shortLabel} (10 chiffres, préfixe 01, 05 ou 07).`,
-            400,
-            'PAYMENT_PHONE_REQUIRED'
-          );
-        }
-        if (!isValidWaveTransactionReference(payload.waveTransactionRef)) {
-          throw new BusinessError(
-            `Veuillez saisir une référence Wave valide (6 à 80 lettres/chiffres, sans espaces) après votre paiement ${method.shortLabel}.`,
-            400,
-            'PAYMENT_REF_REQUIRED'
-          );
-        }
+      if (!JEKO_PAYMENT_METHODS.includes(payload.paymentMethod)) {
+        throw new BusinessError('Choisissez une méthode de paiement proposée par Jèko.', 400, 'JEKO_PAYMENT_METHOD_UNSUPPORTED');
       }
 
       const customerSession = verifyCustomerSessionToken(parseCookies(req.headers.cookie).pkd_customer);
@@ -720,30 +724,44 @@ export function createApp({
       ]);
 
       let checkoutUrl = null;
+      const proto = isSecureRequest(req, production) ? 'https' : 'http';
+      const reqHost = String(req.headers['x-forwarded-host'] || req.headers.host || 'localhost:3000')
+        .split(',')[0]
+        .trim();
+      const origin = (process.env.PUBLIC_ORIGIN || `${proto}://${reqHost}`).replace(/\/+$/, '');
 
-      if (waveApiActive && !result.duplicate) {
-        const proto = isSecureRequest(req, production) ? 'https' : 'http';
-        const reqHost = String(req.headers['x-forwarded-host'] || req.headers.host || 'localhost:3000')
-          .split(',')[0]
-          .trim();
-        const origin = (process.env.PUBLIC_ORIGIN || `${proto}://${reqHost}`).replace(/\/+$/, '');
-
-        const session = await createWaveCheckoutSession({
-          amount: result.order.total,
-          reference: result.order.reference,
-          trackingToken: result.order.trackingToken,
-          origin,
-        });
-        checkoutUrl = session?.launchUrl || null;
-        if (checkoutUrl) {
-          const updatedOrder = await store.attachWaveSession(result.order.reference, {
-            sessionId: session.sessionId,
-            checkoutUrl,
+      {
+        if (result.duplicate && result.order?.jekoRedirectUrl) {
+          checkoutUrl = result.order.jekoRedirectUrl;
+        } else {
+          let jekoRequest;
+          try {
+            jekoRequest = await createJekoPaymentRequest({
+              amount: result.order.total,
+              reference: result.order.reference,
+              trackingToken: result.order.trackingToken,
+              paymentMethod: payload.paymentMethod,
+              origin,
+            });
+          } catch (error) {
+            console.error('[Jèko] Impossible de créer la demande de paiement:', String(error?.message || error).slice(0, 180));
+            throw new BusinessError(
+              'Impossible de préparer le paiement Jèko pour le moment. Votre commande n’est pas confirmée; réessayez sans effectuer un nouveau paiement.',
+              502,
+              'JEKO_PAYMENT_REQUEST_FAILED'
+            );
+          }
+          if (jekoRequest.status !== 'pending') {
+            throw new BusinessError('Jèko n’a pas créé une demande de paiement en attente. Réessayez ou contactez le service client.', 502, 'JEKO_PAYMENT_REQUEST_INVALID');
+          }
+          checkoutUrl = jekoRequest.redirectUrl;
+          const updatedOrder = await store.attachJekoPaymentRequest(result.order.reference, {
+            paymentRequestId: jekoRequest.paymentRequestId,
+            redirectUrl: checkoutUrl,
           });
-          if (updatedOrder) result.order = updatedOrder;
+          if (!updatedOrder) throw new BusinessError('La demande Jèko est créée mais la commande n’a pas pu être mise à jour. Contactez le service client avant de réessayer.', 503, 'JEKO_ORDER_ATTACH_FAILED');
+          result.order = updatedOrder;
         }
-      } else if (result.duplicate && result.order?.waveCheckoutUrl) {
-        checkoutUrl = result.order.waveCheckoutUrl;
       }
 
       if (!result.duplicate) {
@@ -754,9 +772,10 @@ export function createApp({
         order: result.order,
         duplicate: result.duplicate,
         whatsappNumber: settings.whatsappNumber,
-        paymentProvider: method.id,
+        paymentProvider: 'jeko',
+        paymentMethod: payload.paymentMethod,
         checkoutUrl,
-        waveCheckoutUrl: checkoutUrl,
+        jekoCheckoutUrl: checkoutUrl,
       });
     } catch (err) {
       next(err);
@@ -774,27 +793,37 @@ export function createApp({
         });
       }
 
-      // Filet de sécurité temps réel Wave Business : si la commande est encore 'pending' et possède un
-      // waveSessionId, vérifier directement `GET /v1/checkout/sessions/:id` auprès de Wave !
-      if (order.status === 'pending' && order.waveSessionId && isWaveAutoCheckoutEnabled()) {
-        const liveStatus = await fetchWaveCheckoutStatus(order.waveSessionId).catch(() => null);
+      // Réconciliation Jèko en complément du webhook (dont les retries sont courts).
+      if (
+        order.status === 'pending' &&
+        order.jekoPaymentRequestId &&
+        isJekoCheckoutEnabled() &&
+        await store.claimJekoReconciliation(order.reference)
+      ) {
+        const livePayment = await fetchJekoPaymentRequest(order.jekoPaymentRequestId).catch(() => null);
+        const transaction = livePayment?.transaction;
         if (
-          liveStatus &&
-          (liveStatus.paymentStatus === 'succeeded' || liveStatus.checkoutStatus === 'complete')
+          livePayment?.status === 'success' &&
+          transaction?.status === 'success' &&
+          transaction?.id &&
+          livePayment?.reference === order.reference &&
+          livePayment?.storeId === String(process.env.JEKO_STORE_ID || '').trim()
         ) {
-          const { order: fullConfirmed, newlyConfirmed } = await store.confirmWaveWebhookPayment({
-            reference: order.reference,
-            sessionId: order.waveSessionId,
-            waveTransactionId: liveStatus.transactionId || order.waveSessionId,
-            actor: 'wave-live-verify',
+          const { order: fullConfirmed, newlyConfirmed } = await store.confirmJekoPayment({
+            reference: livePayment.reference,
+            paymentRequestId: livePayment.id,
+            transactionId: transaction.id,
+            amount: transaction.amount?.amount,
+            currency: transaction.amount?.currency,
+            paymentMethod: livePayment.paymentMethod,
+            actor: 'jeko-live-reconcile',
           });
-          if (fullConfirmed && newlyConfirmed) {
-            dispatchOrderAlert(fullConfirmed, 'payment.confirmed').catch(() => {});
-          }
+          if (fullConfirmed && newlyConfirmed) dispatchOrderAlert(fullConfirmed, 'payment.confirmed').catch(() => {});
           const refreshed = await store.trackOrder({ reference, phone, token });
           if (refreshed) order = refreshed;
         }
       }
+
 
       res.json({ order });
     } catch (err) {
@@ -1497,8 +1526,8 @@ export function createApp({
   });
 
   // Validation d'un reversement : l'administration consigne les deux conditions
-  // (argent du client reçu sur le compte Wave Pèrokadô, colis du partenaire
-  // reçu). Quand les deux sont réunies, le reversement passe en « due » et peut
+  // (paiement client Jèko reçu par Pèrokadô, colis du partenaire reçu). Quand
+  // les deux sont réunies, le reversement passe en « due » et peut
   // être envoyé sur le numéro Wave du commerçant. Réservé à l'administration :
   // rien de tout cela n'apparaît sur les pages du site marchand.
   app.patch('/api/admin/payouts/:id/conditions', requireAuth('admin'), async (req, res, next) => {

@@ -14,7 +14,6 @@ import {
   ArrowLeft,
   QrCode,
   Download,
-  ExternalLink,
   Info,
   Lock,
   LocateFixed,
@@ -24,12 +23,10 @@ import {
   formatFcfa,
   DELIVERY_SLOTS,
   BRAND,
-  PAYMENT_METHODS,
   getPaymentMethod,
   computeZoneDeliveryFee,
   inferHeavyShipping,
   isValidIvorianPhone,
-  isValidWaveTransactionReference,
 } from '../../shared/catalog.js';
 import {
   apiFetch,
@@ -67,6 +64,9 @@ export function CartDrawer({
   const [promoLoading, setPromoLoading] = React.useState(false);
 
   const zones = settings?.deliveryZones || [];
+  const availablePaymentMethods = Array.isArray(settings?.paymentMethods) ? settings.paymentMethods : [];
+  const automaticJekoCheckout = settings?.checkoutProvider === 'jeko' && settings?.jekoCheckoutEnabled === true;
+  const automaticPaymentCheckout = automaticJekoCheckout;
   const [customerName, setCustomerName] = React.useState('');
   const [customerPhone, setCustomerPhone] = React.useState('');
   const [cityZoneId, setCityZoneId] = React.useState(
@@ -79,11 +79,7 @@ export function CartDrawer({
   const [locationError, setLocationError] = React.useState('');
   const [deliverySlot, setDeliverySlot] = React.useState(DELIVERY_SLOTS[0].id);
 
-  // Wave Côte d’Ivoire uniquement
-  const [paymentMethodId, setPaymentMethodId] = React.useState('wave');
-  const [waveSenderPhone, setWaveSenderPhone] = React.useState('');
-  const [useDifferentWavePhone, setUseDifferentWavePhone] = React.useState(false);
-  const [waveTransactionRef, setWaveTransactionRef] = React.useState('');
+  const [paymentMethodId, setPaymentMethodId] = React.useState('orange');
   const [customerNote, setCustomerNote] = React.useState('');
 
   const [requestId, setRequestId] = React.useState(() => makeRequestId());
@@ -92,7 +88,6 @@ export function CartDrawer({
   const [confirmedData, setConfirmedData] = React.useState(null);
   const [qrDataUrl, setQrDataUrl] = React.useState('');
   const [copiedRef, setCopiedRef] = React.useState(false);
-  const [copiedWave, setCopiedWave] = React.useState(false);
 
   // Synchroniser avec la zone choisie dans le Header Amazon
   React.useEffect(() => {
@@ -201,7 +196,6 @@ export function CartDrawer({
     zones[0] || { id: 'daloa-commune', fee: 1000, shortName: 'Daloa Commune' };
   const deliveryFee = computeZoneDeliveryFee(selectedZone, { hasHeavyItem, neighborhood });
   const grandTotal = netSubtotal + deliveryFee;
-  const automaticWaveCheckout = settings?.waveAutoCheckout === true;
   const hasValidDeliveryLocation = neighborhood.trim().length >= 2 || (
     Number.isFinite(customerLocation?.latitude) && Number.isFinite(customerLocation?.longitude)
   );
@@ -212,16 +206,12 @@ export function CartDrawer({
   if (!zones.some((zone) => zone.id === cityZoneId)) orderBlockers.push('une zone de livraison');
   if (!hasValidDeliveryLocation) orderBlockers.push('un quartier ou une position GPS');
   if (!DELIVERY_SLOTS.some((slot) => slot.id === deliverySlot)) orderBlockers.push('un créneau de livraison');
-  if (!PAYMENT_METHODS.some((method) => method.id === paymentMethodId)) orderBlockers.push('un moyen de paiement');
-  if (useDifferentWavePhone && !isValidIvorianPhone(waveSenderPhone)) {
-    orderBlockers.push('un numéro Wave émetteur valide');
-  }
-  if (!automaticWaveCheckout && !isValidWaveTransactionReference(waveTransactionRef)) {
-    orderBlockers.push('une référence de transaction Wave valide');
+  if (!availablePaymentMethods.some((method) => method.id === paymentMethodId)) orderBlockers.push('un moyen de paiement disponible');
+  if (settings?.checkoutProvider === 'jeko' && !automaticJekoCheckout) {
+    orderBlockers.push('la configuration Jèko du magasin');
   }
   const canSubmitOrder = !submitting && orderBlockers.length === 0;
 
-  const waveMerchantNumber = BRAND.defaultWavePhone;
   const shippingDisclaimer = settings?.shippingDisclaimer || BRAND.shippingDisclaimer;
 
   async function handleApplyPromo(e) {
@@ -280,10 +270,6 @@ export function CartDrawer({
       setSubmitError('Utilisez « Partager ma position » ou indiquez votre quartier / gare.');
       return;
     }
-    if (useDifferentWavePhone && !isValidIvorianPhone(waveSenderPhone)) {
-      setSubmitError('Le numéro Wave émetteur doit être un mobile ivoirien valide à 10 chiffres (01, 05 ou 07).');
-      return;
-    }
     setSubmitting(true);
     setSubmitError('');
     try {
@@ -300,8 +286,6 @@ export function CartDrawer({
           longitude: customerLocation?.longitude,
           deliverySlot,
           paymentMethod: paymentMethodId,
-          waveSenderPhone: useDifferentWavePhone ? waveSenderPhone.trim() : customerPhone.trim(),
-          waveTransactionRef: waveTransactionRef.trim(),
           customerNote,
           promoCode: appliedPromo?.code || '',
           items: detailedItems.map((i) => ({
@@ -313,12 +297,11 @@ export function CartDrawer({
       onClearCart();
       setAppliedPromo(null);
       setPromoInput('');
-      setWaveTransactionRef('');
       setRequestId(makeRequestId());
       if (onOrderSuccess) onOrderSuccess();
 
-      // Si l'API Wave Business Checkout est active, ouvrir automatiquement l'application Wave !
-      const redirectUrl = res.waveCheckoutUrl || res.checkoutUrl;
+      // Le paiement client passe exclusivement par la page sécurisée Jèko.
+      const redirectUrl = res.jekoCheckoutUrl || res.checkoutUrl;
       if (redirectUrl && typeof window !== 'undefined') {
         window.location.href = redirectUrl;
         return;
@@ -338,11 +321,6 @@ export function CartDrawer({
     setTimeout(() => setCopiedRef(false), 2000);
   }
 
-  function copyWaveNumber() {
-    navigator.clipboard?.writeText(waveMerchantNumber.replace(/\s+/g, ''));
-    setCopiedWave(true);
-    setTimeout(() => setCopiedWave(false), 2000);
-  }
 
   return (
     <div
@@ -374,12 +352,12 @@ export function CartDrawer({
             <h2 className="text-sm sm:text-lg font-bold truncate leading-tight">
               <span className="sm:hidden">
                 {step === 'cart' && 'Panier'}
-                {step === 'checkout' && 'Commande Wave'}
+                {step === 'checkout' && 'Commande Jèko'}
                 {step === 'confirmed' && 'Commande confirmée'}
               </span>
               <span className="hidden sm:inline">
                 {step === 'cart' && 'Panier Pèrôkadô'}
-                {step === 'checkout' && 'Passer la commande (Wave)'}
+                {step === 'checkout' && 'Passer la commande (Jèko)'}
                 {step === 'confirmed' && 'Confirmation & Code QR de suivi'}
               </span>
             </h2>
@@ -596,7 +574,6 @@ export function CartDrawer({
                 <button
                   type="button"
                   onClick={() => {
-                    if (!waveSenderPhone && customerPhone) setWaveSenderPhone(customerPhone);
                     setStep('checkout');
                   }}
                   className="w-full py-2.5 px-5 rounded-full bg-[#FFD814] hover:bg-[#F7CA00] border border-[#FCD200] text-[#0F1111] font-bold text-sm shadow-2xs transition cursor-pointer"
@@ -608,7 +585,7 @@ export function CartDrawer({
           </>
         )}
 
-        {/* ÉTAPE 2 : LIVRAISON & PAIEMENT EN LIGNE WAVE UNIQUEMENT */}
+        {/* ÉTAPE 2 : LIVRAISON & PAIEMENT EN LIGNE JÈKO */}
         {step === 'checkout' && (
           <form onSubmit={handleSubmitOrder} className="flex-1 min-h-0 flex flex-col overflow-hidden">
             <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3.5 sm:p-4 space-y-3.5">
@@ -661,7 +638,6 @@ export function CartDrawer({
                       value={customerPhone}
                       onChange={(e) => {
                         setCustomerPhone(e.target.value);
-                        if (!waveSenderPhone) setWaveSenderPhone(e.target.value);
                       }}
                       placeholder="07 00 00 00 00"
                       aria-invalid={customerPhone.length > 0 && !isValidIvorianPhone(customerPhone)}
@@ -790,7 +766,7 @@ export function CartDrawer({
                 </div>
               </div>
 
-              {/* Bloc 2 : paiement Wave Côte d’Ivoire */}
+              {/* Bloc 2 : paiement sécurisé Jèko */}
               <div className="bg-white rounded-md border-2 border-[#009EE3] p-4 space-y-3">
                 <div className="flex items-center justify-between border-b border-[#EAEDED] pb-2">
                   <h3 className="text-sm font-bold text-[#0F1111] flex items-center gap-2">
@@ -802,150 +778,48 @@ export function CartDrawer({
                   <Lock className="w-4 h-4 text-[#009EE3]" />
                 </div>
 
-                {/* Sélecteur de moyen de paiement */}
-                <div className="space-y-2">
-                  {PAYMENT_METHODS.map((method) => {
-                    const selected = paymentMethodId === method.id;
-                    return (
-                      <label
-                        key={method.id}
-                        className={`flex items-start gap-2.5 p-2.5 rounded-md border text-xs cursor-pointer transition ${
-                          selected
-                            ? 'border-[#009EE3] bg-[#EBF8FF] ring-1 ring-[#009EE3]'
-                            : 'border-[#D5D9D9] hover:border-[#888C8C]'
-                        }`}
-                      >
-                        <input
-                          type="radio"
-                          name="pkd-payment-method"
-                          value={method.id}
-                          checked={selected}
-                          onChange={() => setPaymentMethodId(method.id)}
-                          className="mt-0.5 accent-[#009EE3]"
-                        />
-                        <span className="min-w-0">
-                          <span className="block font-bold text-[#0F1111]">
-                            {method.label}
-                          </span>
-                          <span className="block text-[11px] text-[#565959] mt-0.5">
-                            {method.description}
-                          </span>
-                        </span>
-                      </label>
-                    );
-                  })}
-                </div>
-
-                {getPaymentMethod(paymentMethodId).kind === 'mobile-money' && (
-                  <>
-                    <div className="bg-[#EBF8FF] rounded p-3 border border-[#B3E5FC] space-y-2 text-xs">
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="min-w-0">
-                          <span className="text-[11px] text-[#565959] block">
-                            Envoyez exactement <strong>{formatFcfa(grandTotal)}</strong> au numéro{' '}
-                            <strong>{getPaymentMethod(paymentMethodId).shortLabel}</strong> Pèrôkadô :
-                          </span>
-                          <button
-                            type="button"
-                            onClick={copyWaveNumber}
-                            className="block text-base font-extrabold text-[#053B54] tracking-wide underline decoration-dotted underline-offset-2 cursor-pointer"
-                            aria-label={`Copier le numéro Wave Pèrôkadô ${waveMerchantNumber}`}
-                          >
-                            {waveMerchantNumber}
-                          </button>
-                          <span className="block text-[10px] text-[#565959] mt-0.5" aria-live="polite">
-                            {copiedWave ? 'Numéro copié !' : 'Touchez le numéro pour le copier'}
-                          </span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={copyWaveNumber}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded bg-[#009EE3] hover:bg-[#0086C3] text-white text-xs font-bold cursor-pointer shrink-0"
+                {/* Choix des réseaux disponibles selon le prestataire configuré */}
+                {settings?.checkoutProvider === 'jeko' && !automaticJekoCheckout ? (
+                  <p role="alert" className="rounded border border-red-300 bg-red-50 p-3 text-xs text-red-800">
+                    Le paiement Jèko est en cours de configuration. La commande en ligne est temporairement indisponible; réessayez plus tard.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {availablePaymentMethods.map((method) => {
+                      const selected = paymentMethodId === method.id;
+                      return (
+                        <label
+                          key={method.id}
+                          className={`flex items-start gap-2.5 p-2.5 rounded-md border text-xs cursor-pointer transition ${
+                            selected
+                              ? 'border-[#009EE3] bg-[#EBF8FF] ring-1 ring-[#009EE3]'
+                              : 'border-[#D5D9D9] hover:border-[#888C8C]'
+                          }`}
                         >
-                          {copiedWave ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                          <span>{copiedWave ? 'Copié' : 'Copier'}</span>
-                        </button>
-                      </div>
-
-                      <a
-                        href="/paiement.html"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded border border-[#009EE3] text-[#053B54] hover:bg-white font-bold text-xs"
-                      >
-                        <Info className="w-3.5 h-3.5" />
-                        <span>Voir les étapes de paiement Wave</span>
-                        <ExternalLink className="w-3 h-3" />
-                      </a>
-                    </div>
-
-                    {!automaticWaveCheckout ? (
-                      <div>
-                        <label className="block text-[11px] font-bold text-[#0F1111] mb-1">
-                          Référence / ID de la transaction Wave *
+                          <input
+                            type="radio"
+                            name="pkd-payment-method"
+                            value={method.id}
+                            checked={selected}
+                            onChange={() => setPaymentMethodId(method.id)}
+                            className="mt-0.5 accent-[#009EE3]"
+                          />
+                          <span className="min-w-0">
+                            <span className="block font-bold text-[#0F1111]">{method.label}</span>
+                            <span className="block text-[11px] text-[#565959] mt-0.5">{method.description}</span>
+                          </span>
                         </label>
-                        <input
-                          type="text"
-                          required
-                          minLength={6}
-                          maxLength={80}
-                          pattern="[A-Za-z0-9][A-Za-z0-9._/-]{5,79}"
-                          title="Saisissez la référence figurant sur le reçu Wave : 6 à 80 caractères, lettres et chiffres (les signes . _ / - sont acceptés, sans espaces)."
-                          autoCapitalize="characters"
-                          spellCheck={false}
-                          value={waveTransactionRef}
-                          onChange={(e) => setWaveTransactionRef(e.target.value.toUpperCase())}
-                          placeholder="Ex. T7K9P2M4"
-                          aria-invalid={waveTransactionRef.length > 0 && !isValidWaveTransactionReference(waveTransactionRef)}
-                          className="w-full px-3 py-2 rounded border border-[#888C8C] text-xs sm:text-sm font-bold uppercase focus:outline-none focus:ring-2 focus:ring-[#009EE3]"
-                        />
-                        {!isValidWaveTransactionReference(waveTransactionRef) && (
-                          <p className="text-[10px] text-red-700 mt-1">
-                            Saisissez la référence du reçu Wave : 6 caractères minimum, sans espaces.
-                          </p>
-                        )}
-                        <p className="text-[10px] text-[#565959] mt-1">
-                          La référence est contrôlée manuellement avant le traitement. Une référence au bon format ne prouve pas, à elle seule, que le paiement a été reçu.
-                        </p>
-                      </div>
-                    ) : (
-                      <p className="rounded border border-[#B3E5FC] bg-white p-2 text-[11px] text-[#053B54]">
-                        Le paiement Wave sécurisé s’ouvrira après validation de vos coordonnées; aucune référence préalable n’est nécessaire.
-                      </p>
-                    )}
-                    <label className="inline-flex items-center gap-2 text-[11px] text-[#0F1111] cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={useDifferentWavePhone}
-                        onChange={(e) => setUseDifferentWavePhone(e.target.checked)}
-                        className="accent-[#009EE3]"
-                      />
-                      <span>J’ai payé depuis un autre numéro Wave que celui du destinataire</span>
-                    </label>
-                    {useDifferentWavePhone && (
-                      <div>
-                        <label className="block text-[11px] font-bold text-[#0F1111] mb-1">
-                          Numéro Wave utilisé pour le paiement *
-                        </label>
-                        <input
-                          type="tel"
-                          required
-                          inputMode="tel"
-                          autoComplete="tel-national"
-                          maxLength={20}
-                          value={waveSenderPhone}
-                          onChange={(e) => setWaveSenderPhone(e.target.value)}
-                          placeholder="07 / 05 / 01 …"
-                          aria-invalid={waveSenderPhone.length > 0 && !isValidIvorianPhone(waveSenderPhone)}
-                          className="w-full px-3 py-2 rounded border border-[#888C8C] text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-[#009EE3]"
-                        />
-                        {waveSenderPhone.length > 0 && !isValidIvorianPhone(waveSenderPhone) && (
-                          <p className="text-[10px] text-red-700 mt-1">Numéro ivoirien à 10 chiffres requis.</p>
-                        )}
-                      </div>
-                    )}
-                  </>
+                      );
+                    })}
+                  </div>
                 )}
+
+                {automaticJekoCheckout && (
+                  <div className="rounded border border-[#B3E5FC] bg-[#EBF8FF] p-3 text-xs text-[#053B54]">
+                    Après validation de votre commande, vous serez redirigé vers la page sécurisée Jèko pour terminer le paiement avec {getPaymentMethod(paymentMethodId).label}. Le statut sera confirmé par notification serveur; le retour sur le site seul ne confirme pas le paiement.
+                  </div>
+                )}
+
 
                 <div>
                   <label className="block text-xs font-bold text-[#0F1111] mb-1">
@@ -980,7 +854,7 @@ export function CartDrawer({
                   <span>{formatFcfa(deliveryFee)}</span>
                 </div>
                 <div className="flex justify-between text-base font-bold text-[#B12704] pt-1 border-t border-[#EAEDED]">
-                  <span>Montant total (Wave) :</span>
+                  <span>Montant total (Jèko) :</span>
                   <span>{formatFcfa(grandTotal)}</span>
                 </div>
               </div>
@@ -1001,9 +875,9 @@ export function CartDrawer({
                 <span>
                   {submitting
                     ? 'Validation & création du Code QR…'
-                    : automaticWaveCheckout
-                      ? 'Continuer vers le paiement Wave'
-                      : 'J’ai payé — confirmer ma commande'}
+                    : automaticJekoCheckout
+                      ? 'Continuer vers le paiement sécurisé'
+                      : 'Paiement Jèko indisponible'}
                 </span>
               </button>
             </div>
@@ -1101,14 +975,7 @@ export function CartDrawer({
                 )}
                 <p>
                   <strong>{getPaymentMethod(confirmedData.order.paymentMethod).shortLabel} :</strong>{' '}
-                  {confirmedData.order.waveTransactionRef ? (
-                    <>
-                      Réf <code>{confirmedData.order.waveTransactionRef}</code> (
-                      {formatFcfa(confirmedData.order.total)})
-                    </>
-                  ) : (
-                    <>à régler au livreur — {formatFcfa(confirmedData.order.total)}</>
-                  )}
+                  Paiement par checkout Jèko — {formatFcfa(confirmedData.order.total)}
                 </p>
               </div>
             </div>

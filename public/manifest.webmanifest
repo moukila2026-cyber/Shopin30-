@@ -1,7 +1,7 @@
 {
   "name": "Pèrôkadô — Boutique en ligne Daloa",
   "short_name": "Pèrôkadô",
-  "description": "Électroménager, motos et tricycles, quincaillerie BTP et maison, livrés à Daloa, Issia, Vavoua et partout en Côte d'Ivoire. Paiement Wave, Orange Money, MTN MoMo et Moov Money.",
+  "description": "Électroménager, motos et tricycles, quincaillerie BTP et maison, livrés à Daloa, Issia, Vavoua et partout en Côte d'Ivoire. Paiement sécurisé par Jèko.",
   "id": "/",
   "start_url": "/?source=pwa",
   "scope": "/",

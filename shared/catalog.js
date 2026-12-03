@@ -10,8 +10,6 @@ export const BRAND = {
     'Motos neuves & Tricycles Cargo, Électroménager & Google TV SMART TECHNOLOGY, Quincaillerie & Outillage INGCO, Sanitaires FRENCIA, Mobilier, Jouets et Cadeaux livrés à Daloa et expédiés partout en Côte d’Ivoire.',
   city: 'Daloa, Côte d’Ivoire',
   defaultWhatsapp: '2250501303343',
-  defaultWavePhone: '+225 05 46 69 74 78',
-  defaultWavePaymentUrl: '',
   shippingDisclaimer:
     'Aucune livraison gratuite. Colis standards : Daloa Commune 1 000 F · Périphérie 1 500 F · Expédition hors Daloa 2 000 F. Produits lourds & volumineux (motos, tricycles, lave-linge, gazinières, réfrigérateurs, congélateurs, fontaines à eau, TV grand écran, packs WC, salons…) : 2 500 F dans Daloa et 5 000 F en expédition hors de Daloa.',
   studioCredit: {
@@ -100,21 +98,24 @@ export const DELIVERY_SLOTS = [
   { id: 'soir', label: 'Fin de journée (16h00 – 19h30)' },
 ];
 
-// Wave Côte d’Ivoire est le seul moyen de paiement accepté pour les nouvelles commandes.
-export const PAYMENT_METHODS = [
-  {
-    id: 'wave',
-    label: 'Wave Côte d’Ivoire',
-    shortLabel: 'Wave',
-    kind: 'mobile-money',
-    description: 'Paiement exclusivement par Wave Côte d’Ivoire. Le paiement est vérifié avant expédition.',
-  },
+// Les nouvelles commandes sont réglées exclusivement via le checkout Jèko.
+export const JEKO_CHECKOUT_METHODS = [
+  { id: 'orange', label: 'Orange Money', shortLabel: 'Orange Money', kind: 'mobile-money', description: 'Paiement sécurisé via Jèko.' },
+  { id: 'mtn', label: 'MTN Mobile Money', shortLabel: 'MTN MoMo', kind: 'mobile-money', description: 'Paiement sécurisé via Jèko.' },
+  { id: 'moov', label: 'Moov Money', shortLabel: 'Moov Money', kind: 'mobile-money', description: 'Paiement sécurisé via Jèko.' },
+  { id: 'djamo', label: 'Djamo', shortLabel: 'Djamo', kind: 'mobile-money', description: 'Paiement sécurisé via Jèko.' },
 ];
 
-export const PAYMENT_METHOD_IDS = PAYMENT_METHODS.map((m) => m.id);
+export const PAYMENT_METHOD_IDS = JEKO_CHECKOUT_METHODS.map((m) => m.id);
 
 export function getPaymentMethod(id) {
-  return PAYMENT_METHODS.find((m) => m.id === id) || PAYMENT_METHODS[0];
+  return JEKO_CHECKOUT_METHODS.find((m) => m.id === id) || {
+    id: String(id || 'unknown'),
+    label: 'Paiement Jèko',
+    shortLabel: 'Jèko',
+    kind: 'mobile-money',
+    description: 'Paiement sécurisé via Jèko.',
+  };
 }
 
 export const SMART_TECHNOLOGY_PRODUCTS = [
@@ -6845,15 +6846,6 @@ export function isValidIvorianPhone(raw) {
   const digits = String(raw || '').replace(/\D/g, '');
   const national = digits.startsWith('00225') ? digits.slice(5) : digits.startsWith('225') ? digits.slice(3) : digits;
   return /^0[157]\d{8}$/.test(national);
-}
-
-/**
- * Vérifie la forme d'une référence de transaction Wave saisie par le client.
- * Cela ne prouve pas que la transaction existe ni que les fonds sont reçus.
- */
-export function isValidWaveTransactionReference(raw) {
-  const reference = String(raw || '').trim();
-  return /^[A-Z0-9][A-Z0-9._/-]{5,79}$/i.test(reference);
 }
 
 export function formatPhoneDisplay(raw) {

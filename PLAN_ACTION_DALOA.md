@@ -1,4 +1,4 @@
-> **Mise à jour :** ce plan est historique. PEROKADO accepte désormais uniquement Wave Côte d’Ivoire ; les autres moyens de paiement évoqués ci-dessous ne sont plus proposés.
+> **Mise à jour :** ce plan est historique. Le paiement des commandes clients est désormais prévu exclusivement par le checkout Jèko; Wave n’est plus accepté par le checkout. Les reversements Marketplace vendeurs restent hors périmètre.
 
 # Pèrôkadô n°1 à Daloa — ce qui est fait et ce qu'il vous reste à faire
 
@@ -53,19 +53,9 @@ Le projet Vercel `shopin30-market` n'a **qu'un seul domaine** : `shopin30-market
    - `CNAME` → `cname.vercel-dns.com` pour `www`
 4. Attendez la propagation (5 min à 24 h) puis vérifiez le cadenas HTTPS.
 
-### Étape C — Comptes marchands Mobile Money (1 à 3 semaines, le plus long)
+### Étape C — Paiement des commandes clients (ancienne étape retirée)
 
-Aujourd'hui les 4 moyens fonctionnent en **mode déclaratif** : le client paie sur `+225 05 46 69 74 78` puis saisit sa référence. Pour automatiser :
-
-1. **Wave Business** (gratuit, le plus rapide) : https://business.wave.com
-   - Récupérez `WAVE_API_KEY`, `WAVE_WEBHOOK_SECRET`, `WAVE_SIGNING_SECRET`.
-   - Webhook : `https://www.perokado.com/api/webhooks/wave` (événement `checkout.session.completed`).
-   - Ajoutez les 3 clés dans Vercel → Settings → Environment Variables → Production, puis **Redeploy**.
-2. **Orange Money** : agence Orange ou https://business.orange.ci, contrat « Orange Money Marchand ». Pièces : RCCM, DFE, CNI du gérant. Délai 1 à 3 semaines.
-3. **MTN MoMo** : https://momo.mtn.ci, espace marchand, même dossier.
-4. **Moov Money** : agence Moov Africa CI, contrat marchand.
-
-> Tant que ces comptes ne sont pas ouverts, **le site fonctionne** : le client paie, saisit sa référence, vous vérifiez et passez la commande en « Préparation ».
+Les instructions historiques Wave / paiements déclaratifs ci-dessous ne s’appliquent plus et ne doivent pas être suivies. Le checkout client est exclusivement Jèko; Wave n’est pas accepté pour une commande. L’activation requiert la configuration serveur de Jèko (`JEKO_ENABLED`, clés API, Store ID et secret webhook). Sans configuration, le site bloque l’enregistrement de nouvelles commandes. Aucun paiement réel ni déploiement ne doit être lancé sans autorisation explicite. Les reversements Marketplace aux vendeurs restent un flux distinct et hors de cette migration.
 
 ### Étape D — Supabase (optionnel, 20 min)
 
@@ -111,7 +101,7 @@ Legrand / Midea Lighting / EMTOP sont affichés sur des produits que vous revend
 |---|---|
 | Aujourd'hui | Étape A (vérifier) + Étape B (domaine) |
 | Cette semaine | Étape E (Search Console) + Étape F (Google Business, lancez la vérification) |
-| Semaine 2 | Étape C (Wave Business d'abord, puis OM/MTN/Moov) |
+| Selon configuration | Étape C (accès Jèko uniquement, activation sur autorisation explicite) |
 | En continu | Étape G (avis) + Étape H (relances) |
 | Si besoin | Étape D (Supabase) + Étape I (autorisations marques) |
 

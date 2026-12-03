@@ -3,7 +3,7 @@
 
 > Chaque scène correspond à un écran **réel** du site (vérifié le 29/11/2026) :
 > `/vendeur` → création de boutique → publication d'un article → fiche publique
-> « Vendu par … » → commande client payée par Wave → suivi des gains (10 % ajoutés au prix affiché)
+> « Vendu par … » → commande client payée par Jèko → suivi des gains (10 % ajoutés au prix affiché)
 > → reversement sur le numéro Wave. Rien d'inventé : tu peux filmer tes propres
 > écrans et les utiliser comme images de référence.
 
@@ -189,7 +189,7 @@ Pas de texte lisible.
 
 ---
 
-### 🎬 Scène 8 — Le client commande et paie par Wave (7 s) ⭐ écran réel
+### 🎬 Scène 8 — Le client commande et paie par Jèko (7 s) ⭐ écran réel
 **Prompt vidéo**
 ```
 [style global] Un client cartoon avec son téléphone : il touche un bouton
@@ -198,8 +198,8 @@ qui se ferme, coche verte), puis un petit ticket de commande avec un code QR
 carré sort de l'écran en volant. Camera : zoom sur le téléphone puis sur le QR
 code. Pas de texte lisible.
 ```
-**Texte à incruster** : `Le client paie avec Wave` · `Numéro de commande : PKD-XXXXXX`
-**Voix off** : « Un client commande et paie avec Wave. Aminata reçoit la commande tout de suite. »
+**Texte à incruster** : `Le client paie avec Jèko` · `Numéro de commande : PKD-XXXXXX`
+**Voix off** : « Un client commande et paie avec Jèko. Aminata reçoit la commande tout de suite. »
 
 ---
 
@@ -240,7 +240,7 @@ d'argent, des pièces qui tombent en pluie légère. Aminata lève les bras,
 sourire. Camera : zoom sur le téléphone qui vibre. Pas de texte lisible.
 ```
 **Texte à incruster** : `5. Mes gains` · `Mon prix : 60 000 F` · `Ce que je reçois : 60 000 F` · `Payé sur mon numéro Wave`
-**Voix off** : « Étape 5 : dès que Pèrôkadô a reçu l'argent du client et le colis, il valide et envoie son argent sur le numéro Wave qu'elle a enregistré. Elle voit exactement ce qu'elle reçoit. »
+**Voix off** : « Étape 5 : dès que Pèrôkadô a confirmé le paiement Jèko du client et le colis, il valide et envoie son argent sur le numéro Wave qu'elle a enregistré. Elle voit exactement ce qu'elle reçoit. »
 
 ---
 
@@ -273,10 +273,10 @@ Un jour, elle découvre Pèrôkadô : une boutique en ligne pour vendre à Daloa
 Étape 3 : elle ajoute son article. Trois photos pour trois couleurs, le prix qu'elle veut, la quantité. Et elle publie.
 Voilà la règle : c'est elle qui fixe son prix. Pèrôkadô ajoute 10 % au prix affiché sur le site, jamais sur ce qu'elle touche. Elle annonce 25 000 francs, le client voit 27 500 francs, et elle reçoit ses 25 000 francs en entier. Pas d'abonnement. Pas de frais cachés.
 Son article est maintenant visible par tout le monde, à Daloa et dans toute la Côte d'Ivoire.
-Un client commande et paie avec Wave. Aminata reçoit la commande tout de suite.
+Un client commande et paie avec Jèko. Aminata reçoit la commande tout de suite.
 Étape 4 : dans son espace vendeur, elle voit le nom du client et son quartier. Elle prépare le colis et le dépose chez Pèrôkadô dans les douze heures qui suivent la commande.
 C'est Pèrôkadô qui livre. Le client suit son colis avec son code QR.
-Étape 5 : dès que Pèrôkadô a reçu l'argent du client et le colis, il valide et envoie son argent sur le numéro Wave qu'elle a enregistré. Elle voit exactement ce qu'elle reçoit.
+Étape 5 : dès que Pèrôkadô a confirmé le paiement Jèko du client et le colis, il valide et envoie son argent sur le numéro Wave qu'elle a enregistré. Elle voit exactement ce qu'elle reçoit.
 Toi aussi, vends sur Pèrôkadô. Tu fixes ton prix et tu le reçois en entier. Clique sur Espace vendeur et crée ta boutique maintenant.
 ```
 
@@ -337,7 +337,7 @@ Tout ce que la vidéo affirme est **exact et vérifié** sur perokado.com :
 | Inscription gratuite en 1 minute | Nom de boutique + numéro + mot de passe, boutique active immédiatement ; le numéro Wave de reversement se renseigne dans le profil |
 | Tu fixes ton prix, Pèrôkadô ajoute 10 % au prix affiché | 10 % par défaut (`MARKETPLACE_COMMISSION_BPS = 1000`), négociable de 0 à 50 %, jamais déduits du prix du vendeur |
 | 25 000 F annoncés → 27 500 F affichés → 25 000 F reversés | Calcul exact du serveur, commission arrondie au franc supérieur |
-| Le client paie par Wave | Wave Côte d'Ivoire uniquement, suivi par code QR |
+| Le client paie par Jèko | Checkout Jèko confirmé côté serveur, suivi par code QR |
 | Elle voit le client, le quartier et le délai de dépôt du colis | Onglet « Commandes » : limite de dépôt affichée à **12 h** après la commande |
 | L'argent arrive sur son numéro Wave | Onglet « Mes gains » : reversement validé par Pèrôkadô **une fois l'argent du client reçu ET le colis reçu**, puis envoyé sur le numéro Wave enregistré |
 | Visible à Daloa et dans toute la Côte d'Ivoire | 8 villes desservies : Daloa, Issia, Vavoua, Zoukougbeu, Bouaflé, Sinfra, Gagnoa, Soubré |

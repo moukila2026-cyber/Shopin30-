@@ -38,7 +38,7 @@ const parts = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://
 // Accueil
 parts.push(url(SITE + '/', { changefreq: 'daily', priority: '1.0' }));
 
-// Aide à la commande et au paiement Wave.
+// Aide à la commande et au paiement Jèko.
 parts.push(url(SITE + '/paiement.html', { changefreq: 'monthly', priority: '0.7' }));
 
 // Marketplace : vitrine publique des commerçants partenaires (indexable).

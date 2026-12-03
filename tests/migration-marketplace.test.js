@@ -19,6 +19,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import crypto from 'node:crypto';
 import { createDatabaseAdapter, createStore } from '../server/store.js';
+import './helpers/jeko-test-setup.js';
 import { createApp } from '../server/app.js';
 
 process.env.ADMIN_PASSWORD = 'TestAdminStrongPassword!2026';
@@ -223,7 +224,7 @@ test('M16 — un article partenaire publié avant le modèle additif est migré'
         cityZoneId: 'daloa-commune',
         neighborhood: 'Lobia',
         deliverySlot: 'matin',
-        paymentMethod: 'wave',
+        paymentMethod: 'orange',
         waveSenderPhone: '0707070707',
         waveTransactionRef: 'TWAVE-MIG-001',
         items: [{ productId: vendorProductId, quantity: 1 }],

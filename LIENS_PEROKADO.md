@@ -21,7 +21,7 @@
 |---|---|
 | WhatsApp boutique | https://wa.me/2250501303343 |
 | WhatsApp (numérique) | +225 05 01 30 33 43 |
-| Wave (paiement) | +225 05 46 69 74 78 |
+| Paiement des commandes clients | Checkout sécurisé Jèko |
 
 ## 🔐 Administration (Seller Central)
 
@@ -44,8 +44,8 @@
 
 > Le commerçant **fixe son prix** ; Pèrôkadô ajoute **10 % au prix affiché** sur le site — jamais
 > sur ce qu’il touche. Exemple : il annonce 25 000 F → le site affiche 27 500 F → il reçoit
-> **25 000 F**, l’intégralité de son prix. Le client paie tout par Wave sur le numéro de
-> Pèrôkadô, qui reverse ensuite le vendeur sur son propre numéro Wave.
+> **25 000 F**, l’intégralité de son prix. Le client règle sa commande via le checkout Jèko ;
+> le reversement vendeur reste un flux Marketplace séparé et peut être envoyé par Wave.
 > Chaque article partenaire montre **au moins 3 vues** (3 coloris). Le vendeur dépose le colis
 > **dans les 12 heures** qui suivent la commande ; c’est Pèrôkadô qui livre, et le reversement
 > est validé une fois **l’argent reçu et le colis reçu**.

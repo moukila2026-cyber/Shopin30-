@@ -89,11 +89,12 @@ export default function App() {
     categories: CATEGORIES,
     settings: {
       whatsappNumber: BRAND.defaultWhatsapp,
-      wavePhone: BRAND.defaultWavePhone,
-      wavePaymentUrl: BRAND.defaultWavePaymentUrl,
+      paymentMethods: [],
+      checkoutProvider: 'jeko',
+      jekoCheckoutEnabled: false,
       shippingDisclaimer: BRAND.shippingDisclaimer,
       announcementBanner:
-        'Livraison Daloa Commune 1 000 F · Périphérie 1 500 F · Expédition dès 2 000 F · Paiement Wave Côte d’Ivoire uniquement · Suivi QR',
+        'Livraison Daloa Commune 1 000 F · Périphérie 1 500 F · Expédition dès 2 000 F · Paiement sécurisé Jèko · Suivi QR',
       storeOpen: true,
       deliveryZones: DELIVERY_ZONES,
     },
@@ -147,7 +148,9 @@ export default function App() {
         error: '',
         products: data.products?.length ? data.products : prev.products,
         categories: data.categories || CATEGORIES,
-        settings: data.settings || prev.settings,
+        settings: data.settings
+          ? { ...data.settings, paymentMethods: data.paymentMethods || prev.settings.paymentMethods }
+          : prev.settings,
       }));
     } catch (err) {
       setCatalogData((prev) => ({
@@ -529,7 +532,7 @@ export default function App() {
       {/* MARCHÉ DES VENDEURS : /marketplace (vitrine) et /boutique/:slug
           (boutique d'un commerçant partenaire). Les articles partenaires sont
           déjà dans le catalogue chargé depuis /api/catalog : même panier,
-          même livraison et même paiement Wave que les articles Pèrokadô. */}
+          même livraison et même checkout Jèko que les articles Pèrôkadô. */}
       {!isNotFound && (route.name === 'marketplace' || route.name === 'boutique') && (
         <MarketplacePage
           products={catalogData.products}

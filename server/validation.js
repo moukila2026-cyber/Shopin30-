@@ -7,9 +7,7 @@ import {
   DELIVERY_SLOTS,
   PAYMENT_METHOD_IDS,
   isValidIvorianPhone,
-  isValidWaveTransactionReference,
 } from '../shared/catalog.js';
-
 const validCategoryIds = CATEGORIES.filter((c) => c.id !== 'all').map((c) => c.id);
 const validSlotIds = DELIVERY_SLOTS.map((s) => s.id);
 const validPaymentMethodIds = PAYMENT_METHOD_IDS;
@@ -63,31 +61,11 @@ export const PlaceOrderSchema = z.object({
   deliverySlot: z.string().refine((v) => validSlotIds.includes(v), {
     message: 'Créneau de livraison invalide.',
   }),
-  // Seul Wave Côte d’Ivoire est accepté pour les nouvelles commandes.
   paymentMethod: z
     .string()
     .trim()
     .refine((v) => validPaymentMethodIds.includes(v), {
-      message:
-        'Moyen de paiement invalide. Seul Wave Côte d’Ivoire est accepté.',
-    }),
-  waveSenderPhone: z
-    .string()
-    .trim()
-    .max(25)
-    .optional()
-    .default('')
-    .refine((v) => !v || isValidIvorianPhone(v), {
-      message: 'Le numéro Wave doit être un mobile ivoirien valide à 10 chiffres (01, 05 ou 07).',
-    }),
-  waveTransactionRef: z
-    .string()
-    .trim()
-    .max(80)
-    .optional()
-    .default('')
-    .refine((v) => !v || isValidWaveTransactionReference(v), {
-      message: 'La référence Wave doit contenir 6 à 80 lettres/chiffres (espaces non admis; . _ / - autorisés).',
+      message: 'Moyen de paiement invalide. Choisissez une méthode Jèko disponible.',
     }),
   customerNote: z.string().trim().max(500).optional().default(''),
   promoCode: z.string().trim().max(40).optional().default(''),
@@ -174,16 +152,6 @@ export const CreatePromoSchema = z.object({
 
 export const StoreSettingsUpdateSchema = z.object({
   whatsappNumber: z.string().trim().min(8).max(25),
-  wavePhone: z.string().trim().min(8).max(30),
-  wavePaymentUrl: z
-    .string()
-    .trim()
-    .max(300)
-    .refine((v) => !v || v.startsWith('https://'), {
-      message: 'Le lien de paiement Wave doit commencer par https:// (ou rester vide).',
-    })
-    .optional()
-    .default(''),
   shippingDisclaimer: z.string().trim().min(10).max(400),
   announcementBanner: z.string().trim().max(220),
   storeOpen: z.boolean(),
@@ -368,7 +336,7 @@ export const PayoutStatusSchema = z.object({
 /**
  * Validation d'un reversement par l'administration : les deux conditions
  * doivent être réunies avant tout envoi Wave au commerçant.
- *   moneyReceived  → l'argent du client est reçu sur le compte Wave Pèrokadô
+ *   moneyReceived  → le paiement client Jèko est reçu par Pèrokadô
  *   parcelReceived → le colis du partenaire est reçu (dépôt sous 12 heures)
  */
 export const PayoutConditionsSchema = z

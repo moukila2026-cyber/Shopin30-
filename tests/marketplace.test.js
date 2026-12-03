@@ -17,6 +17,7 @@ import {
   computeMarketplaceLineSplit,
   PARCEL_DROP_OFF_HOURS,
 } from '../server/store.js';
+import './helpers/jeko-test-setup.js';
 import { createApp } from '../server/app.js';
 
 process.env.ADMIN_PASSWORD = 'TestAdminStrongPassword!2026';
@@ -93,7 +94,7 @@ function orderPayloadFor(items, overrides = {}) {
     cityZoneId: 'daloa-commune',
     neighborhood: 'Lobia',
     deliverySlot: 'matin',
-    paymentMethod: 'wave',
+    paymentMethod: 'orange',
     waveSenderPhone: '0708091011',
     waveTransactionRef: 'TWAVE-MKP-001',
     items,
