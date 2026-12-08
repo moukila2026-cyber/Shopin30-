@@ -2,6 +2,7 @@
 // PÈRÔKADÔ — Catalogue officiel (Gamme Électroménager SMART TECHNOLOGY + rayons),
 // catégories, zones de livraison Daloa & expédition sans gratuité
 // ==============================================================================
+import { ARRIVAGE_DECEMBRE_2026_PRODUCTS } from './arrivage-decembre-2026.js';
 
 export const BRAND = {
   name: 'Pèrôkadô',
@@ -6554,6 +6555,7 @@ export const MODE_Timberland_NEWBALANCE_PRODUCTS = [
 ];
 
 export const INITIAL_PRODUCTS = [
+  ...ARRIVAGE_DECEMBRE_2026_PRODUCTS,
   ...QUINCAILLERIE_BTP_PRODUCTS,
   ...BTP_ARRIVAGE_DEC2026_PRODUCTS,
   ...NOUVEAUTES_SMART_MOBILIER_PRODUCTS,

@@ -175,4 +175,17 @@ export const PRODUCT_GALLERIES = {
     images: [],
     generated: ['/images/products/mode-new-balance-327-blanc.jpg'],
   },
+  'chaussures-nike-air-max-tn-lacoste': {
+    original: '/images/products/nike-air-max-tn-lacoste-1.webp',
+    primaryOriginal: true,
+    images: [
+      '/images/products/nike-air-max-tn-lacoste-2.webp',
+      '/images/products/nike-air-max-tn-lacoste-3.webp',
+    ],
+    galleryAfterPrimary: [
+      '/images/products/nike-air-max-tn-lacoste-2.webp',
+      '/images/products/nike-air-max-tn-lacoste-3.webp',
+    ],
+    extraImages: ['/images/products/nike-air-max-tn-lacoste-4.webp'],
+  },
 };
