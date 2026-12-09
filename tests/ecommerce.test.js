@@ -376,10 +376,11 @@ test('Mode Timberland & New Balance : six chaussures, prix, stock et images', as
     assert.deepEqual(product.generatedGalleryUrls, [product.imageUrl]);
   }
   // Recherche par marque : Timberland et New Balance doivent retrouver leurs fiches
-  // (3 références studio + arrivage commerçant : 1 Timberland et 3 New Balance 1906)
+  // (3 références studio + arrivage commerçant : 1 Timberland et 3 New Balance 1906,
+  //  + Collection Timberland Boot : 18 modèles ajoutés en déc. 2026)
   const timber = catalog.data.products.filter((p) => /timberland/i.test(p.name));
   const nb = catalog.data.products.filter((p) => /new balance/i.test(p.name));
-  assert.equal(timber.length, 4);
+  assert.equal(timber.length, 22);
   assert.equal(nb.length, 6);
 });
 
