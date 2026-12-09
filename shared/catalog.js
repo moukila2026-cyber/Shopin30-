@@ -7473,6 +7473,165 @@ export const TIMBERLAND_BOOT_PRODUCTS = [
   },
 ];
 
+export const MONTRES_PATEK_PHILIPPE_PRODUCTS = [
+  {
+    id: 'patek-philippe-or-noir-tourbillon',
+    slug: 'patek-philippe-or-noir-tourbillon',
+    name: 'Montre Patek Philippe — Or Noir Tourbillon',
+    category: 'mode',
+    price: 135000,
+    stock: 5,
+    badge: 'Montres Patek Philippe',
+    featured: false,
+    shortDescription: 'Montre Patek Philippe en or plein, cadran noir ouvert sur tourbillon, livrée avec coffret complet.',
+    description:
+      'Montre Patek Philippe au boîtier et au bracelet entièrement dorés, habillés d’un cadran noir qui laisse admirer le tourbillon à6 heures. Livrée avec son coffret complet : sac de présentation, boîte cuir, certificat d’origine, carte de garantie internationale et chiffon de polissage. Neuve, présentée sur photos dans son écrin — préciser la taille de poignet souhaitée en note à la commande.',
+    specs: ['Patek Philippe — Coffret complet inclus', 'Or plein — Cadran noir tourbillon', 'Neuve — Livrée avec certificat et carte'],
+    imageUrl: '/images/products/patek-philippe-or-noir-tourbillon.jpg',
+  },
+  {
+    id: 'patek-philippe-bicolore-squelette',
+    slug: 'patek-philippe-bicolore-squelette',
+    name: 'Montre Patek Philippe — Bicolore Squelette',
+    category: 'mode',
+    price: 135000,
+    stock: 5,
+    badge: 'Montres Patek Philippe',
+    featured: false,
+    shortDescription: 'Montre Patek Philippe bicolore acier-or à cadran squelette laissant voir tout le mécanisme.',
+    description:
+      'Montre Patek Philippe bicolore alliant acier et or avec un cadran squelette : le mécanisme entier est apparent, chaque rouage et chaque rubis se dévoilent sous les aiguilles. Boîtier octogonal et bracelet deux tons pour un rendu à la fois technique et prestige. Livrée avec son coffret complet, certificat d’origine et carte de garantie. Neuve — préciser votre pointure de poignet en note à la commande.',
+    specs: ['Patek Philippe — Coffret complet inclus', 'Bicolore acier-or — Cadran squelette', 'Neuve — Mouvement apparent'],
+    imageUrl: '/images/products/patek-philippe-bicolore-squelette.jpg',
+  },
+  {
+    id: 'patek-philippe-or-rose-vert',
+    slug: 'patek-philippe-or-rose-vert',
+    name: 'Montre Patek Philippe — Or Rose Vert',
+    category: 'mode',
+    price: 135000,
+    stock: 5,
+    badge: 'Montres Patek Philippe',
+    featured: false,
+    shortDescription: 'Montre Patek Philippe en or rose au cadran vert texturé, livrée avec coffret complet.',
+    description:
+      'Montre Patek Philippe au boîtier et au bracelet en or rose, associés à un cadran vert brossé à la texture exclusive qui capte la lumière sous tous les angles. Fenêtre de date à3 heures, index appliqués et finitions soignées sur chaque maillon. Livrée avec son coffret complet : sac, boîte cuir, certificat d’origine, carte de garantie internationale et chiffon. Neuve — préciser votre pointure en note à la commande.',
+    specs: ['Patek Philippe — Coffret complet inclus', 'Or rose — Cadran vert texturé', 'Neuve — Avec date à3 heures'],
+    imageUrl: '/images/products/patek-philippe-or-rose-vert.jpg',
+  },
+  {
+    id: 'patek-philippe-acier-bleu-tourbillon',
+    slug: 'patek-philippe-acier-bleu-tourbillon',
+    name: 'Montre Patek Philippe — Acier Bleu Tourbillon',
+    category: 'mode',
+    price: 135000,
+    stock: 5,
+    badge: 'Montres Patek Philippe',
+    featured: false,
+    shortDescription: 'Montre Patek Philippe en acier au cadran bleu avec tourbillon, livrée avec coffret et sceau.',
+    description:
+      'Montre Patek Philippe au boîtier en acier poli et au cadran bleu profond orné d’un tourbillon visible à6 heures. Bracelet acier intégré au design octogonal emblématique, index argentés et finition satinée. La pièce est présentée avec son sceau de qualité, son sac de présentation, sa boîte cuir, son certificat d’origine et sa carte de garantie internationale. Neuve, complète — préciser votre pointure en note à la commande.',
+    specs: ['Patek Philippe — Coffret complet et sceau inclus', 'Acier — Cadran bleu tourbillon', 'Neuve — Sceau de qualité présenté'],
+    imageUrl: '/images/products/patek-philippe-acier-bleu-tourbillon.jpg',
+  },
+  {
+    id: 'patek-philippe-bicolore-bleu-chronographe',
+    slug: 'patek-philippe-bicolore-bleu-chronographe',
+    name: 'Montre Patek Philippe — Bicolore Bleu Chronographe',
+    category: 'mode',
+    price: 135000,
+    stock: 5,
+    badge: 'Montres Patek Philippe',
+    featured: false,
+    shortDescription: 'Montre Patek Philippe bicolore au cadran bleu chronographe, livrée avec coffret et sceau.',
+    description:
+      'Montre Patek Philippe bicolore à lunette dorée et bracelet acier, portant un cadran bleu équipé d’un chronographe à deux compteurs et d’une fenêtre de date. Compteurs cerclés d’or, aiguilles facettes et finition extrêmement soignée : une montre à la fois sportive et élégante. Livrée avec sceau, sac de présentation, boîte cuir, certificat d’origine et carte de garantie internationale. Neuve — préciser votre pointure en note à la commande.',
+    specs: ['Patek Philippe — Coffret complet et sceau inclus', 'Bicolore — Cadran bleu chronographe', 'Neuve — Chrono et date'],
+    imageUrl: '/images/products/patek-philippe-bicolore-bleu-chronographe.jpg',
+  },
+  {
+    id: 'patek-philippe-bicolore-cadran-or',
+    slug: 'patek-philippe-bicolore-cadran-or',
+    name: 'Montre Patek Philippe — Bicolore Cadran Or',
+    category: 'mode',
+    price: 135000,
+    stock: 5,
+    badge: 'Montres Patek Philippe',
+    featured: false,
+    shortDescription: 'Montre Patek Philippe bicolore au cadran or texturé, livrée avec coffret et sceau.',
+    description:
+      'Montre Patek Philippe au charme classique : lunette et couronne dorées sur un bracelet acier, cadran or-jaune à texture horizontale délicate, index appliqués et design trois aiguilles épuré. Le duo acier-or se porte aussi bien en quotidien qu’en soirée. Livrée avec sceau, sac de présentation, boîte cuir, certificat d’origine et carte de garantie internationale. Neuve — préciser votre pointure en note à la commande.',
+    specs: ['Patek Philippe — Coffret complet et sceau inclus', 'Bicolore — Cadran or texturé', 'Neuve — Trois aiguilles'],
+    imageUrl: '/images/products/patek-philippe-bicolore-cadran-or.jpg',
+  },
+  {
+    id: 'patek-philippe-acier-vert',
+    slug: 'patek-philippe-acier-vert',
+    name: 'Montre Patek Philippe — Acier Vert',
+    category: 'mode',
+    price: 135000,
+    stock: 5,
+    badge: 'Montres Patek Philippe',
+    featured: false,
+    shortDescription: 'Montre Patek Philippe en acier au cadran vert texturé avec date, livrée avec coffret complet.',
+    description:
+      'Montre Patek Philippe entièrement en acier : boîtier octogonal satiné-polie, bracelet intégré et cadran vert brossé à la texture lumineuse, ponctué d’une fenêtre de date à3 heures. Un modèle sobre et reconnaissable, aussi élégant au bureau qu’en sortee. Livrée avec son coffret complet : sac de présentation, boîte cuir, certificat d’origine, carte de garantie internationale et chiffon. Neuve — préciser votre pointure en note à la commande.',
+    specs: ['Patek Philippe — Coffret complet inclus', 'Acier — Cadran vert avec date', 'Neuve — Bracelet intégré'],
+    imageUrl: '/images/products/patek-philippe-acier-vert.jpg',
+  },
+  {
+    id: 'patek-philippe-acier-vert-tourbillon',
+    slug: 'patek-philippe-acier-vert-tourbillon',
+    name: 'Montre Patek Philippe — Acier Vert Tourbillon',
+    category: 'mode',
+    price: 135000,
+    stock: 5,
+    badge: 'Montres Patek Philippe',
+    featured: false,
+    shortDescription: 'Montre Patek Philippe en acier, cadran vert et tourbillon, livrée avec coffret complet.',
+    description:
+      'Montre Patek Philippe en acier au cadran vert texturé dévoilant un tourbillon à6 heures : la complication horlogère la plus prestigieuse, visible en continu derrière le cadran. Boîtier octogonal, bracelet intégré et index appliqués complètent une pièce d’exception. Livrée avec son coffret complet, sac de présentation, certificat d’origine et carte de garantie internationale. Neuve — préciser votre pointure en note à la commande.',
+    specs: ['Patek Philippe — Coffret complet inclus', 'Acier — Cadran vert tourbillon', 'Neuve — Tourbillon visible'],
+    imageUrl: '/images/products/patek-philippe-acier-vert-tourbillon.jpg',
+  },
+];
+
+export const SNEAKERS_PUMA_NOIR_PRODUCTS = [
+  {
+    id: 'sneakers-puma-noir',
+    slug: 'sneakers-puma-noir',
+    name: 'Sneakers Puma — Noir',
+    category: 'mode',
+    price: 20000,
+    stock: 8,
+    badge: 'Sneakers Puma',
+    featured: false,
+    shortDescription: 'Paire de sneakers Puma noires à semelle blanche et lacets blancs, neuves.',
+    description:
+      'Paire de sneakers Puma noires au style polyvalent : tige noire épurée, semelle blanche contrastée et lacets blancs pour une silhouette nette. Confortables au quotidien, elles s’accordent aussi bien avec un jean qu’un survêtement. Présentées sur plusieurs photos, neuves et jamais portées — préciser la pointure en note à la commande.',
+    specs: ['Sneakers Puma — Neuf', 'Noir à semelle blanche', 'Pointure à préciser en note'],
+    imageUrl: '/images/products/sneakers-puma-noir.jpg',
+  },
+];
+
+export const NIKE_AIR_FORCE_NOIR_PRODUCTS = [
+  {
+    id: 'nike-air-force-1-low-noir',
+    slug: 'nike-air-force-1-low-noir',
+    name: 'Nike Air Force 1 Low — Noir',
+    category: 'mode',
+    price: 17000,
+    stock: 8,
+    badge: 'Nike Air Force',
+    featured: false,
+    shortDescription: 'Nike Air Force 1 Low noire, livrée dans sa boîte, neuve et jamais portée.',
+    description:
+      'Nike Air Force 1 Low en version entièrement noire : le classique intemporel à la tige monochrome, à la languette signée et à la semelle gomme épaisse caractéristique. Un incontournable du streetwear, aussi confortable en ville qu’en soirée. Livrée dans sa boîte Nike d’origine, neuve et jamais portée — préciser la pointure en note à la commande.',
+    specs: ['Nike Air Force 1 Low — Neuf, en boîte', 'Noir sur noir — Semelle gomme', 'Pointure à préciser en note'],
+    imageUrl: '/images/products/nike-air-force-1-low-noir.jpg',
+  },
+];
+
 export const INITIAL_PRODUCTS = [
   ...QUINCAILLERIE_BTP_PRODUCTS,
   ...BTP_ARRIVAGE_DEC2026_PRODUCTS,
@@ -7488,6 +7647,9 @@ export const INITIAL_PRODUCTS = [
   ...MODE_Timberland_NEWBALANCE_PRODUCTS,
   ...CHAUSSURES_BIG_SHOES_PRODUCTS,
   ...TIMBERLAND_BOOT_PRODUCTS,
+  ...MONTRES_PATEK_PHILIPPE_PRODUCTS,
+  ...SNEAKERS_PUMA_NOIR_PRODUCTS,
+  ...NIKE_AIR_FORCE_NOIR_PRODUCTS,
   {
     id: 'smartphone-nova-x12',
     slug: 'smartphone-nova-x12-128go',
