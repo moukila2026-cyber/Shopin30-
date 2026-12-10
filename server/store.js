@@ -1184,6 +1184,27 @@ export function createStore(adapterPromiseOrInstance) {
           );
         });
 
+        // ------------------------------------------------------------------
+        // MIGRATION UNIQUE — revalorisation des sacs Kemo (08/12/2026).
+        // Le prix code est la source de vérité pour ces 3 fiches : la synchro
+        // de complétude ne met jamais à jour une ligne existante (ON CONFLICT
+        // DO NOTHING), le prix 12500 F figé en base à l'arrivée de la vague
+        // devait être corrigé en 50 000 F. Appliqué une seule fois via
+        // marqueur, à l'image de la vague véhicules/enfants/fêtes.
+        // ------------------------------------------------------------------
+        await adapter.withTransaction(async (tx) => {
+          const marker = await tx.query(
+            `INSERT INTO store_settings (key, value)
+             VALUES ('catalog_kemo_revalorise_50000', '{"done":true}'::jsonb)
+             ON CONFLICT (key) DO NOTHING RETURNING key`
+          );
+          if (!marker.rows.length) return;
+          await tx.query(
+            `UPDATE products SET price = 50000, compare_at_price = NULL, updated_at = NOW()
+             WHERE id IN ('sac-kemo-marron', 'sac-kemo-rose', 'sac-kemo-noir')`
+          );
+        });
+
         return adapter;
       })().catch((err) => {
         initPromise = null;
