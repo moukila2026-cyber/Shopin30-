@@ -651,7 +651,7 @@ def scene_14(idx, total):
 
 
 def scene_15(idx, total):
-    bg = bg_navy(watermark="NEW", wm_size=460, wm_alpha=10, wm_xy=(W + 20, 120))
+    bg = bg_navy()
     card = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(card)
     top_meta(card, part="VENDRE", badge="ÉTAPE 3/6")
