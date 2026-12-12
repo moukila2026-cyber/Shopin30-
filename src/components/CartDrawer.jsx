@@ -33,6 +33,7 @@ import {
   buildOrderTrackingUrl,
   buildWhatsappOrderUrl,
   buildWhatsappServiceUrl,
+  isSafeJekoCheckoutUrl,
 } from '../lib/api.js';
 
 function makeRequestId() {
@@ -302,7 +303,7 @@ export function CartDrawer({
 
       // Le paiement client passe exclusivement par la page sécurisée Mobile Money.
       const redirectUrl = res.jekoCheckoutUrl || res.checkoutUrl;
-      if (redirectUrl && typeof window !== 'undefined') {
+      if (redirectUrl && typeof window !== 'undefined' && isSafeJekoCheckoutUrl(redirectUrl)) {
         window.location.href = redirectUrl;
         return;
       }

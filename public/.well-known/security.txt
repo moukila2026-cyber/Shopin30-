@@ -1,0 +1,9 @@
+# Signalement de vulnérabilité — Pèrôkadô
+# Merci de nous laisser un délai raisonnable avant toute divulgation publique.
+
+Contact: https://wa.me/2250501303343
+Contact: mailto:securite@perokado.com
+Expires: 2027-12-31T23:59:00.000Z
+Preferred-Languages: fr, en
+Canonical: https://www.perokado.com/.well-known/security.txt
+Policy: https://www.perokado.com/confidentialite
