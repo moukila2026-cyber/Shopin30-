@@ -18,3 +18,7 @@ echecs.txt
 # Rendu vidéo : artefacts lourds, régénérables avec video-assets/ (voir VIDEO_3MIN_PEROKADO.md)
 video-assets/build/
 video-perokado/
+
+# Python
+__pycache__/
+*.pyc
