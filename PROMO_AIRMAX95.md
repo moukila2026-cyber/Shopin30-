@@ -1,0 +1,173 @@
+# PEROKADO — Spot produit 30 s « Nike Air Max 95 »
+
+**Fichier vidéo :** `video-perokado/PEROKADO-AirMax95-30s-1080x1920.mp4` (9:16, 30 s)
+**Version large :** `video-perokado/PEROKADO-AirMax95-30s-1920x1080.mp4` (16:9)
+**Couverture :** `video-perokado/PEROKADO-AirMax95-couverture.jpg`
+
+Spot full motion design : la photo produit fournie par le commerçant est le
+héros, tout le reste (fonds, typographie, formes, QR, transitions) est dessiné
+image par image à 30 i/s. Pas de capture d'écran, pas de voix off : le spot
+fonctionne **sans le son** (tout est écrit à l'écran) et la musique originale +
+sound design (impacts, whooshs, ding) porte le rythme.
+
+---
+
+## 1. La fiche produit (source de vérité)
+
+| Champ | Valeur |
+|---|---|
+| Produit | Nike Air Max 95 Neuve avec Carton — Pointures 40 à 45 |
+| URL | https://www.perokado.com/produit/nike-air-max-95-neuve-avec-carton-pointures-40-a-45 |
+| Prix | **30 000 F** |
+| Stock | 10 |
+| Badge | « Avec carton » |
+| Catégorie | Mode (rayon Chaussures) |
+| Pointures | 40, 41, 42, 43, 44, 45 — précision en note de commande |
+| État | Neuve, jamais portée, carton d'origine |
+| Livraison | Daloa commune 1 000 F · périphérie 1 500 F · expédition 2 000 F |
+| Paiement | Wave, Orange Money, MTN, Moov, Djamo |
+| Contact | WhatsApp +225 05 01 30 33 43 |
+
+Description reprise du site :
+> Nike Air Max 95 neuve livrée dans son carton d'origine, pointures disponibles du
+> 40 au 45 (précisez votre pointure en note à la commande). Coussin d'air Air Max
+> visible au talon et à l'avant-pied : le classique Nike des années 90, neuf et
+> prêt à porter.
+
+Le QR code du spot encode **exactement cette URL** (vérifié au décodage) : un scan
+ouvre la fiche, il n'y a rien à chercher.
+
+### ⚠️ Un point à trancher avant diffusion
+
+La photo que tu as envoyée montre un coloris **gris / blanc / rouge** (Swoosh
+rouge). Les 6 photos actuellement sur la fiche montrent le coloris **gris & vert
+volt**, et la description du site parle de « vert volt ».
+
+Deux options, au choix :
+
+1. **Ajouter ta photo à la fiche** (recommandé) et préciser le coloris dans le
+   titre/description — sinon le client scanne le QR, arrive sur la fiche et voit
+   une autre couleur : c'est la première cause d'abandon et de retour.
+2. **Refaire le spot avec les photos du site** : le script est paramétré, il suffit
+   de remplacer `video-assets/motion/assets/airmax-95.jpg` et de relancer le rendu
+   (30 s de calcul). Dis-moi si tu préfères cette version.
+
+Tant que la fiche n'est pas mise à jour, le spot reste juste sur le produit, le
+prix, le stock, les pointures et le carton — mais la couleur montrée n'est pas
+celle des photos de la fiche.
+
+---
+
+## 2. Découpage du spot (30 s)
+
+| TC | Durée | À l'écran | Rôle |
+|---|---|---|---|
+| 0:00 → 0:03 | 3,0 s | « ELLE EST LÀ. » + « NIKE AIR MAX 95 » + **30 000 F** + la paire qui monte | **Hook** : arrêter le pouce en 1 seconde |
+| 0:03 → 0:06,4 | 3,4 s | Photo plein cadre, 3 badges : NEUVE · AVEC CARTON · 40 à 45 | Identification immédiate |
+| 0:06,4 → 0:10,2 | 3,8 s | 3 zooms annotés : bulles d'air, mesh, daim & coutures | Preuve produit |
+| 0:10,2 → 0:13,2 | 3,0 s | Règle 40 → 45 animée + 30 000 F + « stock limité : 10 paires » | Lever l'objection taille |
+| 0:13,2 → 0:16,8 | 3,6 s | Compteur 30 000 F, récap panier **31 000 F** (livraison incluse), moyens de paiement, bandeau livraison | Prix transparent |
+| 0:16,8 → 0:20,0 | 3,2 s | Le carton Nike + tampon « CARTON INCLUS » + paiement sécurisé | Réduire le risque |
+| 0:20,0 → 0:23,2 | 3,2 s | « 10 » géant + 10 pastilles cochées | Rareté honnête (stock réel) |
+| 0:23,2 → 0:26,8 | 3,6 s | **CTA** : QR vers la fiche, `perokado.com`, « Rayon Mode · Nike Air Max 95 », WhatsApp | Passer à l'acte |
+| 0:26,8 → 0:30,0 | 3,2 s | Logo, « Commandez en ligne, on livre chez vous », Daloa, WhatsApp, URL | Mémorisation |
+
+### Hooks alternatifs (si tu veux tester)
+
+1. **« ELLE EST LÀ. »** — retenu : court, curieux, fonctionne en 1 s.
+2. « 10 PAIRES. 6 POINTURES. 1 SEULE ADRESSE. » — plus factuel, bon en Reels.
+3. « ARRIVAGE AIR MAX 95 — 30 000 F, CARTON INCLUS. » — bon pour un statut WhatsApp.
+4. « LA 95 QUE TU CHERCHAIS EST ARRIVÉE À DALOA. » — plus local, plus direct.
+
+Pour changer le hook : modifier `p01()` dans
+`video-assets/motion/promo_airmax.py`, puis relancer le rendu.
+
+---
+
+## 3. Ce qui pousse à l'achat (et où c'est dit)
+
+| Levier | Sur quoi il repose | Où dans le spot |
+|---|---|---|
+| **Prix affiché tout de suite** | 30 000 F, sans « à partir de » | 0:00 et 0:13 |
+| **Coût total connu** | 30 000 + 1 000 de livraison = 31 000 F | 0:13 → 0:16 |
+| **Preuve produit** | Photo réelle, carton d'origine, détails zoomés | 0:03 → 0:20 |
+| **Objection taille levée** | 6 pointures, note de commande | 0:10 → 0:13 |
+| **Rareté honnête** | 10 paires, stock réel de la fiche | 0:20 → 0:23 |
+| **Risque perçu réduit** | Paiement mobile money validé sur téléphone, suivi QR, WhatsApp | 0:16 → 0:18 et 0:23 |
+| **Friction supprimée** | QR = fiche ouverte, zéro recherche | 0:23 → 0:26 |
+
+Pas de faux « plus que 2 en stock », pas de faux prix barré : la crédibilité fait
+la conversion sur un produit à 30 000 F.
+
+---
+
+## 4. Légendes prêtes à publier
+
+### Facebook (vidéo 9:16 en natif)
+
+> La Nike Air Max 95 est arrivée à Daloa. 👟
+>
+> Neuve, dans son carton d'origine, pointures 40 à 45 — 30 000 F.
+> Livraison Daloa 1 000 F, paiement Wave / Orange Money / MTN / Moov / Djamo,
+> suivi de commande par QR code.
+>
+> Il y en a 10. Précisez votre pointure en note, on s'occupe du reste.
+> 👉 perokado.com (rayon Mode) · 📱 WhatsApp +225 05 01 30 33 43
+
+### Instagram / TikTok (Reels)
+
+> Air Max 95 · 30 000 F · carton inclus 📦
+> 6 pointures, 10 paires, livraison Daloa 1 000 F.
+> Lien en bio → perokado.com 👟
+> #Daloa #CotedIvoire #AirMax95 #SneakersAbidjan #Perokado
+
+### Statut WhatsApp (30 s, sans son)
+
+> 👟 NIKE AIR MAX 95 — 30 000 F
+> Neuve, carton d'origine, 40 → 45
+> Livraison Daloa 1 000 F
+> perokado.com · 05 01 30 33 43
+
+### Message aux clients qui demandent « c'est combien ? »
+
+> La Air Max 95 est à 30 000 F, carton d'origine, pointures 40 à 45.
+> Livraison Daloa 1 000 F (périphérie 1 500 F). Vous pouvez payer par Wave,
+> Orange Money, MTN, Moov ou Djamo. Dites-moi votre pointure, je vous prépare la
+> commande : perokado.com/produit/nike-air-max-95-neuve-avec-carton-pointures-40-a-45
+
+---
+
+## 5. Régénérer ou modifier
+
+```bash
+# 1) musique + sound design (30 s)  -> video-assets/build/promo_airmax.wav
+python3 video-assets/motion/promo_audio.py
+
+# 2) aperçus PNG pour vérifier des instants
+python3 video-assets/motion/promo_airmax.py preview 2 8 12 19 25 29
+
+# 3) rendu complet (≈30 s de calcul, 900 images)
+python3 video-assets/motion/promo_airmax.py
+```
+
+- **Textes / Prix** : dans `p01()` … `p09()` de `video-assets/motion/promo_airmax.py`.
+- **Photo produit** : remplacer `video-assets/motion/assets/airmax-95.jpg`
+  (format portrait, 960 × 1280 conseillé) et ajuster les zones `Z_SHOES`,
+  `Z_AIR`, `Z_MESH`, `Z_SOLE`, `BOX_CARTON` en haut du fichier.
+- **QR** : régénéré avec l'URL de la fiche (`qrcode`) dans
+  `video-assets/motion/assets/qr-airmax.png` — à refaire si le slug change.
+- **Version 16:9** : composition du master 9:16 sur fond flou (commande ffmpeg
+  identique à celle de `VIDEO_3MIN_PEROKADO.md`, section 6).
+
+---
+
+## 6. Checklist avant publication
+
+- [ ] La photo du spot correspond au coloris réellement vendu sur la fiche.
+- [ ] Prix (30 000 F) et stock (10) à jour sur le site.
+- [ ] Le QR ouvre bien la fiche (tester avec deux téléphones différents).
+- [ ] Pointures annoncées disponibles (40 → 45).
+- [ ] Livraison Daloa 1 000 F confirmée le jour de la publication.
+- [ ] Numéro WhatsApp affiché : +225 05 01 30 33 43.
+- [ ] Publier en 9:16 natif (pas de lien YouTube), sous-titres inutiles : tout est écrit.
+- [ ] Répondre aux commentaires dans l'heure (le spot est fait pour ça).
