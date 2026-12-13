@@ -16,6 +16,22 @@ sur plaque translucide) et dans le `.srt` — le spot reste lisible sans son.
 
 ---
 
+## 0. Liens des fichiers
+
+| Fichier | Lien |
+|---|---|
+| Spot 9:16 (à publier) | https://drive.google.com/file/d/1xlFuIqpJ1n2rrnqaOA3htjn9sEeTXyTv/view |
+| Spot 16:9 | https://drive.google.com/file/d/1Ox6R8_3OrWEWjvxOUyRsSA974yglnoF2/view |
+| Couverture | https://drive.google.com/file/d/1nVx1QcqPTjTi4psiOfaBbhJuZwS9MM6E/view |
+| Sous-titres SRT | https://drive.google.com/file/d/1j7WB5MRmp-VUXEIJDClzhG1WJLWo4Fts/view |
+
+Téléchargement direct (9:16) :
+https://drive.google.com/uc?export=download&id=1xlFuIqpJ1n2rrnqaOA3htjn9sEeTXyTv
+
+Les fichiers sont aussi dans `video-perokado/` dans le dépôt (dossier ignoré par git).
+
+---
+
 ## 1. La fiche produit (source de vérité)
 
 | Champ | Valeur |
