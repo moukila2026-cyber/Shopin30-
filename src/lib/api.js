@@ -81,6 +81,23 @@ export async function apiFetch(path, options = {}) {
   return data;
 }
 
+/**
+ * Une redirection de paiement ne doit JAMAIS pouvoir quitter le domaine Jèko.
+ * Le serveur le garantit déjà ; ce garde-fou côté navigateur protège aussi
+ * contre une donnée altérée en base ou un ancien enregistrement.
+ */
+export function isSafeJekoCheckoutUrl(url) {
+  try {
+    const parsed = new URL(String(url || ''));
+    return (
+      parsed.protocol === 'https:' &&
+      (parsed.hostname === 'pay.jeko.africa' || parsed.hostname === 'api.jeko.africa')
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function buildOrderTrackingUrl(order, originOverride) {
   let origin =
     originOverride ||

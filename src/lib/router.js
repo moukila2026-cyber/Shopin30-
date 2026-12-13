@@ -16,6 +16,11 @@ export function parseRoute(pathname = typeof window !== 'undefined' ? window.loc
   if (segments.length === 1 && (segments[0] === 'marketplace' || segments[0] === 'marche-vendeurs')) {
     return { name: 'marketplace' };
   }
+  // Recherche partageable (/recherche?q=frigo) : le lien envoyé sur WhatsApp
+  // ouvre directement les résultats.
+  if (segments.length === 1 && (segments[0] === 'recherche' || segments[0] === 'search')) {
+    return { name: 'search' };
+  }
   if (segments.length >= 2) {
     const [kind, param] = segments;
     if (kind === 'produit' && param) return { name: 'product', param: decodeURIComponent(param) };
@@ -36,6 +41,11 @@ export function productPath(slug) {
 }
 export function rayonPath(id) {
   return `/rayon/${id}`;
+}
+/** Page de résultats de recherche : /recherche?q=frigo */
+export function searchPath(query) {
+  const q = String(query || '').trim();
+  return q ? `/recherche?q=${encodeURIComponent(q)}` : '/recherche';
 }
 export function cityPath(slug) {
   return `/ville/${slug}`;

@@ -37,10 +37,16 @@ Propulsée par **React 19 + Vite + Tailwind CSS 4** côté interface, **Express 
 ### Sécurité Renforcée
 - **Recalcul intégral côté serveur** : aucun montant envoyé par le navigateur n’est accepté tel quel.
 - **Sessions signées HMAC-SHA256** (`HttpOnly`, `SameSite=Lax`, `Secure` en HTTPS) + comparaison du mot de passe en temps constant (`crypto.timingSafeEqual`).
-- **Protection CSRF Same-Origin** sur toutes les routes mutantes (`POST`, `PUT`, `PATCH`, `DELETE`).
-- **Limitation de débit (`express-rate-limit`)** sur la connexion `/admin`, la validation de commandes et le suivi de colis.
+- **Protection CSRF à trois verrous** sur toutes les routes mutantes (`POST`, `PUT`, `PATCH`, `DELETE`) : `Sec-Fetch-Site`, `Origin` vérifié, cookie `SameSite=Lax`.
+- **Limitation de débit (`express-rate-limit`)** sur la connexion admin, les inscriptions/connexions vendeur, les commandes, les avis, le suivi de colis et les changements de mot de passe.
+- **Cloisonnement strict des rôles** (administrateur / agent / vendeur) : les données financières et le diagnostic de sécurité sont réservés à l’administrateur principal ; un jeton vendeur ne peut jamais ouvrir la console.
+- **Politique de mot de passe vendeur** (10 caractères minimum, refus des mots de passe courants) et mots de passe stockés en `scrypt`.
 - **Validation stricte des entrées (`Zod v4`)** et vérification des signatures binaires (*magic bytes* JPG/PNG/WebP) lors de l’upload de photos produits.
-- **En-têtes HTTP durcis (`Helmet` + `vercel.json`)** : CSP, `X-Content-Type-Options: nosniff`, `X-Robots-Tag: noindex` sur `/admin`.
+- **En-têtes HTTP durcis (`Helmet` + `vercel.json`)** : CSP sans cadre externe, `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, HSTS, `X-Robots-Tag: noindex` sur `/admin` et `/api`.
+- **Diagnostic et journal de sécurité** : `/api/health` expose l’état de configuration sans secret, `/api/admin/security` et l’onglet *Statistiques & Journal* listent les connexions réussies/échouées, et `/.well-known/security.txt` ouvre un canal de signalement.
+- **Anti-redirection de paiement** : origine canonique (`PUBLIC_ORIGIN`), hôte vérifié, domaine Jèko contrôlé côté serveur **et** navigateur.
+
+Voir **[SECURITE_PEROKADO.md](./SECURITE_PEROKADO.md)** pour le dossier complet (menaces, procédure anti-intrusion, sauvegardes, réponse à incident) et **[PLAN_NOTORIETE_DALOA.md](./PLAN_NOTORIETE_DALOA.md)** pour le plan de notoriété locale.
 
 ---
 

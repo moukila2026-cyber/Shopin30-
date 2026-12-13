@@ -13,7 +13,12 @@ import {
   MessageCircle,
 } from 'lucide-react';
 import { formatFcfa } from '../../shared/catalog.js';
-import { apiFetch, buildOrderTrackingUrl, buildWhatsappServiceUrl } from '../lib/api.js';
+import {
+  apiFetch,
+  buildOrderTrackingUrl,
+  buildWhatsappServiceUrl,
+  isSafeJekoCheckoutUrl,
+} from '../lib/api.js';
 
 const STATUS_META = {
   pending: {
@@ -257,7 +262,7 @@ export function OrderTrackerModal({ open, onClose, initialTrack, whatsappNumber 
               </div>
 
               {/* Si le client n'a pas encore finalisé son paiement dans Mobile Money, lui permettre d'ouvrir Mobile Money en 1 clic */}
-              {order.status === 'pending' && order.jekoRedirectUrl && (
+              {order.status === 'pending' && isSafeJekoCheckoutUrl(order.jekoRedirectUrl) && (
                 <a
                   href={order.jekoRedirectUrl}
                   className="w-full py-2.5 px-4 rounded-full bg-[#2855A6] hover:bg-[#1F4387] text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-2xs"

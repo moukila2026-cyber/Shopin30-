@@ -25,6 +25,7 @@ import {
   Star,
   ShoppingCart,
   Store,
+  ShieldCheck,
 } from 'lucide-react';
 import { BRAND, CATEGORIES, formatFcfa, inferHeavyShipping } from '../../shared/catalog.js';
 import {
@@ -55,7 +56,7 @@ export default function AdminApp() {
   const [loginError, setLoginError] = React.useState('');
   const [loginBusy, setLoginBusy] = React.useState(false);
 
-  const [tab, setTab] = React.useState('orders'); // 'orders' | 'products' | 'promos' | 'agents' | 'reviews' | 'carts' | 'stats' | 'settings'
+  const [tab, setTab] = React.useState('orders'); // 'orders' | 'products' | 'promos' | 'agents' | 'reviews' | 'carts' | 'marketplace' | 'stats' | 'settings'
   const [overview, setOverview] = React.useState(null);
   const [loadingData, setLoadingData] = React.useState(false);
   const [toast, setToast] = React.useState('');
@@ -92,6 +93,8 @@ export default function AdminApp() {
 
   // Marketplace : boutiques partenaires, articles à modérer, reversements
   const [marketplace, setMarketplace] = React.useState(null);
+  // Posture de sécurité (réservée à l'administrateur principal)
+  const [security, setSecurity] = React.useState(null);
   const [mkBusyId, setMkBusyId] = React.useState('');
 
   // Catalogue : n'afficher que les articles auxquels il manque des vues, pour
@@ -171,6 +174,23 @@ export default function AdminApp() {
   React.useEffect(() => {
     if (authState.authenticated && tab === 'marketplace') loadMarketplace();
   }, [authState.authenticated, tab, loadMarketplace]);
+
+  // Diagnostic de sécurité : chargé une seule fois pour l'administrateur.
+  // Aucun secret n'est renvoyé, uniquement des états et des avertissements.
+  React.useEffect(() => {
+    const adminRole = overview?.user?.role === 'admin' || authState.user?.role === 'admin';
+    if (!authState.authenticated || !adminRole) return undefined;
+    let cancelled = false;
+    apiFetch('/api/admin/security')
+      .then((data) => {
+        if (!cancelled) setSecurity(data);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authState.authenticated, authState.user, overview?.user?.role]);
 
   async function handleVendorStatus(vendor, status, commissionPercent) {
     setMkBusyId(vendor.id);
@@ -348,6 +368,10 @@ export default function AdminApp() {
     }
     setStoredAdminToken('');
     setOverview(null);
+    // Effacer les données sensibles chargées en mémoire (poste partagé) :
+    // un agent qui se connecte ensuite ne doit rien retrouver du compte admin.
+    setMarketplace(null);
+    setSecurity(null);
     setAuthState((prev) => ({ ...prev, authenticated: false, user: null }));
   }
 
@@ -884,7 +908,7 @@ export default function AdminApp() {
                   : ''
               }`,
               icon: Store,
-              show: true,
+              show: isAdmin,
             },
             { id: 'stats', label: 'Statistiques & Journal', icon: BarChart3, show: true },
             { id: 'settings', label: 'Zones & Paramètres', icon: Settings, show: isAdmin },
@@ -2022,6 +2046,66 @@ export default function AdminApp() {
 
         {tab === 'stats' && (
           <section className="grid lg:grid-cols-2 gap-6">
+            {isAdmin && security && (
+              <div className="lg:col-span-2 bg-white p-5 rounded-3xl border border-[#E5DEC9] space-y-3">
+                <h2 className="text-base font-bold text-[#0F443E] flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4" /> Sécurité & configuration du serveur
+                </h2>
+                {(security.posture?.warnings || []).length === 0 ? (
+                  <p className="text-xs font-semibold text-emerald-700">
+                    ✓ Aucune faiblesse de configuration détectée : clé de session dédiée et mot de passe
+                    administrateur robustes.
+                  </p>
+                ) : (
+                  <ul className="space-y-2">
+                    {security.posture.warnings.map((warning) => (
+                      <li
+                        key={warning}
+                        className="text-xs p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 flex items-start gap-2"
+                      >
+                        <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                        <span>{warning}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <div className="grid sm:grid-cols-3 gap-2 text-xs">
+                  <div className="p-2.5 rounded-xl bg-[#FAF7F0] border border-[#EAE2CE]">
+                    <p className="text-stone-500 font-semibold">Clé de session</p>
+                    <p className="font-bold text-[#0F443E] mt-0.5">
+                      {security.posture?.sessionSecret === 'dedicated'
+                        ? 'Dédiée ✓'
+                        : security.posture?.sessionSecret === 'weak'
+                          ? 'Trop courte ⚠'
+                          : security.posture?.sessionSecret === 'missing'
+                            ? 'Absente ✗'
+                            : 'Dérivée du mot de passe ⚠'}
+                    </p>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-[#FAF7F0] border border-[#EAE2CE]">
+                    <p className="text-stone-500 font-semibold">Mot de passe admin</p>
+                    <p className="font-bold text-[#0F443E] mt-0.5">
+                      {security.posture?.adminPassword === 'strong'
+                        ? 'Robuste ✓'
+                        : security.posture?.adminPassword === 'weak'
+                          ? 'Trop court ⚠'
+                          : 'Absent ✗'}
+                    </p>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-[#FAF7F0] border border-[#EAE2CE]">
+                    <p className="text-stone-500 font-semibold">Durée de session</p>
+                    <p className="font-bold text-[#0F443E] mt-0.5">
+                      {security.posture?.sessionTtlHours ?? 12} h
+                    </p>
+                  </div>
+                </div>
+                <p className="text-[11px] text-stone-500">
+                  Les connexions (réussies et échouées) sont journalisées plus bas. En cas d’échecs
+                  répétés inattendus, changez le mot de passe administrateur et révoquez les codes
+                  agents depuis l’onglet « Équipe & Codes ».
+                </p>
+              </div>
+            )}
             <div className="bg-white p-5 rounded-3xl border border-[#E5DEC9] space-y-4">
               <h2 className="text-base font-bold text-[#0F443E]">
                 Ventes par ville / zone (Daloa & alentours)

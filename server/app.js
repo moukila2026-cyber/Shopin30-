@@ -23,6 +23,7 @@ import {
   clearCustomerSessionCookie,
   detectSafeImageMime,
   getEffectiveAdminPassword,
+  getSecurityPosture,
   isAdminConfigured,
   parseCookies,
   serializeSessionCookie,
@@ -79,6 +80,54 @@ const ROOT_DIR = path.resolve(__dirname, '..');
 // domaine de production — le même que SITE_URL côté boutique (src/lib/seo.js).
 const SITE_ORIGIN = String(process.env.PUBLIC_ORIGIN || 'https://www.perokado.com').replace(/\/+$/, '');
 
+// Hôtes de confiance pour construire une URL absolue à partir de la requête.
+// Sans cette liste, un simple en-tête `Host` forgé suffirait à faire pointer un
+// lien de retour de paiement (ou une alerte) vers un domaine pirate.
+const EXTRA_ALLOWED_HOSTS = String(process.env.ALLOWED_HOSTS || '')
+  .split(',')
+  .map((h) => h.trim().toLowerCase())
+  .filter(Boolean);
+
+function isTrustedRequestHost(host) {
+  if (!host || typeof host !== 'string') return false;
+  const clean = host.split(',')[0].trim().toLowerCase();
+  if (!clean) return false;
+  let canonicalHost = '';
+  try {
+    canonicalHost = new URL(SITE_ORIGIN).host.toLowerCase();
+  } catch {
+    canonicalHost = '';
+  }
+  if (clean === canonicalHost) return true;
+  if (EXTRA_ALLOWED_HOSTS.includes(clean)) return true;
+  // Développement local et aperçus de préproduction uniquement.
+  return (
+    /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(clean) ||
+    /^[a-z0-9-]+(\.[a-z0-9-]+)*\.vercel\.app$/.test(clean) ||
+    /^[a-z0-9-]+(\.[a-z0-9-]+)*\.e2b\.app$/.test(clean) ||
+    /^[a-z0-9-]+(\.[a-z0-9-]+)*\.arena\.ai$/.test(clean)
+  );
+}
+
+/**
+ * Origine publique à utiliser dans un lien absolu (retour Jèko, webhook).
+ * PUBLIC_ORIGIN est la source de vérité ; à défaut, l'en-tête Host n'est retenu
+ * que s'il appartient à la liste de confiance, sinon on retombe sur le domaine
+ * canonique de la boutique.
+ */
+function resolvePublicOrigin(req, production) {
+  const explicit = String(process.env.PUBLIC_ORIGIN || '').trim();
+  if (explicit) return explicit.replace(/\/+$/, '');
+  const headerHost = String(req.headers['x-forwarded-host'] || req.headers.host || '')
+    .split(',')[0]
+    .trim();
+  if (headerHost && isTrustedRequestHost(headerHost)) {
+    const proto = isSecureRequest(req, production) ? 'https' : 'http';
+    return `${proto}://${headerHost}`;
+  }
+  return SITE_ORIGIN;
+}
+
 function extractToken(req) {
   const auth = req.headers.authorization || '';
   if (auth.startsWith('Bearer ')) {
@@ -96,16 +145,35 @@ function isSecureRequest(req, production) {
   return typeof proto === 'string' && proto.split(',')[0].trim() === 'https';
 }
 
-// Vérifie que les requêtes mutantes proviennent bien de la même origine (anti-CSRF)
+// Vérifie que les requêtes mutantes proviennent bien de la même origine (anti-CSRF).
+// Trois barrières cumulées :
+//   1. l'en-tête `Sec-Fetch-Site` (posé par le navigateur, non falsifiable par
+//      une page web) refuse tout appel inter-sites, même sans cookie ;
+//   2. `Origin` doit correspondre à l'hôte servi ou à une origine déclarée ;
+//   3. les clients sans navigateur (API, scripts, tests) restent acceptés,
+//      puisqu'ils ne peuvent pas être victimes d'un CSRF et que les cookies de
+//      session sont de toute façon `SameSite=Lax`.
 function enforceSameOrigin(req, res, next) {
   if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') {
     return next();
   }
+
+  const fetchSite = String(req.headers['sec-fetch-site'] || '').toLowerCase();
+  if (fetchSite === 'cross-site') {
+    return res.status(403).json({
+      error: 'Requête refusée : appel inter-sites bloqué (protection CSRF).',
+    });
+  }
+
   const origin = req.headers.origin;
   if (!origin) return next(); // Requêtes non-navigateur ou same-origin sans en-tête Origin
 
   try {
-    const originHost = new URL(origin).host.toLowerCase();
+    const parsedOrigin = new URL(origin);
+    if (parsedOrigin.protocol !== 'https:' && parsedOrigin.protocol !== 'http:') {
+      return res.status(403).json({ error: 'En-tête Origin invalide.' });
+    }
+    const originHost = parsedOrigin.host.toLowerCase();
     const reqHost = String(req.headers['x-forwarded-host'] || req.headers.host || '')
       .split(',')[0]
       .trim()
@@ -117,6 +185,16 @@ function enforceSameOrigin(req, res, next) {
       if (!trimmed) continue;
       try {
         allowedHosts.add(new URL(trimmed).host.toLowerCase());
+      } catch {
+        // ignore invalid URL
+      }
+    }
+    for (const extra of String(process.env.ALLOWED_ORIGINS || '')
+      .split(',')
+      .map((v) => v.trim())
+      .filter(Boolean)) {
+      try {
+        allowedHosts.add(new URL(extra).host.toLowerCase());
       } catch {
         // ignore invalid URL
       }
@@ -141,9 +219,35 @@ export function createApp({
 } = {}) {
   const app = express();
   app.disable('x-powered-by');
-  app.set('trust proxy', 1);
 
-  // En-têtes de sécurité HTTP (Helmet) — compatibles avec l'aperçu en direct (iframe cross-origin) et la production Vercel
+  // Nombre de proxys de confiance. En accès direct (port 3000 exposé), faire
+  // confiance à X-Forwarded-For permettrait de contourner tous les limiteurs de
+  // débit en changeant d'IP à chaque requête. On ne fait donc confiance qu'à la
+  // boucle locale par défaut, et à Vercel (1 saut) ou à TRUST_PROXY explicite.
+  const trustProxyEnv = String(process.env.TRUST_PROXY || '').trim();
+  const trustProxy = trustProxyEnv
+    ? /^\d+$/.test(trustProxyEnv)
+      ? Number(trustProxyEnv)
+      : trustProxyEnv
+    : process.env.VERCEL
+      ? 1
+      : 'loopback';
+  app.set('trust proxy', trustProxy);
+
+  // Cadres autorisés à afficher le site (anti-clickjacking). Par défaut :
+  // uniquement sa propre origine. Un domaine de préproduction peut être ajouté
+  // explicitement via CSP_FRAME_ANCESTORS, jamais par défaut en production.
+  const frameAncestors = [
+    "'self'",
+    ...String(process.env.CSP_FRAME_ANCESTORS || '')
+      .split(',')
+      .map((v) => v.trim())
+      .filter(Boolean),
+  ];
+
+  // En-têtes de sécurité HTTP (Helmet) — la CSP n'est émise qu'en production ;
+  // en développement, Vite injecte des scripts inline et l'aperçu en direct
+  // s'affiche dans une iframe.
   app.use(
     helmet({
       contentSecurityPolicy: production
@@ -157,10 +261,13 @@ export function createApp({
               connectSrc: ["'self'"],
               frameSrc: ["'self'"],
               mediaSrc: ["'self'"],
+              workerSrc: ["'self'"],
+              manifestSrc: ["'self'"],
               objectSrc: ["'none'"],
               baseUri: ["'self'"],
               formAction: ["'self'"],
-              frameAncestors: ["'self'", 'https://*.e2b.app', 'https://*.arena.ai'],
+              frameAncestors,
+              upgradeInsecureRequests: [],
             },
           }
         : false,
@@ -168,6 +275,8 @@ export function createApp({
       crossOriginOpenerPolicy: false,
       crossOriginResourcePolicy: { policy: 'cross-origin' },
       frameguard: false, // Géré par CSP frame-ancestors en prod et compatible Live Preview
+      referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+      xPermittedCrossDomainPolicies: { permittedPolicies: 'none' },
     })
   );
 
@@ -179,6 +288,11 @@ export function createApp({
     limit: production ? 180 : 2000,
     standardHeaders: 'draft-7',
     legacyHeaders: false,
+    // Les photos produits (lecture seule, mises en cache un jour) ne comptent
+    // pas : sur un réseau mobile partagé (NAT opérateur), une page de 24
+    // articles suffirait sinon à bloquer plusieurs clients à Daloa.
+    skip: (req) =>
+      req.method === 'GET' && /^\/products\/[^/]+\/photo$/.test(String(req.path || '')),
     message: { error: 'Trop de requêtes. Veuillez patienter quelques secondes.' },
   });
 
@@ -244,6 +358,27 @@ export function createApp({
     legacyHeaders: false,
     message: { error: 'Trop de recherches de suivi. Réessayez dans quelques instants.' },
   });
+
+  // Changement de mot de passe vendeur : strictement borné, car chaque essai
+  // vérifie le mot de passe actuel (force brute d'un mot de passe volé).
+  const vendorPasswordLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: production ? 10 : 100,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    message: {
+      error: 'Trop de tentatives de changement de mot de passe. Réessayez dans quelques minutes.',
+    },
+  });
+
+  // Repli défensif : journalisation des évènements de sécurité. N'échoue
+  // jamais la requête, même si la base est momentanément indisponible.
+  function recordSecurityEvent(action, details = {}, actor = 'security') {
+    if (typeof store?.recordSecurityEvent !== 'function') return;
+    Promise.resolve()
+      .then(() => store.recordSecurityEvent(action, { actor, details }))
+      .catch(() => {});
+  }
 
   app.use('/api', generalApiLimiter);
 
@@ -311,8 +446,8 @@ export function createApp({
   // Upload binaire d'image produit (jusqu'à 4 Mo max)
   app.put(
     '/api/admin/products/:id/photo',
-    express.raw({ type: ['image/jpeg', 'image/png', 'image/webp'], limit: '4mb' }),
     requireAuth('admin'),
+    express.raw({ type: ['image/jpeg', 'image/png', 'image/webp'], limit: '4mb' }),
     async (req, res, next) => {
       try {
         const buf = req.body;
@@ -342,8 +477,8 @@ export function createApp({
   // garde-fous binaires que l'admin, propriété de la fiche vérifiée en base).
   app.put(
     '/api/vendor/products/:id/photo',
-    express.raw({ type: ['image/jpeg', 'image/png', 'image/webp'], limit: '4mb' }),
     requireVendorAuth(),
+    express.raw({ type: ['image/jpeg', 'image/png', 'image/webp'], limit: '4mb' }),
     async (req, res, next) => {
       try {
         const buf = req.body;
@@ -522,11 +657,17 @@ export function createApp({
   app.get('/api/health', async (_req, res) => {
     try {
       const health = await store.healthCheck();
+      // Diagnostic public volontairement minimal : on indique seulement si la
+      // configuration est saine. Le détail (clé dérivée, mot de passe court)
+      // reste réservé à l'administrateur connecté : l'exposer publiquement
+      // indiquerait à un attaquant quelle faiblesse exploiter.
+      const posture = getSecurityPosture();
       res.json({
         ok: true,
         brand: BRAND.name,
         storage: health.storage,
         adminConfigured: isAdminConfigured(),
+        security: { ok: posture.warnings.length === 0, production: posture.production },
         // Commit réellement servi : permet à l'audit de production de vérifier
         // qu'il teste bien la version attendue (et non un build encore en cours).
         commit: String(process.env.VERCEL_GIT_COMMIT_SHA || ''),
@@ -724,11 +865,10 @@ export function createApp({
       ]);
 
       let checkoutUrl = null;
-      const proto = isSecureRequest(req, production) ? 'https' : 'http';
-      const reqHost = String(req.headers['x-forwarded-host'] || req.headers.host || 'localhost:3000')
-        .split(',')[0]
-        .trim();
-      const origin = (process.env.PUBLIC_ORIGIN || `${proto}://${reqHost}`).replace(/\/+$/, '');
+      // Origine des URL de retour Jèko : jamais construite depuis un en-tête
+      // Host non vérifié (risque de redirection du paiement vers un domaine
+      // pirate). Voir resolvePublicOrigin().
+      const origin = resolvePublicOrigin(req, production);
 
       {
         if (result.duplicate && result.order?.jekoRedirectUrl) {
@@ -911,11 +1051,24 @@ export function createApp({
       }
 
       if (!userPayload) {
+        // Ralentissement constant des échecs : la limitation de débit borne le
+        // volume, ce délai rend chaque essai coûteux même en cas de tentative
+        // distribuée. Le tout sans révéler si le mot de passe ou le code existe.
+        if (production) await new Promise((resolve) => setTimeout(resolve, 350));
+        recordSecurityEvent('auth.login_failed', {
+          ip: String(req.ip || '').slice(0, 60),
+          credentialKind: credential.toUpperCase().startsWith('PKD-') ? 'agent-code' : 'admin-password',
+        });
         return res.status(401).json({
           error: 'Mot de passe administrateur ou code agent incorrect.',
         });
       }
 
+      recordSecurityEvent(
+        'auth.login_success',
+        { ip: String(req.ip || '').slice(0, 60), role: userPayload.role },
+        userPayload.role === 'admin' ? 'admin' : `agent:${userPayload.name}`
+      );
       const token = signSessionToken(userPayload);
       res.setHeader('Set-Cookie', serializeSessionCookie(token, isSecureRequest(req, production)));
       res.json({
@@ -952,14 +1105,7 @@ export function createApp({
         [promos, agents] = await Promise.all([store.listPromoCodes(), store.listAgents()]);
       }
 
-      const proto = isSecureRequest(req, production) ? 'https' : 'http';
-      const reqHost = String(req.headers['x-forwarded-host'] || req.headers.host || '')
-        .split(',')[0]
-        .trim();
-      const origin = (process.env.PUBLIC_ORIGIN || (reqHost ? `${proto}://${reqHost}` : '')).replace(
-        /\/+$/,
-        ''
-      );
+      const origin = resolvePublicOrigin(req, production);
 
       res.json({
         user: req.user,
@@ -971,6 +1117,21 @@ export function createApp({
         agents,
         paymentIntegration: getPaymentIntegrationStatus(origin),
       });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // Journal des évènements de sécurité (connexions, échecs, révocations,
+  // changements de mot de passe). Réservé à l'administrateur principal : c'est
+  // l'outil de détection d'une tentative d'intrusion, pas un écran d'équipe.
+  app.get('/api/admin/security', requireAuth('admin'), async (_req, res, next) => {
+    try {
+      const [auditLogs, posture] = await Promise.all([
+        typeof store.listAuditLogs === 'function' ? store.listAuditLogs({ limit: 200 }) : [],
+        Promise.resolve(getSecurityPosture()),
+      ]);
+      res.json({ posture, events: auditLogs });
     } catch (err) {
       next(err);
     }
@@ -1286,7 +1447,7 @@ export function createApp({
   // ESPACE VENDEUR (/vendeur) — inscription, connexion, gestion autonome
   // ===========================================================================
 
-  app.post('/api/vendor/register', vendorAuthLimiter, async (req, res, next) => {
+  app.post('/api/vendor/register', vendorRegisterLimiter, vendorAuthLimiter, async (req, res, next) => {
     try {
       const payload = VendorRegisterSchema.parse(req.body);
       const { vendor, status } = await store.registerVendor(payload);
@@ -1318,11 +1479,21 @@ export function createApp({
       const { phone, password } = VendorLoginSchema.parse(req.body);
       const vendor = await store.authenticateVendor(phone, password);
       if (!vendor) {
+        if (production) await new Promise((resolve) => setTimeout(resolve, 350));
+        recordSecurityEvent('vendor.login_failed', {
+          ip: String(req.ip || '').slice(0, 60),
+          phoneSuffix: String(phone).replace(/\D/g, '').slice(-4),
+        });
         return res.status(401).json({
           error: 'Numéro de téléphone ou mot de passe incorrect.',
           code: 'BAD_CREDENTIALS',
         });
       }
+      recordSecurityEvent(
+        'vendor.login_success',
+        { ip: String(req.ip || '').slice(0, 60), vendorId: vendor.id },
+        `vendor:${vendor.shopName}`
+      );
       const token = signSessionToken({
         role: 'vendor',
         vendorId: vendor.id,
@@ -1381,7 +1552,7 @@ export function createApp({
     }
   });
 
-  app.put('/api/vendor/password', requireVendorAuth(), async (req, res, next) => {
+  app.put('/api/vendor/password', vendorPasswordLimiter, requireVendorAuth(), async (req, res, next) => {
     try {
       const { currentPassword, newPassword } = VendorPasswordSchema.parse(req.body);
       await store.changeVendorPassword(req.vendor.id, currentPassword, newPassword);
@@ -1454,7 +1625,7 @@ export function createApp({
   // ADMINISTRATION DE LA MARKETPLACE (validation boutiques, modération, paie)
   // ===========================================================================
 
-  app.get('/api/admin/marketplace', requireAuth('any'), async (_req, res, next) => {
+  app.get('/api/admin/marketplace', requireAuth('admin'), async (_req, res, next) => {
     try {
       const [overview, vendors, payouts, allProducts] = await Promise.all([
         store.getMarketplaceOverview(),
@@ -1503,7 +1674,7 @@ export function createApp({
     }
   });
 
-  app.get('/api/admin/payouts', requireAuth('any'), async (req, res, next) => {
+  app.get('/api/admin/payouts', requireAuth('admin'), async (req, res, next) => {
     try {
       const payouts = await store.listAllPayouts({
         status: String(req.query.status || 'all'),

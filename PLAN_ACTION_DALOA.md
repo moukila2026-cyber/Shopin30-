@@ -1,3 +1,5 @@
+> **Pour aller plus loin :** voir [PLAN_NOTORIETE_DALOA.md](./PLAN_NOTORIETE_DALOA.md) (campagne locale 90 jours) et [SECURITE_PEROKADO.md](./SECURITE_PEROKADO.md) (procédure anti-intrusion).
+>
 > **Mise à jour :** ce plan est historique. Le paiement des commandes clients est désormais prévu exclusivement par le checkout Jèko; Wave n’est disponible qu’en tant qu’opérateur au sein de ce checkout (aucun paiement Wave direct). Les reversements Marketplace vendeurs restent hors périmètre.
 
 # Pèrôkadô n°1 à Daloa — ce qui est fait et ce qu'il vous reste à faire

@@ -14,7 +14,7 @@ import {
   ShieldCheck,
   Store,
 } from 'lucide-react';
-import { formatFcfa, matchesProductSearch } from '../../shared/catalog.js';
+import { formatFcfa, searchProducts } from '../../shared/catalog.js';
 import { buildWhatsappServiceUrl } from '../lib/api.js';
 
 export function Header({
@@ -55,9 +55,7 @@ export function Header({
   const suggestions = React.useMemo(() => {
     const q = (searchQuery || '').trim();
     if (!q) return [];
-    return products
-      .filter((p) => matchesProductSearch(p, q, categories))
-      .slice(0, 8);
+    return searchProducts(products, q, categories).slice(0, 8);
   }, [products, searchQuery, categories]);
 
   function scrollToCatalog() {

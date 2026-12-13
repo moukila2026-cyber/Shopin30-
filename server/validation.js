@@ -8,6 +8,7 @@ import {
   PAYMENT_METHOD_IDS,
   isValidIvorianPhone,
 } from '../shared/catalog.js';
+import { checkPasswordPolicy } from './security.js';
 const validCategoryIds = CATEGORIES.filter((c) => c.id !== 'all').map((c) => c.id);
 const validSlotIds = DELIVERY_SLOTS.map((s) => s.id);
 const validPaymentMethodIds = PAYMENT_METHOD_IDS;
@@ -120,7 +121,18 @@ export const ProductUpsertSchema = z.object({
   shortDescription: z.string().trim().max(260).optional().default(''),
   description: z.string().trim().max(2500).optional().default(''),
   specs: z.array(z.string().trim().min(1).max(160)).max(10).optional().default([]),
-  imageUrl: z.string().trim().max(300).optional(),
+  // Visuel de repli d'un article : chemin interne ou URL HTTPS uniquement.
+  // Interdit les schémas actifs (javascript:, data:, vbscript:) qui pourraient
+  // être exploités si un lien était généré depuis ce champ.
+  imageUrl: z
+    .string()
+    .trim()
+    .max(300)
+    .refine(
+      (v) => v === '' || /^\/images\/[A-Za-z0-9._/-]+$/.test(v) || /^https:\/\/[^\s"'<>]+$/.test(v),
+      'Visuel invalide : utilisez un chemin /images/… ou une URL HTTPS.'
+    )
+    .optional(),
   photoLabels: photoLabelsSchema,
 });
 
@@ -151,7 +163,15 @@ export const CreatePromoSchema = z.object({
 });
 
 export const StoreSettingsUpdateSchema = z.object({
-  whatsappNumber: z.string().trim().min(8).max(25),
+  whatsappNumber: z
+    .string()
+    .trim()
+    .min(8)
+    .max(25)
+    .refine((v) => {
+      const digits = v.replace(/\D/g, '');
+      return /^[+0-9 ().-]+$/.test(v) && digits.length >= 8 && digits.length <= 15;
+    }, 'Numéro WhatsApp invalide (8 à 15 chiffres, indicatif pays accepté).'),
   shippingDisclaimer: z.string().trim().min(10).max(400),
   announcementBanner: z.string().trim().max(220),
   storeOpen: z.boolean(),
@@ -235,10 +255,10 @@ export const VendorRegisterSchema = z.object({
     .min(8, 'Numéro de téléphone trop court.')
     .max(25, 'Numéro de téléphone trop long.')
     .regex(/^[0-9+ ().-]+$/, 'Numéro de téléphone invalide.'),
-  password: z
-    .string()
-    .min(6, 'Mot de passe trop court (6 caractères minimum).')
-    .max(128, 'Mot de passe trop long.'),
+  password: z.string().max(128, 'Mot de passe trop long.').superRefine((value, ctx) => {
+    const check = checkPasswordPolicy(value);
+    if (!check.ok) ctx.addIssue({ code: z.ZodIssueCode.custom, message: check.reason });
+  }),
   city: z.string().trim().max(60).optional().default('Daloa'),
   country: z.string().trim().max(4).optional().default('CI'),
   email: z
@@ -280,7 +300,10 @@ export const VendorProfileUpdateSchema = z.object({
 
 export const VendorPasswordSchema = z.object({
   currentPassword: z.string().min(1).max(128),
-  newPassword: z.string().min(6, 'Nouveau mot de passe trop court (6 caractères minimum).').max(128),
+  newPassword: z.string().max(128, 'Mot de passe trop long.').superRefine((value, ctx) => {
+    const check = checkPasswordPolicy(value);
+    if (!check.ok) ctx.addIssue({ code: z.ZodIssueCode.custom, message: check.reason });
+  }),
 });
 
 /**

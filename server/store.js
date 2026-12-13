@@ -1661,9 +1661,22 @@ export function createStore(adapterPromiseOrInstance) {
       );
     }
 
-    // Idempotence : si la même requête a déjà abouti, retourner la commande existante
+    // Idempotence : si la même requête a déjà abouti, retourner la commande
+    // existante — mais UNIQUEMENT au même client (même numéro normalisé). Sans
+    // cette vérification, un `requestId` deviné suffirait à lire le nom, le
+    // téléphone et le jeton de suivi d'une commande qui n'est pas la sienne.
     const existingReq = await db.query(`SELECT * FROM orders WHERE request_id = $1`, [payload.requestId]);
     if (existingReq.rows.length > 0) {
+      const sameCustomer = (row) =>
+        String(row.customer_phone_norm || '').replace(/\D/g, '') ===
+        String(normalizeIvorianPhone(payload.customerPhone) || '').replace(/\D/g, '');
+      if (!sameCustomer(existingReq.rows[0])) {
+        throw new BusinessError(
+          'Cette référence de demande a déjà été utilisée. Rafraîchissez la page pour repartir d’un panier propre.',
+          409,
+          'REQUEST_ID_CONFLICT'
+        );
+      }
       return { order: mapOrderRow(existingReq.rows[0]), duplicate: true };
     }
 
@@ -1679,9 +1692,19 @@ export function createStore(adapterPromiseOrInstance) {
     }
 
     return db.withTransaction(async (tx) => {
-      // Revérifier idempotence dans la transaction
+      // Revérifier idempotence dans la transaction (même règle de propriété)
       const dupCheck = await tx.query(`SELECT * FROM orders WHERE request_id = $1`, [payload.requestId]);
       if (dupCheck.rows.length > 0) {
+        const sameCustomer =
+          String(dupCheck.rows[0].customer_phone_norm || '').replace(/\D/g, '') ===
+          String(normalizeIvorianPhone(payload.customerPhone) || '').replace(/\D/g, '');
+        if (!sameCustomer) {
+          throw new BusinessError(
+            'Cette référence de demande a déjà été utilisée. Rafraîchissez la page pour repartir d’un panier propre.',
+            409,
+            'REQUEST_ID_CONFLICT'
+          );
+        }
         return { order: mapOrderRow(dupCheck.rows[0]), duplicate: true };
       }
 
@@ -2129,14 +2152,15 @@ export function createStore(adapterPromiseOrInstance) {
     if (token && row.tracking_token && timingSafeEqualStr(token.trim(), row.tracking_token)) {
       authorized = true;
     } else if (phone) {
+      // Comparaison EXACTE après normalisation (+225, espaces, tirets…). Une
+      // simple correspondance des 8 derniers chiffres laisserait passer un
+      // numéro d'un autre opérateur (05… au lieu de 07…) partageant la même fin.
       const phoneNorm = normalizeIvorianPhone(phone);
-      const storedDigits = String(row.customer_phone_norm || '').replace(/\D/g, '');
+      const storedDigits = String(
+        row.customer_phone_norm || normalizeIvorianPhone(row.customer_phone) || ''
+      ).replace(/\D/g, '');
       const inputDigits = String(phoneNorm || '').replace(/\D/g, '');
-      authorized =
-        storedDigits === inputDigits ||
-        (storedDigits.length >= 8 &&
-          inputDigits.length >= 8 &&
-          storedDigits.slice(-8) === inputDigits.slice(-8));
+      authorized = storedDigits.length >= 8 && storedDigits === inputDigits;
     }
 
     if (!authorized) return null;
@@ -3376,6 +3400,51 @@ export function createStore(adapterPromiseOrInstance) {
     };
   }
 
+  /**
+   * Journal d'un évènement de sécurité (connexion réussie ou échouée, etc.).
+   * N'échoue jamais : un incident de journalisation ne doit pas bloquer une
+   * requête légitime, et une base indisponible ne doit pas masquer l'erreur
+   * d'authentification renvoyée au client.
+   */
+  async function recordSecurityEvent(action, { actor = 'security', target = '', details = {} } = {}) {
+    try {
+      const db = await ensureReady();
+      await db.query(
+        `INSERT INTO audit_logs (actor, action, target, details) VALUES ($1, $2, $3, $4::jsonb)`,
+        [
+          String(actor || 'security').slice(0, 120),
+          String(action || 'event').slice(0, 120),
+          String(target || '').slice(0, 200),
+          JSON.stringify(details && typeof details === 'object' ? details : {}),
+        ]
+      );
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Derniers évènements du journal d'audit (console → onglet Sécurité). */
+  async function listAuditLogs({ limit = 200 } = {}) {
+    const db = await ensureReady();
+    const safeLimit = Math.min(Math.max(Number(limit) || 200, 1), 500);
+    const { rows } = await db.query(
+      `SELECT id, actor, action, target, details, created_at
+       FROM audit_logs
+       ORDER BY id DESC
+       LIMIT $1`,
+      [safeLimit]
+    );
+    return rows.map((row) => ({
+      id: Number(row.id),
+      actor: row.actor,
+      action: row.action,
+      target: row.target,
+      details: row.details || {},
+      createdAt: row.created_at,
+    }));
+  }
+
   async function healthCheck() {
     const db = await ensureReady();
     await db.query('SELECT 1');
@@ -3395,6 +3464,8 @@ export function createStore(adapterPromiseOrInstance) {
   return {
     ensureReady,
     healthCheck,
+    recordSecurityEvent,
+    listAuditLogs,
     getSettings,
     updateSettings,
     listPublicProducts,

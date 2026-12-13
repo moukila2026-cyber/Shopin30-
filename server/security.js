@@ -4,6 +4,8 @@
 import crypto from 'node:crypto';
 
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000; // 12 heures
+const SESSION_SECRET_MIN_LENGTH = 32;
+const ADMIN_PASSWORD_MIN_LENGTH = 12;
 
 export function hashSecret(secret) {
   return crypto.createHash('sha256').update(String(secret)).digest('hex');
@@ -40,6 +42,131 @@ export function isAdminConfigured() {
 export function getEffectiveAdminPassword() {
   const pw = (process.env.ADMIN_PASSWORD || '').trim();
   return pw.length >= 6 ? pw : null;
+}
+
+function isProductionRuntime() {
+  return process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL);
+}
+
+/**
+ * Diagnostic de configuration, SANS JAMAIS révéler un secret (ni sa valeur, ni
+ * sa longueur exacte). Sert à l'écran de santé `/api/health` et à la console
+ * pour repérer une configuration dangereuse avant qu'elle ne soit exploitée :
+ *   - pas de SESSION_SECRET dédié → les sessions dépendent du mot de passe admin
+ *   - mot de passe admin court → force brute réaliste
+ */
+export function getSecurityPosture() {
+  const sessionSecret = (process.env.SESSION_SECRET || '').trim();
+  const adminPassword = (process.env.ADMIN_PASSWORD || '').trim();
+  const production = isProductionRuntime();
+
+  let sessionSecretState = 'dedicated';
+  if (sessionSecret.length === 0) {
+    sessionSecretState = adminPassword ? 'derived-from-admin-password' : 'missing';
+  } else if (sessionSecret.length < SESSION_SECRET_MIN_LENGTH) {
+    sessionSecretState = 'weak';
+  }
+
+  let adminPasswordState = 'strong';
+  if (adminPassword.length === 0) adminPasswordState = 'missing';
+  else if (adminPassword.length < ADMIN_PASSWORD_MIN_LENGTH) adminPasswordState = 'weak';
+
+  const warnings = [];
+  if (production && sessionSecretState !== 'dedicated') {
+    warnings.push(
+      'SESSION_SECRET dédié absent ou trop court : les sessions sont signées avec une clé dérivée du mot de passe administrateur. Générez une clé de 64 caractères hexadécimaux (npm run secret:generate).'
+    );
+  }
+  if (production && adminPasswordState !== 'strong') {
+    warnings.push(
+      'ADMIN_PASSWORD absent ou trop court (12 caractères minimum recommandés) : la console d’administration est exposée à une attaque par force brute.'
+    );
+  }
+  return {
+    production,
+    sessionSecret: sessionSecretState,
+    adminPassword: adminPasswordState,
+    sessionTtlHours: SESSION_TTL_MS / 3_600_000,
+    warnings,
+  };
+}
+
+// -----------------------------------------------------------------------------
+// Politique de mot de passe des comptes créés en libre-service (vendeurs).
+// Volontairement simple et expliquée en français : un commerçant à Daloa doit
+// pouvoir la respecter du premier coup. Objectif : rendre la force brute et le
+// bourrage d'identifiants (credential stuffing) non rentables.
+// -----------------------------------------------------------------------------
+const WEAK_PASSWORDS = new Set([
+  '123456',
+  '1234567',
+  '12345678',
+  '123456789',
+  '1234567890',
+  '000000',
+  '111111',
+  '123123',
+  'password',
+  'password1',
+  'motdepasse',
+  'motdepasse1',
+  'azerty',
+  'azerty123',
+  'qwerty',
+  'qwerty123',
+  'admin',
+  'admin123',
+  'perokado',
+  'perokado123',
+  'daloa',
+  'daloa123',
+  'boutique',
+  'boutique123',
+  'welcome',
+  'iloveyou',
+  'abc123',
+  'soleil',
+]);
+
+export const VENDOR_PASSWORD_MIN_LENGTH = 10;
+
+/**
+ * Vérifie un mot de passe vendeur. Retourne `{ ok, reason }` avec un motif
+ * affichable tel quel à l'utilisateur.
+ */
+export function checkPasswordPolicy(plain) {
+  const value = String(plain ?? '');
+  if (value.length < VENDOR_PASSWORD_MIN_LENGTH) {
+    return {
+      ok: false,
+      reason: `Mot de passe trop court (${VENDOR_PASSWORD_MIN_LENGTH} caractères minimum).`,
+    };
+  }
+  if (value.length > 128) {
+    return { ok: false, reason: 'Mot de passe trop long (128 caractères maximum).' };
+  }
+  const lower = value.toLowerCase();
+  if (WEAK_PASSWORDS.has(lower) || WEAK_PASSWORDS.has(lower.replace(/[^a-z0-9]/g, ''))) {
+    return {
+      ok: false,
+      reason: 'Ce mot de passe est trop courant : choisissez une phrase secrète que vous êtes seul à connaître.',
+    };
+  }
+  if (/^(.)\1*$/.test(value)) {
+    return { ok: false, reason: 'Mot de passe trop simple : évitez un même caractère répété.' };
+  }
+  if (/^\d+$/.test(value)) {
+    return { ok: false, reason: 'Mot de passe trop simple : ajoutez des lettres, pas uniquement des chiffres.' };
+  }
+  const classes = [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/].filter((re) => re.test(value)).length;
+  if (value.length < 12 && classes < 2) {
+    return {
+      ok: false,
+      reason:
+        'Mot de passe trop faible : utilisez au moins 12 caractères, ou mélangez lettres, chiffres et symboles.',
+    };
+  }
+  return { ok: true, reason: '' };
 }
 
 export function signSessionToken(payload) {
