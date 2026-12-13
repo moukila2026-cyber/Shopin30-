@@ -3,12 +3,16 @@
 **Fichier vidéo :** `video-perokado/PEROKADO-AirMax95-30s-1080x1920.mp4` (9:16, 30 s)
 **Version large :** `video-perokado/PEROKADO-AirMax95-30s-1920x1080.mp4` (16:9)
 **Couverture :** `video-perokado/PEROKADO-AirMax95-couverture.jpg`
+**Sous-titres :** `video-perokado/PEROKADO-AirMax95-sous-titres-fr.srt` (+ incrustés dans l'image)
 
 Spot full motion design : la photo produit fournie par le commerçant est le
 héros, tout le reste (fonds, typographie, formes, QR, transitions) est dessiné
-image par image à 30 i/s. Pas de capture d'écran, pas de voix off : le spot
-fonctionne **sans le son** (tout est écrit à l'écran) et la musique originale +
-sound design (impacts, whooshs, ding) porte le rythme.
+image par image à 30 i/s. Pas de capture d'écran.
+
+Audio : **voix off française masculine**, ton publicitaire direct, posée sur une
+musique originale et un sound design (impacts aux changements de plan, whooshs,
+ding sur le prix). La voix est **sous-titrée dans l'image** (Poppins SemiBold
+sur plaque translucide) et dans le `.srt` — le spot reste lisible sans son.
 
 ---
 
@@ -55,6 +59,33 @@ Deux options, au choix :
 Tant que la fiche n'est pas mise à jour, le spot reste juste sur le produit, le
 prix, le stock, les pointures et le carton — mais la couleur montrée n'est pas
 celle des photos de la fiche.
+
+---
+
+## 1 bis. La voix off (à l'écran et dans le fichier)
+
+Voix masculine française, débit naturel (les silences de la synthèse ont été
+ramenés à 0,10 s, pas d'accélération artificielle). 9 répliques, calées sur les
+plans :
+
+| Début | Fin | Réplique (sous-titre = texte exact) |
+|---|---|---|
+| 0,28 | 0,94 | Elle est là. |
+| 1,55 | 6,20 | La Nike Air Max 95, neuve, dans son carton d'origine. |
+| 6,55 | 10,86 | Bulles d'air visibles, daim et mesh : le classique Nike, prêt à porter. |
+| 10,88 | 13,17 | Pointures 40 à 45. |
+| 13,35 | 16,62 | Trente mille francs. Livraison à Daloa : mille francs. |
+| 16,72 | 21,29 | Vous payez avec Wave, Orange Money, MTN, Moov ou Djamo. |
+| 21,45 | 23,12 | Il en reste dix. |
+| 23,30 | 25,35 | Scannez le code : la fiche s'ouvre. |
+| 26,40 | 29,94 | Perokado.com. Commandez en ligne, on livre chez vous. |
+
+Sur la carte de fin (26,8 → 30 s) le sous-titre s'efface : le message y est déjà
+écrit en grand, en double ce serait redondant.
+
+Pour changer une réplique : remplacer le `.mp3` dans
+`video-assets/motion/assets/vo/`, puis `python3 video-assets/motion/promo_voice.py`
+(il recalcule les timings, réécrit `cues.json` et le mix), puis relancer le rendu.
 
 ---
 
@@ -140,13 +171,16 @@ la conversion sur un produit à 30 000 F.
 ## 5. Régénérer ou modifier
 
 ```bash
-# 1) musique + sound design (30 s)  -> video-assets/build/promo_airmax.wav
+# 1) musique + sound design seuls (lit)  -> video-assets/build/promo_airmax.wav
 python3 video-assets/motion/promo_audio.py
 
-# 2) aperçus PNG pour vérifier des instants
+# 2) voix off + sous-titres (relit le lit, écrit cues.json) -> même .wav
+python3 video-assets/motion/promo_voice.py
+
+# 3) aperçus PNG pour vérifier des instants
 python3 video-assets/motion/promo_airmax.py preview 2 8 12 19 25 29
 
-# 3) rendu complet (≈30 s de calcul, 900 images)
+# 4) rendu complet (≈30 s de calcul, 900 images)
 python3 video-assets/motion/promo_airmax.py
 ```
 
@@ -156,6 +190,8 @@ python3 video-assets/motion/promo_airmax.py
   `Z_AIR`, `Z_MESH`, `Z_SOLE`, `BOX_CARTON` en haut du fichier.
 - **QR** : régénéré avec l'URL de la fiche (`qrcode`) dans
   `video-assets/motion/assets/qr-airmax.png` — à refaire si le slug change.
+- **Voix** : `video-assets/motion/assets/vo/*.mp3` + `promo_voice.py`
+  (ancres de placement et textes des sous-titres en haut du fichier).
 - **Version 16:9** : composition du master 9:16 sur fond flou (commande ffmpeg
   identique à celle de `VIDEO_3MIN_PEROKADO.md`, section 6).
 
@@ -169,5 +205,5 @@ python3 video-assets/motion/promo_airmax.py
 - [ ] Pointures annoncées disponibles (40 → 45).
 - [ ] Livraison Daloa 1 000 F confirmée le jour de la publication.
 - [ ] Numéro WhatsApp affiché : +225 05 01 30 33 43.
-- [ ] Publier en 9:16 natif (pas de lien YouTube), sous-titres inutiles : tout est écrit.
+- [ ] Publier en 9:16 natif (pas de lien YouTube) — les sous-titres sont déjà dans l'image.
 - [ ] Répondre aux commentaires dans l'heure (le spot est fait pour ça).

@@ -24,6 +24,11 @@ ASSETS = os.path.join(HERE, "assets")
 os.makedirs(OUT, exist_ok=True)
 FF = imageio_ffmpeg.get_ffmpeg_exe()
 FPS = 30
+CUES = []
+_cp = os.path.join(HERE, "assets", "vo", "cues.json")
+if os.path.exists(_cp):
+    with open(_cp, encoding="utf-8") as _f:
+        CUES = json.load(_f)
 DUR = 30.0
 
 RED2 = (228, 22, 48)
@@ -104,6 +109,53 @@ def caret_line(d, x, y, w, p, color=AMBER, h=6):
     RR(d, [x, y, x + w, y + h], h // 2, fill=(38, 50, 68))
     if p > 0:
         RR(d, [x, y, x + max(8, w * p), y + h], h // 2, fill=color)
+
+
+def wrap_text(d, text, font, maxw):
+    lines, cur = [], ""
+    for w in text.split():
+        test = (cur + " " + w).strip()
+        if not d.textlength(test, font=font) <= maxw and cur:
+            lines.append(cur); cur = w
+        else:
+            cur = test
+    if cur:
+        lines.append(cur)
+    return lines
+
+
+def subtitle(img, t):
+    """Voix off sous-titree : plaque translucide + Poppins SemiBold blanc."""
+    if not CUES or t >= 26.8:
+        return img                      # la carte de fin porte deja le message
+    cue = None
+    for c in CUES:
+        if c["start"] - .04 <= t <= c["end"]:
+            cue = c
+    if cue is None:
+        return img
+    f = F(33, "SemiBold")
+    probe = ImageDraw.Draw(img)
+    lines = wrap_text(probe, cue["text"], f, 840)
+    lh = 46
+    hgt = len(lines) * lh + 34
+    y1 = 1744
+    y0 = y1 - hgt
+    a = clamp((t - cue["start"]) / .10) * clamp((cue["end"] - t) / .10)
+    pw = min(max(probe.textlength(l, font=f) for l in lines) + 64, W - 132)
+    box = (int(W / 2 - pw / 2), y0, int(W / 2 + pw / 2), y1)
+    reg = img.crop(box).convert("RGBA")
+    ov = Image.new("RGBA", reg.size, (0, 0, 0, 0))
+    ImageDraw.Draw(ov).rounded_rectangle([0, 0, reg.size[0] - 1, reg.size[1] - 1], 26,
+                                         fill=(6, 11, 18, int(205 * a)),
+                                         outline=(255, 255, 255, int(26 * a)), width=2)
+    img.paste(Image.alpha_composite(reg, ov).convert("RGB"), box[:2])
+    d = ImageDraw.Draw(img)
+    yy = y0 + 17 + lh / 2
+    for ln in lines:
+        T(d, (W / 2, yy), ln, f, A(WHITE, .96 * a, (6, 11, 18)), anchor="mm")
+        yy += lh
+    return img
 
 
 def hud(d, t):
@@ -510,6 +562,8 @@ def render_frame(t, tl=None):
     sc["fn"](img, d, local, sc["dur"])
     d = ImageDraw.Draw(img)
     cut(d, local, tl.index(sc))
+    img = subtitle(img, t)
+    d = ImageDraw.Draw(img)
     hud(d, t)
     if t < .4:
         img = Image.blend(Image.new("RGB", (W, H), (0, 0, 0)), img, t / .4)
