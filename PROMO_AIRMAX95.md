@@ -161,6 +161,35 @@ la conversion sur un produit à 30 000 F.
 > Il y en a 10. Précisez votre pointure en note, on s'occupe du reste.
 > 👉 perokado.com (rayon Mode) · 📱 WhatsApp +225 05 01 30 33 43
 
+
+### Facebook — vidéo 30 s (version courte, prête à coller)
+
+> 👟 **Elle est là.**
+>
+> La Nike Air Max 95, neuve, dans son carton d'origine.
+> Pointures 40 à 45 — **30 000 F**.
+>
+> ✅ Bulles d'air visibles, daim et mesh
+> ✅ 10 paires seulement, précisez votre pointure en note
+> 🚚 Livré à Daloa 1 000 F (périphérie 1 500 F)
+> 💳 Wave · Orange Money · MTN · Moov · Djamo
+>
+> 👉 perokado.com — rayon Mode
+> 📱 WhatsApp +225 05 01 30 33 43
+>
+> #Daloa #CotedIvoire #NikeAirMax95 #SneakersAbidjan #Perokado
+
+Premier commentaire à épingler :
+
+> Pointures disponibles : 40 · 41 · 42 · 43 · 44 · 45. Mettez votre pointure en
+> note à la commande, on prépare le colis le jour même. Pour aller plus vite :
+> https://wa.me/2250501303343
+
+Version « une ligne » pour la story / le partage :
+
+> Nike Air Max 95 neuve, carton d'origine, 40 → 45 : 30 000 F, livrée à Daloa
+> pour 1 000 F. perokado.com 👟
+
 ### Instagram / TikTok (Reels)
 
 > Air Max 95 · 30 000 F · carton inclus 📦
