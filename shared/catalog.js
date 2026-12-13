@@ -8724,6 +8724,33 @@ export const MONTRES_CHRONO_PRODUCTS = [
   },
 ];
 
+// ---------------------------------------------------------------------------
+// MONTRES CASIO EDIFICE — pièce mise en avant (spot vidéo 30 s)
+// ---------------------------------------------------------------------------
+export const MONTRES_CASIO_EDIFICE_PRODUCTS = [
+  {
+    id: 'montre-casio-edifice-saphir-acier',
+    slug: 'montre-casio-edifice-saphir-acier',
+    name: 'Montre Casio Edifice — Acier Inoxydable, Verre Saphir & Cadran Argenté',
+    category: 'mode',
+    price: 15000,
+    stock: 27,
+    badge: 'Montres Casio Edifice',
+    featured: true,
+    shortDescription:
+      'Casio Edifice en acier inoxydable : verre saphir anti-rayures, cadran argenté, aiguille des secondes rouge et étanchéité 100 m.',
+    description:
+      'La Casio Edifice, c’est la montre habillée qu’on porte tous les jours à Daloa : boîtier et bracelet en acier inoxydable brossé, verre saphir anti-rayures, cadran argenté soleillé avec index appliqués et guichet de date à3 heures. L’aiguille des secondes rouge apporte la touche sportive, la couronne signée et le fond gravé rappellent la finition Edifice. Mouvement japonais (JAPAN MOV’T) et étanchéité 100 m : elle supporte la pluie, la poussière et les journées de marché. Au poignet, elle passe aussi bien avec un boubou qu’avec un jean — c’est la montre à offrir. Livraison Daloa Commune 1 000 F, périphérie 1 500 F, expédition 2 000 F. Paiement Wave, Orange Money, MTN MoMo, Moov Money ou Djamo, ou commande par WhatsApp au 05 01 30 33 43.',
+    specs: [
+      'Casio Edifice — acier inoxydable',
+      'Verre saphir anti-rayures',
+      'Étanche 100 m — mouvement japonais',
+      'Cadran argenté — date à 3 h',
+    ],
+    imageUrl: '/images/products/montre-casio-edifice-saphir-acier.jpg',
+  },
+];
+
  
 export const INITIAL_PRODUCTS = [
   ...QUINCAILLERIE_BTP_PRODUCTS,
@@ -8742,6 +8769,7 @@ export const INITIAL_PRODUCTS = [
   ...TIMBERLAND_BOOT_PRODUCTS,
   ...MONTRES_PATEK_PHILIPPE_PRODUCTS,
   ...MONTRES_CHRONO_PRODUCTS,
+  ...MONTRES_CASIO_EDIFICE_PRODUCTS,
   ...SNEAKERS_PUMA_NOIR_PRODUCTS,
   ...NIKE_AIR_FORCE_NOIR_PRODUCTS,
   ...SACS_MAIN_PEROKADO_PRODUCTS,

@@ -7,7 +7,7 @@
 ## 1. Le problème constaté
 
 Beaucoup d'articles du catalogue **n'apparaissaient jamais** dans les résultats de
-recherche. Mesuré sur les 433 fiches du catalogue, avant correction :
+recherche. Mesuré sur les fiches du catalogue, avant correction :
 
 | Ce que le client tapait | Résultats avant | Résultats après |
 |---|---|---|
@@ -23,7 +23,7 @@ recherche. Mesuré sur les 433 fiches du catalogue, avant correction :
 | `perceuse` | 1 | 1 + les visseuses qui la mentionnent |
 | `frigo` | quelques-uns | 13 — **les 10 articles du rayon Froid**, tous |
 
-> Mesure sur les 433 fiches du catalogue, puis sur 87 requêtes du quotidien : **plus aucune
+> Mesure sur le catalogue complet, puis sur 87 requêtes du quotidien : **plus aucune
 > requête ne rend une page vide**. Les seuls mots qui ne trouvent rien
 > (`meuleuse`, `matelas`, `thermos`, `glacière`, `bâche`, `tuyau`, `rallonge`, `étau`,
 > `casio`) correspondent à des articles **absents du catalogue** : la recherche ne peut
@@ -70,7 +70,7 @@ recherche. Mesuré sur les 433 fiches du catalogue, avant correction :
 ### b) La recherche porte sur tout le catalogue (`src/App.jsx`)
 
 - Le **rayon sélectionné et la tranche de prix sont ignorés** pendant une recherche :
-  on cherche dans les 433 articles, pas dans un sous-ensemble invisible.
+  on cherche dans tout le catalogue, pas dans un sous-ensemble invisible.
 - Les résultats sont **triés par pertinence** et le nombre total de correspondances
   est affiché.
 - La vue par rayon affiche le **nombre exact d'articles** de chaque section et un
@@ -98,7 +98,7 @@ recherche. Mesuré sur les 433 fiches du catalogue, avant correction :
 
 | Commande | Ce qu'elle garantit |
 |---|---|
-| `node scripts/audit-catalogue.mjs` | 433 articles, identifiants/slugs uniques, **0 rayon inconnu**, 0 doublon, prix et stocks valides, photos présentes, **87 requêtes du quotidien testées : toutes ramènent des articles** |
+| `node scripts/audit-catalogue.mjs` | 434 articles (dont la Casio Edifice), identifiants/slugs uniques, **0 rayon inconnu**, 0 doublon, prix et stocks valides, photos présentes, **87 requêtes du quotidien testées : toutes ramènent des articles** |
 | `npm test` | **86 tests passent**, dont les 9 nouveaux de `tests/recherche.test.js` : chaque article se retrouve en cherchant son propre nom, chaque mot-clé de son nom, les synonymes, les fautes de frappe, le repli multi-mots |
 
 ---
@@ -110,10 +110,14 @@ recherche. Mesuré sur les 433 fiches du catalogue, avant correction :
    console les affiche encore ; il suffit de cocher « actif » et d'enregistrer pour
    qu'il réapparaisse dans la recherche.
 2. **Les articles qui n'existent pas encore dans le catalogue** ne peuvent pas être
-   trouvés : la montre **Casio Edifice** (15 000 F, stock 27, photo), mais aussi
-   `meuleuse`, `matelas`, `thermos`, `glacière`, `bâche`, `tuyau`, `rallonge`, `étau`.
-   Dès qu'une fiche est créée dans `/gestion`, elle apparaît automatiquement dans la
-   recherche (les tests le vérifient pour les 433 fiches existantes).
+   trouvés : `meuleuse`, `matelas`, `thermos`, `glacière`, `bâche`, `tuyau`,
+   `rallonge`, `étau`. Dès qu'une fiche est créée dans `/gestion`, elle apparaît
+   automatiquement dans la recherche (les tests le vérifient pour toutes les fiches).
+
+> **Mise à jour du 13/12/2026 — la montre Casio Edifice a maintenant sa fiche** :
+> 15 000 F, 27 en stock, rayon Mode, photo produit, page
+> `/produit/montre-casio-edifice-saphir-acier`. Elle sort en tête des recherches
+> « casio », « edifice », « montre casio », « saphir ».
 
 ## 5. Ce que le client voit maintenant
 
