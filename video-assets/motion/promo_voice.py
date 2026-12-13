@@ -91,9 +91,13 @@ def rms(x):
     return float(np.sqrt(np.mean(x ** 2))) or 1e-6
 
 
-def main():
+def build(vo_dir=None, lines=None, out_name="promo_airmax.wav", cues_name="cues.json"):
+    global VO
+    VO = vo_dir or VO
+    lines = lines or LINES
+    n = int((DUR + .5) * SR)
     clips = []
-    for name, anchor, text in LINES:
+    for name, anchor, text in lines:
         y = clean(load(name))
         clips.append({'name': name, 'anchor': anchor, 'text': text, 'sig': y})
 
@@ -121,19 +125,24 @@ def main():
         mix[i:i + L, 0] += s[:L]
         mix[i:i + L, 1] += s[:L]
 
-    out = write(mix, 'promo_airmax.wav', peak=.95)
+    out = write(mix, out_name, peak=.95)
 
     cues = [{'start': round(c['start'], 2), 'end': round(c['end'] + .16, 2), 'text': c['text']}
             for c in clips]
     for k in range(len(cues) - 1):                      # pas de chevauchement
         cues[k]['end'] = min(cues[k]['end'], cues[k + 1]['start'] - .02)
-    with open(os.path.join(VO, 'cues.json'), 'w', encoding='utf-8') as f:
+    with open(os.path.join(VO, cues_name), 'w', encoding='utf-8') as f:
         json.dump(cues, f, ensure_ascii=False, indent=1)
 
     with wave.open(out) as w:
         print('mix', round(w.getnframes() / w.getframerate(), 2), 's')
     for c in cues:
         print('%5.2f -> %5.2f  %s' % (c['start'], c['end'], c['text']))
+    return cues
+
+
+def main():
+    return build()
 
 
 if __name__ == '__main__':
