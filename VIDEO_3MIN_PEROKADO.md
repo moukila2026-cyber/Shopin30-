@@ -320,3 +320,46 @@ Ces actions ne concernent pas la vidéo mais restent à faire côté comptes
 4. Mettre en place une **sauvegarde testée** de la base (restauration incluse).
 5. Ouvrir et fusionner la **PR `arena/ff626652-shopin30` → `main`** pour que le
    durcissement soit réellement en production (aujourd'hui `main` n'est pas patché).
+
+---
+
+## 11. Publication Facebook (vidéo 3 min)
+
+> À publier avec la vidéo **9:16 en natif** (pas de lien YouTube : Facebook
+> favorise les vidéos hébergées). Le texte est prêt à coller, sans markdown.
+
+🛑 Ne commande plus à l'aveugle.
+
+En 3 minutes, je te montre TOUT : comment acheter sur Pèrôkadô… et comment y vendre. Regarde la vidéo 👇
+
+🛒 ACHETER, en 5 étapes
+1. Tu cherches l'article (434 articles en ligne, du frigo à la perceuse)
+2. Tu vérifies la photo, le prix, le stock
+3. Tu donnes ton nom, ton numéro et ton quartier
+4. Tu vois les frais AVANT de payer : 1 000 F à Daloa, 1 500 F en périphérie, 2 000 F en expédition
+5. Tu paies avec Wave, Orange Money, MTN, Moov ou Djamo, puis tu suis ton colis avec son QR code
+
+💰 VENDRE, en 6 étapes
+• Ta boutique est gratuite et prête en 30 secondes
+• Tu publies ton article avec jusqu'à 3 photos
+• Tu fixes le prix que TU veux recevoir : 25 000 F, tu reçois 25 000 F. C'est Pèrôkadô qui ajoute ses 10 % au-dessus, le client voit 27 500 F
+• Tu déposes le colis sous 12 h : on livre et on encaisse pour toi
+• Ton argent part sur ton numéro Wave, dès que la livraison est validée
+
+Aucun compte à créer pour acheter. Aucune avance sur ta marchandise pour vendre. Chaque colis a sa référence et son QR code.
+
+👉 Commande maintenant sur perokado.com
+📱 Pour vendre ou poser une question : WhatsApp +225 05 01 30 33 43
+
+#Daloa #CotedIvoire #Perokado #AchatEnLigne #VendreEnLigne #Issia #Vavoua
+
+**Premier commentaire à épingler :**
+
+> Tu es commerçant à Daloa, Issia ou Vavoua ? Écris « VENDRE » en commentaire ou
+> sur WhatsApp (https://wa.me/2250501303343) : on ouvre ta boutique aujourd'hui,
+> c'est gratuit et tu gardes le prix que tu fixes.
+
+**Version courte (statut WhatsApp / story) :**
+
+> Acheter, c'est 5 étapes. Vendre, c'est 6 étapes. Tout est expliqué en 3 minutes
+> dans cette vidéo 👇 En ligne sur perokado.com, livraison dès 1 000 F à Daloa.

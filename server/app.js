@@ -18,6 +18,7 @@ import {
   isValidIvorianPhone,
 } from '../shared/catalog.js';
 import { BusinessError, DatabaseUnavailableError } from './store.js';
+import { inferBrandName } from '../src/lib/seo.js';
 import {
   clearSessionCookie,
   clearCustomerSessionCookie,
@@ -1443,6 +1444,73 @@ export function createApp({
     }
   });
 
+  // ---------------------------------------------------------------------------
+  // FLUX PRODUITS GOOGLE MERCHANT CENTER (/api/feed.xml)
+  // ---------------------------------------------------------------------------
+  // Fichier attendu par Google Merchant Center pour les « fiches produits
+  // gratuites » dans la recherche Google et l'onglet Shopping. Sans ce flux,
+  // seul le référencement naturel fait apparaître les articles.
+  // Format : RSS 2.0 + espace de noms « g: » (spécification Google).
+  app.get(['/api/feed.xml', '/feed.xml'], async (_req, res, next) => {
+    try {
+      const products = await store.listPublicProducts().catch(() => []);
+      const toAbsolute = (url) =>
+        String(url || '').startsWith('http') ? String(url) : `${SITE_ORIGIN}${url || ''}`;
+      const items = products
+        .filter((p) => p?.slug && p?.imageUrl)
+        .map((p) => {
+          const link = `${SITE_ORIGIN}/produit/${encodeURIComponent(p.slug)}`;
+          const title = String(p.name || '').slice(0, 150);
+          const description = String(
+            p.shortDescription || p.description || p.name || ''
+          )
+            .replace(/\s+/g, ' ')
+            .slice(0, 5000);
+          const category = CATEGORIES.find((c) => c.id === p.category);
+          return [
+            '    <item>',
+            `      <g:id>${escapeXml(p.id)}</g:id>`,
+            `      <g:title>${escapeXml(title)}</g:title>`,
+            `      <g:description>${escapeXml(description)}</g:description>`,
+            `      <g:link>${escapeXml(link)}</g:link>`,
+            `      <g:image_link>${escapeXml(toAbsolute(p.imageUrl))}</g:image_link>`,
+            `      <g:price>${escapeXml(String(Math.round(Number(p.price) || 0)))} XOF</g:price>`,
+            `      <g:availability>${
+              Number(p.stock) > 0 ? 'in stock' : 'out of stock'
+            }</g:availability>`,
+            '      <g:condition>new</g:condition>',
+            `      <g:brand>${escapeXml(inferBrandName(p))}</g:brand>`,
+            '      <g:identifier_exists>no</g:identifier_exists>',
+            category ? `      <g:product_type>${escapeXml(category.label)}</g:product_type>` : '',
+            '      <g:shipping>',
+            '        <g:country>CI</g:country>',
+            '        <g:service>Livraison Daloa — 1 000 F, périphérie 1 500 F, expédition 2 000 F</g:service>',
+            `        <g:price>${p.isHeavy ? 2500 : 1000} XOF</g:price>`,
+            '      </g:shipping>',
+            '    </item>',
+          ]
+            .filter(Boolean)
+            .join('\n');
+        })
+        .join('\n');
+
+      res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+      res.setHeader('Cache-Control', 'public, max-age=1800, stale-while-revalidate=86400');
+      res.send(
+        '<?xml version="1.0" encoding="UTF-8"?>\n' +
+          '<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0">\n' +
+          '  <channel>\n' +
+          '    <title>Pèrôkadô Daloa — catalogue</title>\n' +
+          `    <link>${SITE_ORIGIN}</link>\n` +
+          '    <description>Articles Pèrôkadô livrés à Daloa et dans toute la Côte d’Ivoire.</description>\n' +
+          items +
+          '\n  </channel>\n</rss>\n'
+      );
+    } catch (err) {
+      next(err);
+    }
+  });
+
   // ===========================================================================
   // ESPACE VENDEUR (/vendeur) — inscription, connexion, gestion autonome
   // ===========================================================================
@@ -1729,7 +1797,7 @@ export function createApp({
   if (serveStatic) {
     const distDir = path.join(ROOT_DIR, 'dist');
     if (fs.existsSync(distDir)) {
-      app.use(express.static(distDir, { maxAge: '7d', index: false }));
+      app.use(express.static(distDir, { maxAge: '7d', index: false, redirect: false }));
       app.get(['/admin', '/admin/{*splat}', '/gestion', '/gestion/{*splat}'], (_req, res) => {
         res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
         res.sendFile(path.join(distDir, 'admin.html'));
@@ -1747,6 +1815,26 @@ export function createApp({
         if (host.startsWith('admin.') || host.includes('perokado-admin')) {
           res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
           return res.sendFile(path.join(distDir, 'admin.html'));
+        }
+        // Pages pré-rendues par `scripts/prerender.mjs` (produit, rayon, ville,
+        // marketplace, recherche) : on sert le vrai HTML avec son titre, sa
+        // description et ses données structurées, comme le fait Vercel.
+        try {
+          const requested = decodeURIComponent(req.path || '/').replace(/\/+$/, '');
+          if (requested && !requested.includes('..')) {
+            const candidate = path.join(distDir, requested, 'index.html');
+            if (candidate.startsWith(distDir) && fs.existsSync(candidate)) {
+              return res.sendFile(candidate);
+            }
+          }
+        } catch {
+          // URL mal encodée : on retombe sur l'application React.
+        }
+        // Rayon ou ville inconnus : vrai statut 404 (pas un « soft 404 » qui
+        // laisse Google indexer une page vide). L'application React affiche
+        // quand même sa page introuvable, avec le bon code HTTP.
+        if (/^\/(rayon|ville)\/[^/]+$/.test(req.path || '')) {
+          return res.status(404).sendFile(path.join(distDir, 'index.html'));
         }
         res.sendFile(path.join(distDir, 'index.html'));
       });
