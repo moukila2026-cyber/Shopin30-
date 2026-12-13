@@ -73,7 +73,7 @@ export function buildWebsiteSchema(brand) {
     publisher: { '@id': `${SITE_URL}/#organization` },
     potentialAction: {
       '@type': 'SearchAction',
-      target: { '@type': 'EntryPoint', urlTemplate: `${SITE_URL}/?q={search_term_string}` },
+      target: { '@type': 'EntryPoint', urlTemplate: `${SITE_URL}/recherche?q={search_term_string}` },
       'query-input': 'required name=search_term_string',
     },
   };
@@ -131,7 +131,7 @@ export function buildProductSchema(product, brand) {
   return node;
 }
 
-function inferBrandName(product) {
+export function inferBrandName(product) {
   const name = String(product.name || '');
   if (/legrand/i.test(name)) return 'Legrand';
   if (/midea/i.test(name)) return 'Midea Lighting';
@@ -142,6 +142,18 @@ function inferBrandName(product) {
   if (/schneider/i.test(name)) return 'Schneider Electric';
   if (/timberland/i.test(name)) return 'Timberland';
   if (/new balance/i.test(name)) return 'New Balance';
+  if (/casio/i.test(name)) return 'Casio';
+  if (/nike/i.test(name)) return 'Nike';
+  if (/puma/i.test(name)) return 'Puma';
+  if (/vans/i.test(name)) return 'Vans';
+  if (/kayano|asics/i.test(name)) return 'ASICS';
+  if (/rowenta/i.test(name)) return 'Rowenta';
+  if (/decakila/i.test(name)) return 'Decakila';
+  if (/apsonic/i.test(name)) return 'Apsonic';
+  if (/haojue/i.test(name)) return 'Haojue';
+  if (/tvs/i.test(name)) return 'TVS';
+  if (/frencia/i.test(name)) return 'FRENCIA';
+  if (/nilo/i.test(name)) return 'Legrand';
   return 'Pèrôkadô';
 }
 
