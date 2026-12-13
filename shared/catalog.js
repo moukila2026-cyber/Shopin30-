@@ -9129,7 +9129,21 @@ export function computeProductDeliveryFee(product, zone) {
 }
 
 // ==============================================================================
-// RECHERCHE MULTI-MOTS INSENSIBLE AUX ACCENTS (100% FIABLE SUR TOUS LES RAYONS)
+// RECHERCHE — insensible aux accents, aux pluriels et aux synonymes
+// ------------------------------------------------------------------------------
+// Un client de Daloa tape « frigo », « congélo », « télé », « godasses »,
+// « machine à laver », « visseuse »… Le vocabulaire du catalogue, lui, dit
+// « Réfrigérateur », « Congélateur », « Google TV », « Sneakers »,
+// « Lave-linge ». Sans pont entre les deux, la recherche renvoyait zéro
+// résultat alors que l'article était bien en ligne : c'est le principal motif
+// d'articles « invisibles » signalé par le commerçant.
+//
+// Trois ponts sont posés ici :
+//   1. les formes des mots (singulier/pluriel) : chaussure ↔ chaussures ;
+//   2. un dictionnaire de synonymes et de mots d'usage ivoiriens ;
+//   3. un rapprochement par préfixe (« perceu » → perceuse) et une tolérance
+//      d'une faute de frappe sur les mots de 6 lettres et plus.
+// Le tout reste 100 % local : aucune requête réseau, 433 fiches en mémoire.
 // ==============================================================================
 export function normalizeSearchText(value) {
   return String(value || '')
@@ -9140,27 +9154,435 @@ export function normalizeSearchText(value) {
     .trim();
 }
 
-export function matchesProductSearch(product, rawQuery, categories = CATEGORIES) {
-  const normalizedQuery = normalizeSearchText(rawQuery);
-  if (!normalizedQuery) return true;
-  const tokens = normalizedQuery.split(/\s+/).filter(Boolean);
-  if (tokens.length === 0) return true;
-  const catObj = Array.isArray(categories)
-    ? categories.find((c) => c.id === product?.category)
-    : null;
-  const haystack = normalizeSearchText(
-    [
-      product?.name,
-      product?.shortDescription,
-      product?.description,
-      product?.badge,
-      product?.slug,
-      product?.category,
-      catObj?.label,
-      catObj?.shortLabel,
-      Array.isArray(product?.specs) ? product.specs.join(' ') : '',
-    ].join(' ')
-  );
-  return tokens.every((token) => haystack.includes(token));
+/** Mots vides ignorés dans une requête (« sac À main » → sac + main). */
+const SEARCH_STOPWORDS = new Set([
+  'de', 'du', 'des', 'la', 'le', 'les', 'l', 'd', 'un', 'une', 'a', 'au', 'aux',
+  'et', 'ou', 'en', 'dans', 'sur', 'pour', 'avec', 'par', 'chez', 'son', 'sa',
+  'ses', 'ce', 'cet', 'cette', 'mon', 'ma', 'mes', 'the', 'of',
+]);
+
+/**
+ * Synonymes : clé = ce que tape le client, valeurs = vocabulaire du catalogue.
+ * Volontairement en minuscules, sans accents et au singulier.
+ */
+const SEARCH_SYNONYMS = {
+  // --- froid
+  frigo: ['refrigerateur', 'froid'],
+  frigidaire: ['refrigerateur', 'frigo'],
+  refri: ['refrigerateur'],
+  refrigerateur: ['frigo', 'frigidaire'],
+  congelo: ['congelateur'],
+  congelateur: ['congelo', 'conservateur'],
+  congeler: ['congelateur'],
+  vitrine: ['refrigere', 'vitrine'],
+  fontaine: ['distributeur'],
+  // --- lavage & cuisson
+  lavelinge: ['lave', 'linge'],
+  laver: ['lave', 'linge'],
+  lavante: ['lave', 'sechante'],
+  sechoir: ['sechante', 'seche'],
+  gaziniere: ['cuisiniere', 'four'],
+  cuisinier: ['cuisiniere'],
+  rechaud: ['cuisiniere', 'plaque'],
+  plaque: ['feux', 'cuisiniere'],
+  four: ['cuisiniere'],
+  microonde: ['micro', 'ondes'],
+  friteuse: ['frire', 'cuisson'],
+  bouilloire: ['chauffante'],
+  blender: ['mixeur', 'mixer'],
+  mixeur: ['blender'],
+  repasser: ['vapeur', 'repassage'],
+  // --- climat & air
+  clim: ['climatiseur', 'climatisation', 'split'],
+  climatiseur: ['clim', 'climatisation'],
+  climatisation: ['clim', 'climatiseur'],
+  ventilo: ['ventilateur'],
+  ventilateur: ['ventilo', 'brasseur'],
+  // --- high-tech
+  tele: ['televiseur', 'television', 'tv'],
+  television: ['tv', 'tele', 'televiseur'],
+  televiseur: ['television', 'tv'],
+  tv: ['television', 'tele', 'televiseur'],
+  ecran: ['tv', 'televiseur', 'moniteur'],
+  tel: ['telephone', 'smartphone', 'portable'],
+  telephone: ['tel', 'smartphone', 'portable'],
+  smartphone: ['telephone', 'tel', 'portable'],
+  portable: ['telephone', 'smartphone'],
+  gsm: ['telephone', 'smartphone'],
+  oreillette: ['ecouteurs', 'casque'],
+  oreillettes: ['ecouteurs'],
+  ecouteur: ['ecouteurs', 'casque'],
+  casque: ['ecouteurs'],
+  airpods: ['ecouteurs'],
+  powerbank: ['batterie', 'chargeur'],
+  batterie: ['powerbank', 'charge'],
+  chargeur: ['charge', 'batterie'],
+  enceinte: ['audio', 'haut', 'parleur'],
+  // --- outillage & quincaillerie
+  perceur: ['perceuse'],
+  perceuse: ['perceur', 'percussion'],
+  visseuse: ['chocs', 'boulonneuse', 'perceuse'],
+  boulonneuse: ['cle', 'chocs'],
+  meuleuse: ['disqueuse', 'meulage'],
+  disqueuse: ['meuleuse'],
+  scie: ['scier', 'coupe'],
+  marteau: ['massette', 'masse'],
+  masse: ['massette', 'marteau'],
+  cle: ['clef', 'cles', 'clefs'],
+  clef: ['cle', 'clefs'],
+  serrure: ['cadenas', 'verrou', 'canon'],
+  cadenas: ['serrure', 'verrou'],
+  disjoncteur: ['breaker', 'differentiel'],
+  interrupteur: ['bouton', 'legrand'],
+  prise: ['fiche', 'socle'],
+  ampoule: ['lampe', 'globe', 'led'],
+  lampe: ['ampoule', 'spot', 'led'],
+  spot: ['ampoule', 'encastre'],
+  carrelage: ['carreaux', 'faience', 'taloche'],
+  carreaux: ['carrelage'],
+  wc: ['toilettes', 'cuvette', 'sanitaire'],
+  toilettes: ['wc', 'cuvette'],
+  robinet: ['mitigeur', 'melangeur'],
+  mitigeur: ['robinet'],
+  douche: ['pommeau', 'douchette'],
+  pompe: ['surpresseur', 'immergee', 'forage'],
+  surpresseur: ['pompe'],
+  electrogene: ['groupe', 'agregat'],
+  agregat: ['groupe', 'electrogene'],
+  groupe: ['electrogene'],
+  compresseur: ['pneumatique'],
+  brouette: ['chariot', 'cargo'],
+  pelle: ['beche'],
+  peinture: ['enduit', 'vernis'],
+  ciment: ['beton', 'mortier'],
+  tole: ['bac', 'bardage'],
+  // --- mode
+  chaussure: ['chaussures', 'sneakers', 'basket', 'soulier'],
+  chaussures: ['chaussure', 'sneakers', 'basket'],
+  godasse: ['chaussures', 'basket'],
+  godasses: ['chaussures', 'basket'],
+  soulier: ['chaussures'],
+  basket: ['sneakers', 'chaussures'],
+  baskets: ['sneakers', 'chaussures'],
+  tennis: ['sneakers', 'chaussures'],
+  sneaker: ['sneakers', 'chaussures'],
+  bottine: ['boot', 'chaussures'],
+  botte: ['boot', 'chaussures'],
+  sacoche: ['sac'],
+  cabas: ['sac'],
+  valise: ['sac', 'voyage'],
+  besace: ['sac'],
+  montre: ['montres', 'chrono', 'chronographe', 'watch'],
+  montres: ['montre', 'chrono'],
+  chrono: ['montre', 'chronographe'],
+  parfum: ['parfums', 'fragrance', 'senteur'],
+  fragrance: ['parfum'],
+  bijou: ['bracelet', 'collier'],
+  // --- maison & mobilier
+  canape: ['salon', 'sofa', 'fauteuil'],
+  salon: ['canape', 'fauteuil'],
+  sofa: ['canape'],
+  fauteuil: ['salon', 'canape'],
+  matelas: ['lit', 'sommier'],
+  lit: ['matelas', 'sommier'],
+  chaise: ['tabouret', 'assise'],
+  table: ['bureau', 'table'],
+  meuble: ['mobilier', 'rangement'],
+  rideau: ['tissu', 'deco'],
+  tapis: ['moquette', 'deco'],
+  // --- enfants
+  jouet: ['jouets', 'jeu', 'enfant'],
+  jouets: ['jouet', 'jeu', 'enfant'],
+  jeux: ['jouet', 'jeu'],
+  poupee: ['poupees', 'enfant'],
+  peluche: ['doudou', 'enfant'],
+  lego: ['construction', 'brique'],
+  // --- mobilité
+  moto: ['motos', 'becane', 'scooter', 'engin'],
+  becane: ['moto'],
+  scooter: ['moto'],
+  tricycle: ['cargo', 'triporteur'],
+  triporteur: ['tricycle', 'cargo'],
+  quad: ['atv'],
+  // --- alimentation
+  epicerie: ['alimentation', 'conserves'],
+  riz: ['alimentation', 'epicerie'],
+  huile: ['alimentation', 'epicerie'],
+  sucre: ['alimentation', 'epicerie'],
+  farine: ['alimentation', 'epicerie'],
+};
+
+/** Expressions multi-mots : réécrites avant la tokenisation. */
+const SEARCH_PHRASES = [
+  [/\bmachine a laver le linge\b/g, 'lave linge'],
+  [/\bmachine a laver\b/g, 'lave linge'],
+  [/\bmachine a laver sechante\b/g, 'lavante sechante'],
+  [/\beau de toilette\b/g, 'parfum'],
+  [/\bfer a repasser\b/g, 'fer vapeur'],
+  [/\bpower bank\b/g, 'batterie'],
+  [/\btelevision\b/g, 'tv tele ecran'],
+  [/\bgoogle tv\b/g, 'tv google'],
+  [/\bsalle de bain\b/g, 'sanitaire wc'],
+  [/\bsalle d eau\b/g, 'sanitaire douche'],
+  [/\bcle a chocs\b/g, 'cle chocs boulonneuse'],
+  [/\bva et vient\b/g, 'interrupteur'],
+];
+
+/** Singulier approximatif : chaussures → chaussure, feux → feu, journaux → journal. */
+function singularizeToken(tok) {
+  if (tok.length <= 3) return tok;
+  if (/aux$/.test(tok)) return `${tok.slice(0, -3)}al`;
+  if (/ies$/.test(tok)) return `${tok.slice(0, -3)}ie`;
+  if (/s$/.test(tok) && !/ss$/.test(tok)) return tok.slice(0, -1);
+  if (/x$/.test(tok) && tok.length > 4) return tok.slice(0, -1);
+  return tok;
 }
 
+/** Toutes les formes acceptables d'un mot de la requête (mot + singulier + synonymes). */
+function tokenForms(tok) {
+  const forms = new Set([tok]);
+  const sing = singularizeToken(tok);
+  forms.add(sing);
+  for (const source of [tok, sing]) {
+    for (const syn of SEARCH_SYNONYMS[source] || []) {
+      forms.add(syn);
+      forms.add(singularizeToken(syn));
+    }
+  }
+  // Pluriel du mot tapé : « chaussure » doit aussi trouver « chaussures ».
+  if (!/s$/.test(tok) && tok.length >= 3) forms.add(`${tok}s`);
+  return [...forms].filter((f) => f.length >= 2 || /\d/.test(f));
+}
+
+/**
+ * Proximité entre un mot du catalogue et une forme recherchée (0 = non).
+ * 1 = mot identique ; approche 0,35 quand on ne partage qu'un préfixe lointain
+ * (« tele » → « telecommande » reste possible mais ne passe pas devant
+ * « televiseur »).
+ */
+function wordScore(word, form) {
+  if (!word || !form) return 0;
+  if (word === form) return 1;
+  if (form.length >= 3 && word.startsWith(form)) {
+    return Math.max(0.35, 1 - (word.length - form.length) * 0.12);   // perceu → perceuse
+  }
+  if (word.length >= 4 && form.startsWith(word)) {
+    return Math.max(0.35, 1 - (form.length - word.length) * 0.12);   // chaussures → chaussure
+  }
+  return 0;
+}
+
+/** Un mot du catalogue correspond-il à une forme recherchée ? */
+function wordMatches(word, form) {
+  return wordScore(word, form) > 0;
+}
+
+/**
+ * Meilleure proximité d'une forme sur une liste de mots.
+ * `exact` : seuls les mots identiques comptent (badge, rayon, fiche technique,
+ * description). Les approximations par préfixe restent réservées au nom de
+ * l'article, là où l'intention du client est sûre.
+ */
+function bestQuality(words, form, exact = false) {
+  // Les formes très courtes (« lit », « tv », « wc ») ne travaillent qu'à
+  // l'identique : sinon « lit » attrape « litres » et « tv » attrape « TVS ».
+  const strict = exact || form.length < 4;
+  let best = 0;
+  for (const word of words) {
+    const q = wordScore(word, form);
+    if (!q) continue;
+    if (strict && q !== 1) continue;
+    if (q > best) best = q;
+  }
+  return best;
+}
+
+function isOneTypoAway(a, b) {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  if (a.length < 6 || b.length < 6) return false;
+  let i = 0;
+  let j = 0;
+  let diff = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) {
+      i += 1;
+      j += 1;
+      continue;
+    }
+    diff += 1;
+    if (diff > 1) return false;
+    if (a.length > b.length) i += 1;
+    else if (b.length > a.length) j += 1;
+    else {
+      i += 1;
+      j += 1;
+    }
+  }
+  return diff + (a.length - i) + (b.length - j) <= 1;
+}
+
+function prepareQuery(rawQuery) {
+  let text = normalizeSearchText(rawQuery);
+  if (!text) return [];
+  for (const [pattern, replacement] of SEARCH_PHRASES) text = text.replace(pattern, replacement);
+  const raw = text.split(/\s+/).filter(Boolean);
+  const kept = raw.filter((t) => !SEARCH_STOPWORDS.has(t) && t.length >= 2);
+  const tokens = kept.length ? kept : raw.filter((t) => t.length >= 2);
+  return tokens.length ? tokens : raw;
+}
+
+/**
+ * Score de pertinence d'un article pour une requête (0 = ne correspond pas).
+ * Nom > badge > rayon > caractéristiques > description : la recherche remonte
+ * d'abord ce que le client cherche vraiment.
+ */
+export function scoreProductSearch(product, rawQuery, categories = CATEGORIES) {
+
+  if (!product) return 0;
+  const tokens = prepareQuery(rawQuery);
+  if (!tokens.length) return 0;
+
+  const catObj = Array.isArray(categories)
+    ? categories.find((c) => c.id === product.category)
+    : null;
+
+  const nameWords = normalizeSearchText(product.name).split(' ').filter(Boolean);
+  const badgeWords = normalizeSearchText(product.badge).split(' ').filter(Boolean);
+  const catWords = normalizeSearchText(
+    [catObj?.label, catObj?.shortLabel, product.category].filter(Boolean).join(' ')
+  ).split(' ').filter(Boolean);
+  const specWords = normalizeSearchText(
+    Array.isArray(product.specs) ? product.specs.join(' ') : ''
+  ).split(' ').filter(Boolean);
+  const descWords = normalizeSearchText(
+    [product.shortDescription, product.description, product.slug].filter(Boolean).join(' ')
+  ).split(' ').filter(Boolean);
+
+  let score = 0;
+  if (globalThis.__DBG && globalThis.__DBG(product)) console.log('DBG tokens', tokens, 'forms', tokenForms(tokens[0]), 'name', nameWords.slice(0,4), 'cat', catWords.slice(0,6));
+  for (const token of tokens) {
+    const forms = tokenForms(token);
+    // Un mot tapé tel quel (ou son pluriel/singulier) pèse plus qu'un synonyme :
+    // « télé » remonte d'abord le Téléviseur, pas l'écran d'une machine à laver.
+    const direct = new Set([token, singularizeToken(token), `${token}s`]);
+    let best = 0;
+
+    for (const form of forms) {
+      const weight = direct.has(form) ? 1 : 0.8;
+      const nameQ = bestQuality(nameWords, form);
+      if (nameQ > 0) best = Math.max(best, 12 * weight * nameQ);
+      else {
+        // Badge, rayon, fiche technique et description : uniquement sur un mot
+        // entier. « chocs » dans « résistant aux chocs » ne doit pas ramener une
+        // carafe quand on cherche une visseuse, « lit » ne doit pas attraper
+        // « litre » quand on cherche un matelas.
+        const badgeQ = direct.has(form) && form.length >= 5 ? bestQuality(badgeWords, form, true) : 0;
+        if (badgeQ > 0) best = Math.max(best, 8 * weight);
+        else {
+          const catQ = direct.has(form) && form.length >= 4 ? bestQuality(catWords, form, true) : 0;
+          if (catQ > 0) best = Math.max(best, 5 * weight);
+          else {
+            const specQ = direct.has(form) && form.length >= 4 ? bestQuality(specWords, form, true) : 0;
+            if (specQ > 0) best = Math.max(best, 4 * weight);
+            else {
+              const descQ = direct.has(form) && form.length >= 4 ? bestQuality(descWords, form, true) : 0;
+              if (descQ > 0) best = Math.max(best, 2 * weight);
+            }
+          }
+        }
+      }
+    }
+
+    // Dernier recours : une faute de frappe sur le nom.
+    if (!best) {
+      for (const form of forms) {
+        if (nameWords.some((w) => isOneTypoAway(w, form))) {
+          best = 5;
+          break;
+        }
+      }
+    }
+
+    if (!best) return 0;
+    score += best;
+  }
+  return score;
+}
+
+/** Compatibilité : vrai si l'article correspond à la requête. */
+export function matchesProductSearch(product, rawQuery, categories = CATEGORIES) {
+  const trimmed = String(rawQuery || '').trim();
+  if (!trimmed) return true;
+  return scoreProductSearch(product, trimmed, categories) > 0;
+}
+
+/**
+ * Scores d'une requête sur une liste d'articles (id → score), avec repli
+ * progressif : si « chaussure homme » ne sort rien (aucun article ne dit
+ * « homme »), on relance sans le mot qui bloque au lieu d'afficher une page
+ * vide. C'est ce repli qui évite le fameux « aucun article ne correspond ».
+ */
+export function scoreProductsSearch(products, rawQuery, categories = CATEGORIES) {
+  const trimmed = String(rawQuery || '').trim();
+  const scores = new Map();
+  const list = Array.isArray(products) ? products : [];
+  if (!trimmed || !list.length) return scores;
+
+  const rank = (query) => {
+    let hits = 0;
+    for (const product of list) {
+      const score = scoreProductSearch(product, query, categories);
+      if (score > 0) {
+        hits += 1;
+        const previous = scores.get(product.id) || 0;
+        if (score > previous) scores.set(product.id, score);
+      }
+    }
+    return hits;
+  };
+
+  if (rank(trimmed) > 0) return scores;
+
+  // Repli : on retire un mot à la fois, on garde l'essai qui ramène le PLUS
+  // d'articles. « chaussure homme » garde donc « chaussure » (50 fiches) et
+  // lâche « homme » (1 fiche) — et non l'inverse.
+  const tokens = normalizeSearchText(trimmed).split(/\s+/).filter(Boolean);
+  if (tokens.length < 2) return scores;
+
+  let bestQuery = '';
+  let bestHits = 0;
+  for (let index = 0; index < tokens.length; index += 1) {
+    if (SEARCH_STOPWORDS.has(tokens[index])) continue;
+    const reduced = tokens.filter((_, i) => i !== index).join(' ');
+    if (!reduced) continue;
+    let hits = 0;
+    for (const product of list) {
+      if (scoreProductSearch(product, reduced, categories) > 0) hits += 1;
+    }
+    if (hits > bestHits) {
+      bestHits = hits;
+      bestQuery = reduced;
+    }
+  }
+  if (bestQuery) rank(bestQuery);
+  return scores;
+}
+
+/**
+ * Recherche triée par pertinence (puis mise en avant). Renvoie les articles,
+ * pas les scores : l'appelant garde la main sur les autres filtres.
+ */
+export function searchProducts(products, rawQuery, categories = CATEGORIES) {
+  const list = Array.isArray(products) ? products : [];
+  const trimmed = String(rawQuery || '').trim();
+  if (!trimmed) return [...list];
+  const scores = scoreProductsSearch(list, trimmed, categories);
+  return list
+    .filter((product) => scores.has(product.id))
+    .sort(
+      (a, b) =>
+        (scores.get(b.id) || 0) - (scores.get(a.id) || 0) ||
+        Number(Boolean(b?.featured)) - Number(Boolean(a?.featured)) ||
+        String(a?.name || '').localeCompare(String(b?.name || ''), 'fr')
+    );
+}

@@ -14,7 +14,7 @@ import {
   DELIVERY_ZONES,
   BRAND,
   INITIAL_PRODUCTS,
-  matchesProductSearch,
+  scoreProductsSearch,
   formatFcfa,
 } from '../shared/catalog.js';
 import { apiFetch, buildWhatsappServiceUrl } from './lib/api.js';
@@ -26,6 +26,7 @@ import {
   productPath,
   rayonPath,
   cityPath,
+  searchPath,
   getCity,
   CITIES,
 } from './lib/router.js';
@@ -110,7 +111,10 @@ export default function App() {
   const [activeCategory, setActiveCategory] = React.useState('all');
   const [priceRangeId, setPriceRangeId] = React.useState('all');
   const [onlyInStock, setOnlyInStock] = React.useState(false);
-  const [searchQuery, setSearchQuery] = React.useState('');
+  const [searchQuery, setSearchQuery] = React.useState(() => {
+    if (typeof window === 'undefined') return '';
+    return new URLSearchParams(window.location.search).get('q') || '';
+  });
   const [sortBy, setSortBy] = React.useState('featured');
   const [onlyPromos, setOnlyPromos] = React.useState(false);
   const [onlyFavorites, setOnlyFavorites] = React.useState(false);
@@ -186,6 +190,15 @@ export default function App() {
       setActiveCategory(nextRoute.param);
       setOnlyFavorites(false);
       setSearchQuery('');
+      return;
+    }
+    if (nextRoute.name === 'search') {
+      // Recherche partageable : /recherche?q=frigo se comporte comme la barre
+      // de recherche, sur tout le catalogue, quel que soit le rayon affiché.
+      const params = new URLSearchParams(window.location.search);
+      setSearchQuery(params.get('q') || '');
+      setActiveCategory('all');
+      setOnlyFavorites(false);
     }
   }, []);
 
@@ -304,9 +317,10 @@ export default function App() {
         productCount: catalogData.products.length,
         partnerCount,
         vendorCount: vendorSlugs.size,
+        query: searchQuery,
       })
     );
-  }, [route, routeContext, selectedProduct, catalogData.products]);
+  }, [route, routeContext, selectedProduct, catalogData.products, searchQuery]);
 
   React.useEffect(() => {
     try {
@@ -392,6 +406,27 @@ export default function App() {
     );
   }
 
+  // Recherche : l'état vit aussi dans l'URL (?q=...). Un lien de recherche peut
+  // donc être partagé sur WhatsApp et le client arrive directement sur ses
+  // résultats, sans retaper le mot.
+  const handleSearchChange = React.useCallback(
+    (value) => {
+      setSearchQuery(value);
+      if (typeof window === 'undefined') return;
+      const q = String(value || '').trim();
+      const onSearchRoute = route.name === 'search';
+      if (q) {
+        window.history.replaceState({}, '', searchPath(q));
+        if (!onSearchRoute) applyRoute({ name: 'search' });
+      } else if (onSearchRoute) {
+        window.history.replaceState({}, '', '/');
+        setRoute({ name: 'home' });
+        setActiveCategory('all');
+      }
+    },
+    [route.name, applyRoute]
+  );
+
   function resetAllFilters() {
     setSearchQuery('');
     setActiveCategory('all');
@@ -404,6 +439,34 @@ export default function App() {
   const activeRange = PRICE_RANGES.find((r) => r.id === priceRangeId) || PRICE_RANGES[0];
   const hasSearchQuery = Boolean(searchQuery.trim());
 
+  // Scores de recherche (accents, pluriels, synonymes, fautes de frappe).
+  // Calculés une seule fois par requête : le filtre et le tri s'appuient dessus.
+  const searchScores = React.useMemo(() => {
+    const q = searchQuery.trim();
+    if (!q) return null;
+    return scoreProductsSearch(catalogData.products, q, catalogData.categories);
+  }, [catalogData.products, catalogData.categories, searchQuery]);
+
+  // Nombre d'articles par rayon : affiché dans la colonne « Rayons » pour que
+  // le commerçant comme le client voient que chaque section est bien remplie.
+  const countByCategory = React.useMemo(() => {
+    const counts = {};
+    for (const p of catalogData.products) {
+      counts[p.category || 'autres'] = (counts[p.category || 'autres'] || 0) + 1;
+    }
+    return counts;
+  }, [catalogData.products]);
+
+  // Rayons réellement remplis : un rayon vide (aucun article) n'est plus
+  // proposé dans les menus, personne ne tombe sur une page sans produit.
+  const visibleCategories = React.useMemo(
+    () =>
+      (catalogData.categories || CATEGORIES).filter(
+        (cat) => cat.id === 'all' || (countByCategory[cat.id] || 0) > 0
+      ),
+    [catalogData.categories, countByCategory]
+  );
+
   // Filtrage multi-critères + recherche multi-mots insensible aux accents sur tous les rayons
   const filteredProducts = catalogData.products
     .filter((p) => {
@@ -413,13 +476,18 @@ export default function App() {
       }
       if (onlyPromos && !(p.compareAtPrice && p.compareAtPrice > p.price)) return false;
       if (onlyInStock && p.stock <= 0) return false;
-      if (p.price < activeRange.min || p.price > activeRange.max) return false;
+      if (!hasSearchQuery && (p.price < activeRange.min || p.price > activeRange.max)) return false;
       if (hasSearchQuery) {
-        return matchesProductSearch(p, searchQuery, catalogData.categories);
+        return Boolean(searchScores && searchScores.has(p.id));
       }
       return true;
     })
     .sort((a, b) => {
+      // Recherche : la pertinence passe devant, sauf si le client choisit un tri.
+      if (hasSearchQuery && sortBy === 'featured' && searchScores) {
+        const diff = (searchScores.get(b.id) || 0) - (searchScores.get(a.id) || 0);
+        if (diff !== 0) return diff;
+      }
       if (sortBy === 'price-asc') return a.price - b.price;
       if (sortBy === 'price-desc') return b.price - a.price;
       if (sortBy === 'discount') {
@@ -472,14 +540,14 @@ export default function App() {
         cartCount={totalCartItems}
         favCount={favorites.length}
         searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
+        onSearchChange={handleSearchChange}
         onOpenCart={() => {
           setCartInitialStep('cart');
           setCartOpen(true);
         }}
         onOpenTrack={() => setTrackOpen(true)}
         activeCategory={activeCategory}
-        categories={orderFestiveCategories(catalogData.categories || CATEGORIES)}
+        categories={orderFestiveCategories(visibleCategories)}
         onSelectCategory={(catId) => {
           setOnlyFavorites(false);
           setActiveCategory(catId);
@@ -640,26 +708,35 @@ export default function App() {
             <div>
               <h3 className="font-bold text-sm text-[#0F1111] mb-2">Rayons</h3>
               <ul className="space-y-1.5">
-                {catalogData.categories.map((cat) => {
-                  const active = !onlyFavorites && activeCategory === cat.id;
-                  return (
-                    <li key={cat.id}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setOnlyFavorites(false);
-                          setActiveCategory(cat.id);
-                        }}
-                        className={`text-left hover:text-[#A94E35] cursor-pointer ${
-                          active ? 'font-bold text-[#A94E35]' : 'text-[#0F1111]'
-                        }`}
-                      >
-                        {active ? '› ' : ''}
-                        {cat.label}
-                      </button>
-                    </li>
-                  );
-                })}
+                {catalogData.categories
+                  .filter((cat) => cat.id === 'all' || (countByCategory[cat.id] || 0) > 0)
+                  .map((cat) => {
+                    const active = !onlyFavorites && activeCategory === cat.id;
+                    const count =
+                      cat.id === 'all'
+                        ? catalogData.products.length
+                        : countByCategory[cat.id] || 0;
+                    return (
+                      <li key={cat.id} className="flex items-baseline justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOnlyFavorites(false);
+                            setActiveCategory(cat.id);
+                          }}
+                          className={`text-left hover:text-[#A94E35] cursor-pointer ${
+                            active ? 'font-bold text-[#A94E35]' : 'text-[#0F1111]'
+                          }`}
+                        >
+                          {active ? '› ' : ''}
+                          {cat.label}
+                        </button>
+                        <span className="shrink-0 text-[10px] font-bold text-[#8A8F8F]">
+                          {count}
+                        </span>
+                      </li>
+                    );
+                  })}
               </ul>
             </div>
 
@@ -769,15 +846,33 @@ export default function App() {
                   Aucun article ne correspond aux filtres sélectionnés
                 </p>
                 <p className="text-xs sm:text-sm text-[#565959]">
-                  Essayez un terme plus général ou réinitialisez les filtres de rayon et de prix.
+                  {hasSearchQuery
+                    ? `Aucun article du catalogue ne correspond à « ${searchQuery.trim()} ». Vérifiez l’orthographe, essayez un mot plus court, ou demandez-nous l’article : il peut être commandé sur mesure.`
+                    : 'Essayez un terme plus général ou réinitialisez les filtres de rayon et de prix.'}
                 </p>
-                <button
-                  type="button"
-                  onClick={resetAllFilters}
-                  className="px-5 py-2 rounded-full bg-[#E8BD69] hover:bg-[#D7A74F] border border-[#D5A34A] text-[#0F1111] text-xs font-bold cursor-pointer"
-                >
-                  Afficher tous les produits
-                </button>
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={resetAllFilters}
+                    className="px-5 py-2 rounded-full bg-[#E8BD69] hover:bg-[#D7A74F] border border-[#D5A34A] text-[#0F1111] text-xs font-bold cursor-pointer"
+                  >
+                    Voir tout le catalogue
+                  </button>
+                  <a
+                    href={buildWhatsappServiceUrl(
+                      catalogData.settings.whatsappNumber,
+                      hasSearchQuery
+                        ? `Bonjour Pèrôkadô, je cherche : « ${searchQuery.trim()} ». Est-ce disponible ?`
+                        : 'Bonjour Pèrôkadô, je cherche un article qui n’est pas sur le site.'
+                    )}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="px-5 py-2 rounded-full bg-[#12A150] hover:bg-[#0F8B45] text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5"
+                  >
+                    <MessageCircle className="w-4 h-4" />
+                    Demander sur WhatsApp
+                  </a>
+                </div>
               </div>
             ) : shouldGroupByCategory ? (
               <div className="space-y-8">
@@ -801,7 +896,7 @@ export default function App() {
                         }}
                         className="text-xs font-bold text-[#1F7055] hover:text-[#A94E35] hover:underline cursor-pointer"
                       >
-                        Voir tout le rayon →
+                        Voir les {items.length} articles →
                       </button>
                     </div>
                     <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-4">

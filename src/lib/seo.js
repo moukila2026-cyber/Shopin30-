@@ -310,9 +310,25 @@ export function buildRouteMeta({
   productCount = 0,
   partnerCount = 0,
   vendorCount = 0,
+  query = '',
 }) {
   const kind = route?.name || 'home';
   const param = route?.param || '';
+
+  // Page de résultats : utile à l'utilisateur, jamais indexée (une recherche
+  // n'est pas une page de contenu, et son URL change à chaque mot tapé).
+  if (kind === 'search') {
+    const q = String(query || '').trim();
+    return {
+      path: q ? `/recherche?q=${encodeURIComponent(q)}` : '/recherche',
+      title: q ? `Recherche « ${q} » — ${productCount} articles | Pèrôkadô Daloa` : 'Recherche | Pèrôkadô Daloa',
+      description: q
+        ? `${productCount} articles du catalogue Pèrôkadô répondent à « ${q} » : High-Tech, Électroménager, Quincaillerie BTP, Mode & Maison. Livraison dès 1 000 F à Daloa.`
+        : 'Recherchez un article dans tout le catalogue Pèrôkadô : High-Tech, Électroménager, Quincaillerie BTP, Mode & Maison à Daloa.',
+      image: DEFAULT_IMAGE,
+      robots: 'noindex, follow',
+    };
+  }
 
   if (kind === 'product') {
     if (!product) return notFoundMeta(`/produit/${encodeURIComponent(param)}`);
