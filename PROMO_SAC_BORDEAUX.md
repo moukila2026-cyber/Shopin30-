@@ -14,6 +14,12 @@ boutique **PEROKADO** (Daloa).
 | `video-perokado/PEROKADO-SacBordeaux-couverture-1080x1920.png` | image | vignette / couverture Facebook |
 | `video-perokado/PEROKADO-SacBordeaux-20s.srt` | texte | sous-titres séparés (si tu ne veux pas ceux incrustés) |
 
+**Liens de partage (Google Drive, accès public)** :
+
+- 9:16 — https://drive.google.com/file/d/1ooAFY51yx9ZG4aTHLMVwi6gC1gTuWYaZ/view
+- 16:9 — https://drive.google.com/file/d/1oWadS2sjq_cfNZ-wkNX__ENl00UjpFl4/view
+- couverture — https://drive.google.com/file/d/1nDkLh083ZBzvvYt2_p1FwSwkTvnGK-rE/view
+
 Régénérable :
 
 ```bash
