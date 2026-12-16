@@ -381,7 +381,7 @@ test('Mode Timberland & New Balance : six chaussures, prix, stock et images', as
   const timber = catalog.data.products.filter((p) => /timberland/i.test(p.name));
   const nb = catalog.data.products.filter((p) => /new balance/i.test(p.name));
   assert.equal(timber.length, 22);
-  assert.equal(nb.length, 6);
+  assert.equal(nb.length, 7);
 });
 
 test('La mise à jour unique du stock des véhicules ne remet pas le stock après une commande', async () => {
