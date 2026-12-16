@@ -1218,6 +1218,29 @@ export function createStore(adapterPromiseOrInstance) {
           }
         });
 
+        // Stock demandé par le commerçant pour les dix fiches de cet arrivage.
+        // Une seule application transactionnelle : les ventes et ajustements
+        // ultérieurs ne sont jamais remis à sept au redémarrage.
+        await adapter.withTransaction(async (tx) => {
+          const marker = await tx.query(
+            `INSERT INTO store_settings (key, value)
+             VALUES ('catalog_arrivage_1612_stock_7_v1', '{"done":true}'::jsonb)
+             ON CONFLICT (key) DO NOTHING RETURNING key`
+          );
+          if (!marker.rows.length) return;
+          const ids = [
+            'arrivage-1612-numeris', 'arrivage-1612-new-balance-rose',
+            'arrivage-1612-casio-edifice-bicolore', 'arrivage-1612-patek-philippe',
+            'arrivage-1612-audemars-piguet', 'arrivage-1612-tissot',
+            'arrivage-1612-vans-40-45', 'arrivage-1612-vans-37-41',
+            'arrivage-1612-adidas-campus-00s', 'arrivage-1612-adidas-samba-cdg',
+          ];
+          await tx.query(
+            `UPDATE products SET stock = 7, updated_at = NOW() WHERE id = ANY($1::text[])`,
+            [ids]
+          );
+        });
+
         // ------------------------------------------------------------------
         // MIGRATION UNIQUE — revalorisation des sacs Kemo (08/12/2026).
         // Le prix code est la source de vérité pour ces 3 fiches : la synchro

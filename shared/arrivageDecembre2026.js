@@ -1,8 +1,8 @@
 // Arrivage communiqué le 16 décembre 2026. Les quantités exactes restent à
-// confirmer : un seul article par référence est ouvert à la commande par défaut.
+// confirmer : sept unités par fiche sont ouvertes à la commande provisoirement.
 const img = (number) => `/images/arrivage-16-decembre-2026/IMG-20261216-WA${number}.jpg`;
 const article = (id, slug, name, price, photos, shortDescription, specs) => ({
-  id, slug, name, category: 'mode', price, stock: 1, badge: 'Nouvel arrivage',
+  id, slug, name, category: 'mode', price, stock: 7, badge: 'Nouvel arrivage',
   featured: false, shortDescription,
   description: `${shortDescription} Contactez Pèrôkadô pour confirmer la disponibilité${name.includes('Vans') || name.includes('adidas') || name.includes('NUMÉRIS') || name.includes('New Balance') ? ', la pointure et le coloris' : ' et le modèle'} avant commande.`,
   specs, imageUrl: img(photos[0]),
