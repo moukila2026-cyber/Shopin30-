@@ -1,3 +1,5 @@
+import { ARRIVAGE_DECEMBRE_2026_PRODUCTS } from './arrivageDecembre2026.js';
+
 // ==============================================================================
 // PÈRÔKADÔ — Catalogue officiel (Gamme Électroménager SMART TECHNOLOGY + rayons),
 // catégories, zones de livraison Daloa & expédition sans gratuité
@@ -8753,6 +8755,7 @@ export const MONTRES_CASIO_EDIFICE_PRODUCTS = [
 
  
 export const INITIAL_PRODUCTS = [
+  ...ARRIVAGE_DECEMBRE_2026_PRODUCTS,
   ...QUINCAILLERIE_BTP_PRODUCTS,
   ...BTP_ARRIVAGE_DEC2026_PRODUCTS,
   ...NOUVEAUTES_SMART_MOBILIER_PRODUCTS,

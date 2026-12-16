@@ -18,6 +18,7 @@ import {
   formatFcfa,
 } from '../shared/catalog.js';
 import { apiFetch, buildWhatsappServiceUrl } from './lib/api.js';
+import { ARRIVAGE_DECEMBRE_2026_PRODUCTS } from '../shared/arrivageDecembre2026.js';
 import { orderFestiveCategories } from './lib/featuredCategories.js';
 import {
   parseRoute,
@@ -58,6 +59,7 @@ const CART_STORAGE_KEY = 'pkd_cart_v1';
 const FAV_STORAGE_KEY = 'pkd_favs_v1';
 const ZONE_STORAGE_KEY = 'pkd_zone_v1';
 const PAGE_SIZE = 24;
+const ARRIVAGE_IDS = new Set(ARRIVAGE_DECEMBRE_2026_PRODUCTS.map((product) => product.id));
 
 // Titre d'origine de la boutique (index.html) : restauré quand on quitte une
 // page Marketplace ou une fiche produit, pour ne pas laisser un titre périmé.
@@ -499,6 +501,7 @@ export default function App() {
     });
 
   // Chargement progressif : on n'affiche que les N premiers résultats filtrés
+  const arrivageProducts = filteredProducts.filter((product) => ARRIVAGE_IDS.has(product.id));
   const pagedProducts = filteredProducts.slice(0, visibleCount);
   const hasMore = filteredProducts.length > visibleCount;
 
@@ -876,6 +879,29 @@ export default function App() {
               </div>
             ) : shouldGroupByCategory ? (
               <div className="space-y-8">
+                {arrivageProducts.length > 0 && (
+                  <section aria-labelledby="nouvel-arrivage-title" className="space-y-3">
+                    <div className="bg-white border border-[#E6DFD2] rounded-md px-4 py-3 shadow-2xs">
+                      <h3 id="nouvel-arrivage-title" className="text-base sm:text-lg font-extrabold text-[#0F1111]">Nouvel arrivage : chaussures et montres</h3>
+                      <p className="text-xs text-[#565959]">Découvrez tous les modèles et coloris de cet arrivage.</p>
+                    </div>
+                    <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-4">
+                      {arrivageProducts.map((product) => (
+                        <ProductCard
+                          key={product.id}
+                          product={product}
+                          isFavorite={favorites.includes(product.id)}
+                          onToggleFavorite={handleToggleFavorite}
+                          onAddToCart={handleAddToCart}
+                          onBuyNow={handleBuyNow}
+                          onOpenDetail={openProduct}
+                          inCartQty={cartQtyMap.get(product.id) || 0}
+                          selectedZone={selectedZone}
+                        />
+                      ))}
+                    </div>
+                  </section>
+                )}
                 {groupedCategories.map(({ category, items }) => (
                   <section key={category.id} id={`cat-${category.id}`} className="space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2 bg-white border border-[#E6DFD2] rounded-md px-4 py-2.5 shadow-2xs">

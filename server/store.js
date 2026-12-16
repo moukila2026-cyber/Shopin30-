@@ -4,6 +4,7 @@
 import crypto from 'node:crypto';
 import { SCHEMA_SQL } from './schema.js';
 import { PRODUCT_GALLERIES } from '../shared/productGalleries.js';
+import { ARRIVAGE_DECEMBRE_2026_PRODUCTS } from '../shared/arrivageDecembre2026.js';
 import {
   BRAND,
   DELIVERY_ZONES,
@@ -1182,6 +1183,39 @@ export function createStore(adapterPromiseOrInstance) {
               INITIAL_PRODUCTS.map((p) => inferHeavyShipping(p) ?? null),
             ]
           );
+        });
+
+        // Corrige l'ancienne version de l'arrivage si elle existe déjà en base.
+        // Chaque champ n'est remplacé que s'il conserve sa valeur initiale : les
+        // modifications faites ensuite par le commerçant restent prioritaires.
+        await adapter.withTransaction(async (tx) => {
+          const marker = await tx.query(
+            `INSERT INTO store_settings (key, value)
+             VALUES ('catalog_arrivage_1612_coloris_prix_v2', '{"done":true}'::jsonb)
+             ON CONFLICT (key) DO NOTHING RETURNING key`
+          );
+          if (!marker.rows.length) return;
+          const oldValues = [
+            ['arrivage-1612-casio-edifice-bicolore', 'Montre Casio Edifice bicolore — avec coffret', 'Montre à cadran noir et bracelet bicolore, avec coffret.', ['Cadran noir', 'Bracelet argenté et doré', 'Coffret inclus']],
+            ['arrivage-1612-patek-philippe', 'Montre Patek Philippe — avec coffret', 'Montre à bracelet argenté, cadran vert ou turquoise, avec coffret.', ['Cadran vert ou turquoise', 'Coffret inclus', 'Coloris à confirmer']],
+            ['arrivage-1612-audemars-piguet', 'Montre Audemars Piguet — avec coffret', 'Montre à cadran noir et bracelet argenté, avec coffret.', ['Cadran noir', 'Coffret inclus']],
+            ['arrivage-1612-tissot', 'Montre Tissot — avec coffret', 'Montre à cadran noir et bracelet argenté, avec coffret.', ['Cadran noir', 'Coffret inclus']],
+          ];
+          for (const [id, oldName, oldShort, oldSpecs] of oldValues) {
+            const product = ARRIVAGE_DECEMBRE_2026_PRODUCTS.find((p) => p.id === id);
+            const oldDescription = `${oldShort} Contactez Pèrôkadô pour confirmer la disponibilité et le modèle avant commande.`;
+            await tx.query(
+              `UPDATE products SET
+                 name = CASE WHEN name = $2 THEN $3 ELSE name END,
+                 short_description = CASE WHEN short_description = $4 THEN $5 ELSE short_description END,
+                 description = CASE WHEN description = $6 THEN $7 ELSE description END,
+                 specs = CASE WHEN specs = $8::jsonb THEN $9::jsonb ELSE specs END,
+                 price = CASE WHEN id = 'arrivage-1612-patek-philippe' AND price = 65000 THEN 60000 ELSE price END
+               WHERE id = $1`,
+              [id, oldName, product.name, oldShort, product.shortDescription,
+                oldDescription, product.description, JSON.stringify(oldSpecs), JSON.stringify(product.specs)]
+            );
+          }
         });
 
         // ------------------------------------------------------------------
