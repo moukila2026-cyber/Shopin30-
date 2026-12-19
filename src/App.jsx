@@ -38,12 +38,14 @@ import {
   injectJsonLd,
   buildRouteMeta,
   applyRouteMeta,
+  inferBrandName,
 } from './lib/seo.js';
 import { Header } from './components/Header.jsx';
 import { Hero } from './components/Hero.jsx';
 import { ProductCard, ProductDetailModal } from './components/ProductCard.jsx';
 import { CartDrawer } from './components/CartDrawer.jsx';
 import { OrderTrackerModal } from './components/OrderTrackerModal.jsx';
+import { AccountModal } from './components/AccountModal.jsx';
 import { Footer } from './components/Footer.jsx';
 import { CityPage } from './components/CityPage.jsx';
 import { MarketplacePage } from './components/MarketplacePage.jsx';
@@ -65,6 +67,20 @@ const ARRIVAGE_IDS = new Set(ARRIVAGE_DECEMBRE_2026_PRODUCTS.map((product) => pr
 // page Marketplace ou une fiche produit, pour ne pas laisser un titre périmé.
 const DEFAULT_DOCUMENT_TITLE =
   'Pèrôkadô : Boutique en ligne à Daloa, Issia, Vavoua & Côte d’Ivoire — High-Tech, Mode, Beauté, Maison';
+
+// Usages courants proposés dans le rayon Quincaillerie/BTP : chaque terme
+// renvoie au moins un article réel du catalogue (testé par la suite
+// `tests/differentiation.test.js`), ce ne sont pas des suggestions fantaisistes.
+const QUINCAILLERIE_USAGES = [
+  'perceuse',
+  'visseuse',
+  'clé à chocs',
+  'marteau',
+  'peinture',
+  'serrure',
+  'disjoncteur',
+  'pompe',
+];
 
 const PRICE_RANGES = [
   { id: 'all', label: 'Tous les prix', min: 0, max: Infinity },
@@ -113,11 +129,16 @@ export default function App() {
   const [activeCategory, setActiveCategory] = React.useState('all');
   const [priceRangeId, setPriceRangeId] = React.useState('all');
   const [onlyInStock, setOnlyInStock] = React.useState(false);
+  // Compte client FACULTATIF : session récupérée au démarrage (cookie HttpOnly).
+  const [customer, setCustomer] = React.useState(null);
+  const [accountOpen, setAccountOpen] = React.useState(false);
   const [searchQuery, setSearchQuery] = React.useState(() => {
     if (typeof window === 'undefined') return '';
     return new URLSearchParams(window.location.search).get('q') || '';
   });
   const [sortBy, setSortBy] = React.useState('featured');
+  // Filtre marque (facette « Marques » de la colonne de filtres).
+  const [selectedBrand, setSelectedBrand] = React.useState('');
   const [onlyPromos, setOnlyPromos] = React.useState(false);
   const [onlyFavorites, setOnlyFavorites] = React.useState(false);
   // Pagination : 24 produits par page (chargement progressif des 286 fiches)
@@ -408,6 +429,23 @@ export default function App() {
     );
   }
 
+  // Session client : on interroge /api/customer/session au démarrage pour
+  // rétablir une éventuelle connexion (cookie HttpOnly, 12 h). Sans session,
+  // tout le parcours reste identique à la boutique sans compte.
+  React.useEffect(() => {
+    let alive = true;
+    apiFetch('/api/customer/session')
+      .then((res) => {
+        if (alive && res?.authenticated && res.customer) setCustomer(res.customer);
+      })
+      .catch(() => {
+        // Aucune session : la commande invité reste le parcours par défaut.
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   // Recherche : l'état vit aussi dans l'URL (?q=...). Un lien de recherche peut
   // donc être partagé sur WhatsApp et le client arrive directement sur ses
   // résultats, sans retaper le mot.
@@ -436,6 +474,7 @@ export default function App() {
     setOnlyInStock(false);
     setOnlyPromos(false);
     setOnlyFavorites(false);
+    setSelectedBrand('');
   }
 
   const activeRange = PRICE_RANGES.find((r) => r.id === priceRangeId) || PRICE_RANGES[0];
@@ -449,6 +488,21 @@ export default function App() {
     return scoreProductsSearch(catalogData.products, q, catalogData.categories);
   }, [catalogData.products, catalogData.categories, searchQuery]);
 
+  // Produits associés de la fiche ouverte : autres articles du même rayon
+  // (priorité aux articles mis en avant et en stock).
+  const relatedProducts = React.useMemo(() => {
+    if (!selectedProduct) return [];
+    return catalogData.products
+      .filter((p) => p.category === selectedProduct.category && p.id !== selectedProduct.id)
+      .sort(
+        (a, b) =>
+          Number(b.featured) - Number(a.featured) ||
+          Number(b.stock > 0) - Number(a.stock > 0) ||
+          a.price - b.price
+      )
+      .slice(0, 4);
+  }, [selectedProduct, catalogData.products]);
+
   // Nombre d'articles par rayon : affiché dans la colonne « Rayons » pour que
   // le commerçant comme le client voient que chaque section est bien remplie.
   const countByCategory = React.useMemo(() => {
@@ -458,6 +512,32 @@ export default function App() {
     }
     return counts;
   }, [catalogData.products]);
+
+  // Facette « Marques » : marques réellement présentes dans le périmètre
+  // affiché (rayon actif ou catalogue entier), tirées du nom des articles.
+  const brandOptions = React.useMemo(() => {
+    const scope = catalogData.products.filter(
+      (p) => activeCategory === 'all' || p.category === activeCategory
+    );
+    const counts = new Map();
+    for (const p of scope) {
+      const brand = inferBrandName(p);
+      if (!brand || brand === 'Pèrôkadô') continue;
+      counts.set(brand, (counts.get(brand) || 0) + 1);
+    }
+    return [...counts.entries()]
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .slice(0, 12)
+      .map(([name, count]) => ({ name, count }));
+  }, [catalogData.products, activeCategory]);
+
+  // La marque choisie doit rester disponible dans le rayon affiché : si elle
+  // disparaît (changement de rayon), le filtre se relâche tout seul.
+  React.useEffect(() => {
+    if (selectedBrand && !brandOptions.some((b) => b.name === selectedBrand)) {
+      setSelectedBrand('');
+    }
+  }, [brandOptions, selectedBrand]);
 
   // Rayons réellement remplis : un rayon vide (aucun article) n'est plus
   // proposé dans les menus, personne ne tombe sur une page sans produit.
@@ -478,6 +558,7 @@ export default function App() {
       }
       if (onlyPromos && !(p.compareAtPrice && p.compareAtPrice > p.price)) return false;
       if (onlyInStock && p.stock <= 0) return false;
+      if (selectedBrand && inferBrandName(p) !== selectedBrand) return false;
       if (!hasSearchQuery && (p.price < activeRange.min || p.price > activeRange.max)) return false;
       if (hasSearchQuery) {
         return Boolean(searchScores && searchScores.has(p.id));
@@ -530,7 +611,7 @@ export default function App() {
   // Toute modification de filtre ou de tri repart de la première page
   React.useEffect(() => {
     setVisibleCount(PAGE_SIZE);
-  }, [activeCategory, priceRangeId, onlyInStock, onlyPromos, onlyFavorites, searchQuery, sortBy]);
+  }, [activeCategory, priceRangeId, onlyInStock, onlyPromos, onlyFavorites, searchQuery, sortBy, selectedBrand]);
 
   const isNotFound = routeContext.missing;
   const showHero = !isNotFound && route.name === 'home' && !searchQuery.trim() && !onlyFavorites;
@@ -569,6 +650,8 @@ export default function App() {
         whatsappNumber={catalogData.settings.whatsappNumber}
         products={catalogData.products}
         onSelectProduct={setSelectedProduct}
+        customer={customer}
+        onOpenAccount={() => setAccountOpen(true)}
       />
 
       {showHero && (
@@ -780,6 +863,81 @@ export default function App() {
               </label>
             </div>
 
+            {/* Facette MARQUES : marque réellement présente dans le rayon */}
+            {brandOptions.length > 0 && (
+              <div className="pt-4 border-t border-[#F6F3EC]">
+                <h3 className="font-bold text-sm text-[#0F1111] mb-2">Marques</h3>
+                <ul className="space-y-1.5">
+                  {brandOptions.map((brand) => {
+                    const active = selectedBrand === brand.name;
+                    return (
+                      <li key={brand.name} className="flex items-baseline justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedBrand(active ? '' : brand.name)}
+                          className={`text-left hover:text-[#A94E35] cursor-pointer ${
+                            active ? 'font-bold text-[#A94E35]' : 'text-[#0F1111]'
+                          }`}
+                        >
+                          {active ? '✓ ' : ''}
+                          {brand.name}
+                        </button>
+                        <span className="shrink-0 text-[10px] font-bold text-[#8A8F8F]">
+                          {brand.count}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            )}
+
+            {/* QUINCAILLERIE : recherches par usage, conseil WhatsApp et guide local */}
+            {activeCategory === 'quincaillerie-btp' && (
+              <div className="pt-4 border-t border-[#F6F3EC] space-y-2.5">
+                <h3 className="font-bold text-sm text-[#0F1111]">Usages courants</h3>
+                <p className="text-[11px] text-[#565959]">
+                  Trouvez l’outil ou la pièce adaptée à votre chantier :
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {QUINCAILLERIE_USAGES.map((usage) => (
+                    <button
+                      key={usage}
+                      type="button"
+                      onClick={() => {
+                        setSelectedBrand('');
+                        handleSearchChange(usage);
+                        document
+                          .getElementById('catalogue')
+                          ?.scrollIntoView({ behavior: 'smooth' });
+                      }}
+                      className="px-2.5 py-1 rounded-full bg-[#F8F5EE] hover:bg-[#EEE9DF] border border-[#E6DFD2] text-[11px] font-semibold text-[#0F1111] cursor-pointer"
+                    >
+                      {usage}
+                    </button>
+                  ))}
+                </div>
+                <a
+                  href={buildWhatsappServiceUrl(
+                    catalogData.settings.whatsappNumber,
+                    'Bonjour Pèrôkadô, je souhaite un conseil avant d’acheter en quincaillerie / BTP (outil, matière ou référence).'
+                  )}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-[11px] font-bold text-[#1F7055] hover:text-[#A94E35] underline"
+                >
+                  <MessageCircle className="w-3.5 h-3.5 text-[#25D366]" />
+                  <span>Demander conseil (WhatsApp)</span>
+                </a>
+                <a
+                  href="/guides/quincaillerie-daloa.html"
+                  className="inline-flex items-center gap-1 text-[11px] font-bold text-[#A94E35] hover:text-[#1F7055] underline"
+                >
+                  <span>📖 Guide d’achat quincaillerie à Daloa</span>
+                </a>
+              </div>
+            )}
+
             {/* Tranches de prix */}
             <div className="pt-4 border-t border-[#F6F3EC]">
               <h3 className="font-bold text-sm text-[#0F1111] mb-2">Prix</h3>
@@ -829,6 +987,7 @@ export default function App() {
               onlyPromos ||
               onlyInStock ||
               onlyFavorites ||
+              selectedBrand ||
               searchQuery) && (
               <button
                 type="button"
@@ -1030,6 +1189,17 @@ export default function App() {
         onBuyNow={handleBuyNow}
         selectedZone={selectedZone}
         whatsappNumber={catalogData.settings.whatsappNumber}
+        paymentMethods={catalogData.settings.paymentMethods || []}
+        relatedProducts={relatedProducts}
+        onSelectRelated={(p) => setSelectedProduct(p)}
+      />
+
+      <AccountModal
+        open={accountOpen}
+        onClose={() => setAccountOpen(false)}
+        customer={customer}
+        onAuthChange={setCustomer}
+        whatsappNumber={catalogData.settings.whatsappNumber}
       />
 
       <CartDrawer
@@ -1044,6 +1214,7 @@ export default function App() {
         settings={catalogData.settings}
         selectedZoneId={selectedZone.id}
         onSelectZone={setSelectedZoneId}
+        customer={customer}
         onOrderSuccess={loadCatalog}
         onOpenDirectTrack={(trackInfo) => {
           setInitialTrack(trackInfo);

@@ -13,6 +13,7 @@ import {
   ChevronDown,
   ShieldCheck,
   Store,
+  User,
 } from 'lucide-react';
 import { formatFcfa, searchProducts } from '../../shared/catalog.js';
 import { buildWhatsappServiceUrl } from '../lib/api.js';
@@ -38,6 +39,8 @@ export function Header({
   whatsappNumber,
   products = [],
   onSelectProduct,
+  customer = null,
+  onOpenAccount,
 }) {
   const [zoneModalOpen, setZoneModalOpen] = React.useState(false);
   const [drawerOpen, setDrawerOpen] = React.useState(false);
@@ -251,6 +254,30 @@ export function Header({
                   <QrCode className="w-4 h-4 text-[#C6743B] shrink-0" />
                   <span className="hidden min-[400px]:inline">Commandes &amp; QR</span>
                   <span className="min-[400px]:hidden">Suivi</span>
+                </span>
+              </button>
+
+              {/* MON COMPTE — compte client FACULTATIF (téléphone + mot de passe).
+                  La commande sans compte reste le parcours par défaut au panier. */}
+              <button
+                type="button"
+                onClick={onOpenAccount}
+                className="flex flex-col justify-center px-2 sm:px-2.5 py-1 rounded-sm border border-transparent hover:border-white text-left cursor-pointer transition"
+                title="Mon compte : connexion et inscription par téléphone (facultatif)"
+              >
+                <span className="hidden sm:block text-[11px] text-[#CCCCCC] leading-none">
+                  {customer ? 'Bienvenue' : 'Compte facultatif'}
+                </span>
+                <span className="text-[11px] sm:text-xs font-bold text-white flex items-center gap-1 mt-0.5 whitespace-nowrap">
+                  <User
+                    className={`w-4 h-4 shrink-0 ${
+                      customer ? 'text-[#E8BD69]' : 'text-[#C6743B]'
+                    }`}
+                  />
+                  <span className="hidden min-[400px]:inline">
+                    {customer ? customer.firstName || 'Mon compte' : 'Mon compte'}
+                  </span>
+                  <span className="min-[400px]:hidden">Compte</span>
                 </span>
               </button>
 
@@ -552,6 +579,19 @@ export function Header({
               <p className="text-xs font-bold uppercase tracking-wider text-[#565959] mb-2">
                 Aide & Suivi Colis
               </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setDrawerOpen(false);
+                  onOpenAccount?.();
+                }}
+                className="w-full text-left py-2.5 px-3 rounded hover:bg-[#F6F3EC] font-semibold text-[#0F1111] flex items-center gap-2 cursor-pointer"
+              >
+                <User className="w-4 h-4 text-[#C6743B]" />
+                <span>
+                  {customer ? `Mon compte — ${customer.firstName || 'connecté(e)'}` : 'Mon compte (facultatif)'}
+                </span>
+              </button>
               <button
                 type="button"
                 onClick={() => {

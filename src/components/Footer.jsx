@@ -320,6 +320,14 @@ export function Footer({
                   Comment commander et payer en ligne
                 </a>
               </li>
+              <li>
+                <a
+                  href="/guides/quincaillerie-daloa.html"
+                  className="text-[#C6743B] hover:underline font-bold"
+                >
+                  Guide d’achat quincaillerie &amp; BTP à Daloa
+                </a>
+              </li>
               <li>Siège : Daloa, Haut-Sassandra (CI)</li>
               <li>Ouvert : Lun – Sam (08h00 – 19h30)</li>
               <li>

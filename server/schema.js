@@ -85,14 +85,43 @@ CREATE TABLE IF NOT EXISTS promo_codes (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- Comptes clients : soit un compte Google existant (google_sub), soit un compte
+-- créé sur place avec un numéro de téléphone ivoirien + mot de passe haché.
+-- Les deux cohabitent sans migration destructive : google_sub reste unique mais
+-- devient nullable, phone_norm est unique partiellement (comptes téléphoniques).
 CREATE TABLE IF NOT EXISTS customer_accounts (
   id BIGSERIAL PRIMARY KEY,
-  google_sub TEXT NOT NULL UNIQUE,
-  email TEXT NOT NULL,
-  full_name TEXT NOT NULL,
+  google_sub TEXT UNIQUE,
+  email TEXT NOT NULL DEFAULT '',
+  full_name TEXT NOT NULL DEFAULT '',
+  first_name TEXT NOT NULL DEFAULT '',
+  last_name TEXT NOT NULL DEFAULT '',
+  phone TEXT NOT NULL DEFAULT '',
+  phone_norm TEXT NOT NULL DEFAULT '',
+  password_hash TEXT,
+  city TEXT NOT NULL DEFAULT '',
+  neighborhood TEXT NOT NULL DEFAULT '',
+  auth_method TEXT NOT NULL DEFAULT 'google',
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  last_login_at TIMESTAMPTZ
 );
+
+-- Migration idempotente des bases existantes (comptes Google déjà en place) :
+-- ajout des colonnes de profil téléphonique, sans jamais supprimer ni réécrire
+-- une ligne existante.
+ALTER TABLE customer_accounts ADD COLUMN IF NOT EXISTS first_name TEXT NOT NULL DEFAULT '';
+ALTER TABLE customer_accounts ADD COLUMN IF NOT EXISTS last_name TEXT NOT NULL DEFAULT '';
+ALTER TABLE customer_accounts ADD COLUMN IF NOT EXISTS phone TEXT NOT NULL DEFAULT '';
+ALTER TABLE customer_accounts ADD COLUMN IF NOT EXISTS phone_norm TEXT NOT NULL DEFAULT '';
+ALTER TABLE customer_accounts ADD COLUMN IF NOT EXISTS password_hash TEXT;
+ALTER TABLE customer_accounts ADD COLUMN IF NOT EXISTS city TEXT NOT NULL DEFAULT '';
+ALTER TABLE customer_accounts ADD COLUMN IF NOT EXISTS neighborhood TEXT NOT NULL DEFAULT '';
+ALTER TABLE customer_accounts ADD COLUMN IF NOT EXISTS auth_method TEXT NOT NULL DEFAULT 'google';
+ALTER TABLE customer_accounts ADD COLUMN IF NOT EXISTS last_login_at TIMESTAMPTZ;
+ALTER TABLE customer_accounts ALTER COLUMN google_sub DROP NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_customer_accounts_phone_norm
+  ON customer_accounts (phone_norm) WHERE phone_norm <> '';
 
 CREATE TABLE IF NOT EXISTS orders (
   id SERIAL PRIMARY KEY,
