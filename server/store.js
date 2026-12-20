@@ -1684,27 +1684,152 @@ export function createStore(adapterPromiseOrInstance) {
   async function upsertGoogleCustomer({ googleSub, email, fullName }) {
     const db = await ensureReady();
     const { rows } = await db.query(
-      `INSERT INTO customer_accounts (google_sub, email, full_name)
-       VALUES ($1, $2, $3)
+      `INSERT INTO customer_accounts (google_sub, email, full_name, auth_method)
+       VALUES ($1, $2, $3, 'google')
        ON CONFLICT (google_sub) DO UPDATE SET
          email = EXCLUDED.email,
          full_name = EXCLUDED.full_name,
          updated_at = NOW()
-       RETURNING id, email, full_name`,
+       RETURNING *`,
       [String(googleSub), String(email).toLowerCase(), String(fullName)]
     );
+    return mapCustomerRow(rows[0]);
+  }
+
+  /**
+   * Projection PUBlique d'un compte client : ne contient jamais le hachage du
+   * mot de passe ni l'identifiant Google. C'est cette forme qui part dans la
+   * session et dans les réponses API.
+   */
+  function mapCustomerRow(row) {
+    if (!row) return null;
+    const firstName = row.first_name || '';
+    const lastName = row.last_name || '';
+    const fullName =
+      row.full_name || [firstName, lastName].filter(Boolean).join(' ').trim() || '';
+    return {
+      id: Number(row.id),
+      email: row.email || '',
+      name: fullName,
+      firstName,
+      lastName,
+      phone: row.phone || '',
+      city: row.city || '',
+      neighborhood: row.neighborhood || '',
+      authMethod: row.auth_method || (row.google_sub ? 'google' : 'password'),
+      hasPassword: Boolean(row.password_hash),
+    };
+  }
+
+  /**
+   * Création d'un compte client par téléphone ivoirien + mot de passe.
+   * Le mot de passe est haché avec scrypt (jamais stocké en clair) et le
+   * numéro normalisé sert de clé d'unicité pour empêcher les doublons.
+   */
+  async function registerCustomer(input) {
+    const db = await ensureReady();
+    const phoneNorm = normalizeIvorianPhone(input.phone);
+    if (phoneNorm.length < 13) {
+      throw new BusinessError('Numéro de téléphone ivoirien invalide.', 400, 'INVALID_PHONE');
+    }
+    const existing = await db.query(
+      `SELECT id FROM customer_accounts WHERE phone_norm = $1 LIMIT 1`,
+      [phoneNorm]
+    );
+    if (existing.rows.length > 0) {
+      throw new BusinessError(
+        'Ce numéro est déjà enregistré. Connectez-vous avec votre mot de passe.',
+        409,
+        'CUSTOMER_EXISTS'
+      );
+    }
+    const firstName = String(input.firstName || '').trim();
+    const lastName = String(input.lastName || '').trim();
+    const fullName = [firstName, lastName].filter(Boolean).join(' ').trim();
+    const { rows } = await db.query(
+      `INSERT INTO customer_accounts (
+         google_sub, email, full_name, first_name, last_name,
+         phone, phone_norm, password_hash, city, neighborhood, auth_method
+       ) VALUES (NULL, '', $1, $2, $3, $4, $5, $6, $7, $8, 'password')
+       RETURNING *`,
+      [
+        fullName,
+        firstName,
+        lastName,
+        String(input.phone || '').trim(),
+        phoneNorm,
+        hashPassword(input.password),
+        String(input.city || '').trim(),
+        String(input.neighborhood || '').trim(),
+      ]
+    );
+    return mapCustomerRow(rows[0]);
+  }
+
+  // Hachage factice servant à égaliser le temps de réponse d'une connexion
+  // lorsque le numéro n'existe pas : impossible de distinguer un compte
+  // absent d'un mot de passe faux par chronométrage.
+  let customerTimingEqualizer = null;
+
+  /** Connexion client : numéro de téléphone ivoirien + mot de passe. */
+  async function authenticateCustomer(phone, password) {
+    const db = await ensureReady();
+    const phoneNorm = normalizeIvorianPhone(phone);
+    const { rows } = await db.query(
+      `SELECT * FROM customer_accounts WHERE phone_norm = $1 LIMIT 1`,
+      [phoneNorm]
+    );
     const row = rows[0];
-    return { id: Number(row.id), email: row.email, name: row.full_name };
+    if (!customerTimingEqualizer) customerTimingEqualizer = hashPassword('timing-equalizer');
+    const storedHash = row?.password_hash || customerTimingEqualizer;
+    const passwordOk = verifyPassword(password, storedHash);
+    if (!row || !row.password_hash || !passwordOk) return null;
+    await db.query(`UPDATE customer_accounts SET last_login_at = NOW() WHERE id = $1`, [row.id]);
+    return mapCustomerRow(row);
   }
 
   async function getCustomerById(customerId) {
     const db = await ensureReady();
     const { rows } = await db.query(
-      `SELECT id, email, full_name FROM customer_accounts WHERE id = $1 LIMIT 1`,
+      `SELECT * FROM customer_accounts WHERE id = $1 LIMIT 1`,
+      [customerId]
+    );
+    return rows[0] ? mapCustomerRow(rows[0]) : null;
+  }
+
+  /**
+   * Suppression du compte client (compte mot de passe : confirmation par le
+   * mot de passe ; compte Google : confirmation explicite « SUPPRIMER »).
+   * Les commandes passées sont conservées (customer_id devient NULL) : la
+   * suppression n'est jamais destructrice de l'historique de commande.
+   */
+  async function deleteCustomerAccount(customerId, { password = '', confirmation = '' } = {}) {
+    const db = await ensureReady();
+    const { rows } = await db.query(
+      `SELECT * FROM customer_accounts WHERE id = $1 LIMIT 1`,
       [customerId]
     );
     const row = rows[0];
-    return row ? { id: Number(row.id), email: row.email, name: row.full_name } : null;
+    if (!row) {
+      throw new BusinessError('Session client expirée. Reconnectez-vous.', 401, 'SESSION_EXPIRED');
+    }
+    if (row.password_hash) {
+      if (!password || !verifyPassword(password, row.password_hash)) {
+        throw new BusinessError(
+          'Confirmation incorrecte : votre mot de passe est requis pour supprimer le compte.',
+          401,
+          'BAD_CREDENTIALS'
+        );
+      }
+    } else if (String(confirmation || '').trim().toUpperCase() !== 'SUPPRIMER') {
+      throw new BusinessError(
+        'Confirmation incorrecte : tapez SUPPRIMER pour supprimer ce compte.',
+        400,
+        'CONFIRMATION_REQUIRED'
+      );
+    }
+    await db.query(`DELETE FROM customer_accounts WHERE id = $1`, [row.id]);
+    return { deleted: true, id: Number(row.id) };
   }
 
   async function placeOrder(payload, { customerId = null } = {}) {
@@ -3539,6 +3664,9 @@ export function createStore(adapterPromiseOrInstance) {
     deletePromoCode,
     placeOrder,
     upsertGoogleCustomer,
+    registerCustomer,
+    authenticateCustomer,
+    deleteCustomerAccount,
     getCustomerById,
     listApprovedReviews,
     listReviewsForProduct,

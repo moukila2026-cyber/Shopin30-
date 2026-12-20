@@ -4,6 +4,7 @@
 import { z } from 'zod';
 import {
   CATEGORIES,
+  DALOA_NEIGHBORHOODS,
   DELIVERY_SLOTS,
   PAYMENT_METHOD_IDS,
   isValidIvorianPhone,
@@ -97,6 +98,92 @@ export const PromoValidateSchema = z.object({
 
 export const AdminLoginSchema = z.object({
   credential: z.string().trim().min(4).max(200),
+});
+
+// =============================================================================
+// COMPTES CLIENTS — inscription / connexion par téléphone ivoirien + mot de passe
+// -----------------------------------------------------------------------------
+// Périmètre commercial actuel de Pèrokadô : la ville/commune reste « Daloa » et
+// le quartier doit appartenir à la liste réelle desservie (DALOA_NEIGHBORHOODS,
+// cœur de ville + périphérie). Aucune ville ni quartier hors périmètre n'est
+// accepté : la liste n'est pas libre pour éviter les comptes fantaisistes.
+// =============================================================================
+const CUSTOMER_CITIES = ['Daloa'];
+const validNeighborhoodNames = new Set(
+  DALOA_NEIGHBORHOODS.map((n) => n.name.toLowerCase())
+);
+const ivorianPhoneField = z
+  .string()
+  .trim()
+  .min(8, 'Saisissez un numéro mobile ivoirien valide.')
+  .max(25)
+  .refine(isValidIvorianPhone, {
+    message:
+      'Numéro invalide : utilisez un mobile ivoirien à 10 chiffres commençant par 01, 05 ou 07 (indicatif +225 accepté).',
+  });
+
+export const CustomerRegisterSchema = z
+  .object({
+    lastName: z
+      .string()
+      .trim()
+      .min(2, 'Indiquez votre nom.')
+      .max(60, 'Nom trop long (60 caractères maximum).'),
+    firstName: z
+      .string()
+      .trim()
+      .min(2, 'Indiquez votre prénom.')
+      .max(60, 'Prénom trop long (60 caractères maximum).'),
+    phone: ivorianPhoneField,
+    city: z
+      .string()
+      .trim()
+      .min(2)
+      .max(60)
+      .refine((v) => CUSTOMER_CITIES.some((c) => c.toLowerCase() === v.toLowerCase()), {
+        message:
+          'Inscription limitée à notre périmètre actuel : la ville de commune est Daloa.',
+      }),
+    neighborhood: z
+      .string()
+      .trim()
+      .min(2, 'Choisissez votre quartier dans la liste.')
+      .max(140)
+      .refine((v) => validNeighborhoodNames.has(v.toLowerCase()), {
+        message:
+          'Quartier hors du périmètre desservi : choisissez un quartier de Daloa ou de sa périphérie dans la liste.',
+      }),
+    password: z.string().max(128, 'Mot de passe trop long.').superRefine((value, ctx) => {
+      const check = checkPasswordPolicy(value);
+      if (!check.ok) ctx.addIssue({ code: z.ZodIssueCode.custom, message: check.reason });
+    }),
+    passwordConfirm: z.string().max(128).optional().default(''),
+  })
+  .refine((data) => data.password === data.passwordConfirm, {
+    message: 'Les deux mots de passe ne correspondent pas.',
+    path: ['passwordConfirm'],
+  });
+
+export const CustomerLoginSchema = z.object({
+  phone: ivorianPhoneField,
+  password: z.string().min(1, 'Mot de passe requis.').max(128),
+});
+
+// Suppression de compte : un compte créé avec un mot de passe doit confirmer
+// avec CE mot de passe ; un compte Google (sans mot de passe local) doit taper
+// la confirmation explicite « SUPPRIMER ». La route applique la bonne règle
+// selon le type de compte réellement trouvé en base.
+export const CustomerDeleteAccountSchema = z.object({
+  password: z.string().max(128).optional().default(''),
+  confirmation: z
+    .string()
+    .trim()
+    .max(40)
+    .optional()
+    .default('')
+    .refine((v) => v === '' || v.toUpperCase() === 'SUPPRIMER', {
+      message: 'Confirmation invalide : tapez SUPPRIMER pour confirmer.',
+    }),
 });
 
 export const ProductUpsertSchema = z.object({

@@ -275,6 +275,9 @@ export function ProductDetailModal({
   onBuyNow,
   selectedZone,
   whatsappNumber,
+  paymentMethods = [],
+  relatedProducts = [],
+  onSelectRelated,
 }) {
   const [qty, setQty] = React.useState(1);
   const [activeImageUrl, setActiveImageUrl] = React.useState(null);
@@ -452,8 +455,16 @@ export function ProductDetailModal({
                 </p>
               )}
               <p className="text-xs text-[#565959]">
-                Paiement en ligne sécurisé par Mobile Money.
+                {paymentMethods.length > 0
+                  ? `Paiement en ligne sécurisé : ${paymentMethods.map((m) => m.label).join(', ')}.`
+                  : 'Paiement en ligne sécurisé par Mobile Money.'}
               </p>
+              <a
+                href="/legal/conditions.html#retours"
+                className="text-[11px] text-[#1F7055] font-semibold underline"
+              >
+                Retours & échanges : voir les conditions de vente
+              </a>
             </div>
 
             {/* Icônes garanties style Amazon */}
@@ -496,6 +507,11 @@ export function ProductDetailModal({
                 Livraison vers <strong>{zoneName}</strong> :{' '}
                 <strong className="text-[#B12704]">{formatFcfa(zoneFee)}</strong>
               </p>
+              {selectedZone?.eta && (
+                <p className="text-[11px] text-[#1F7055] font-semibold">
+                  Délai indicatif — {selectedZone.eta}
+                </p>
+              )}
               {isHeavy ? (
                 <p className="text-[11px] text-[#B12704] font-semibold bg-[#FEF8F2] p-2 rounded border border-[#F5D3B3]">
                   Produit lourd / grand gabarit : livraison <strong>2 500 FCFA</strong> dans Daloa
@@ -514,6 +530,11 @@ export function ProductDetailModal({
                 ? 'Rupture de stock'
                 : `En stock (${product.stock} disponible${product.stock > 1 ? 's' : ''})`}
             </p>
+            {!outOfStock && (
+              <p className="text-[11px] text-[#565959]">
+                Disponibilité vérifiée en direct sur notre stock de Daloa.
+              </p>
+            )}
 
             {!outOfStock && (
               <div>
@@ -592,6 +613,51 @@ export function ProductDetailModal({
             <ProductReviews product={product} initialReviews={product.reviews || []} />
           </div>
         </div>
+
+        {/* PRODUITS ASSOCIÉS : autres articles du même rayon, pour explorer la
+            boutique sans repartir de zéro (utile surtout en quincaillerie/BTP). */}
+        {relatedProducts.length > 0 && (
+          <div className="pt-4 mt-1 border-t border-[#E6DFD2]">
+            <h3 className="text-sm font-bold text-[#0F1111] mb-3">
+              Dans le même rayon
+            </h3>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              {relatedProducts.map((related) => (
+                <button
+                  key={related.id}
+                  type="button"
+                  onClick={() => onSelectRelated?.(related)}
+                  className="text-left bg-white border border-[#E6DFD2] rounded-md p-2.5 hover:shadow-md transition cursor-pointer"
+                >
+                  <div className="aspect-square bg-white flex items-center justify-center mb-1.5">
+                    <img
+                      src={webpSrcSet(related.imageUrl, 400)}
+                      alt={related.name}
+                      loading="lazy"
+                      decoding="async"
+                      className="max-w-full max-h-full object-contain"
+                      onError={(e) => {
+                        e.currentTarget.onerror = null;
+                        e.currentTarget.src = related.imageUrl || '/images/products/placeholder.svg';
+                      }}
+                    />
+                  </div>
+                  <p className="text-[11px] font-medium text-[#0F1111] line-clamp-2">
+                    {related.name}
+                  </p>
+                  <p className="text-xs font-bold text-[#0F1111] mt-0.5">
+                    {formatFcfa(related.price)}
+                  </p>
+                  {related.stock > 0 ? (
+                    <p className="text-[10px] text-[#007600] font-semibold">En stock</p>
+                  ) : (
+                    <p className="text-[10px] text-[#CC0C39] font-semibold">Rupture</p>
+                  )}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

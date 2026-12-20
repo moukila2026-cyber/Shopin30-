@@ -39,6 +39,9 @@ import {
   AdminLoginSchema,
   CreateAgentSchema,
   CreatePromoSchema,
+  CustomerDeleteAccountSchema,
+  CustomerLoginSchema,
+  CustomerRegisterSchema,
   OrderStatusUpdateSchema,
   PlaceOrderSchema,
   ReviewSchema,
@@ -344,12 +347,26 @@ export function createApp({
     },
   });
 
+  // Inscription client : bornée pour empêcher la création de comptes en masse.
   const customerAuthLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     limit: production ? 20 : 500,
     standardHeaders: 'draft-7',
     legacyHeaders: false,
-    message: { error: 'Trop de tentatives de connexion Google. Réessayez dans quelques minutes.' },
+    message: { error: 'Trop de tentatives d’authentification. Réessayez dans quelques minutes.' },
+  });
+
+  // Connexion client (téléphone + mot de passe) : plus stricte que
+  // l'inscription, comme la connexion administrateur — chaque essai vérifie un
+  // hachage scrypt, la force brute doit rester non rentable.
+  const customerLoginLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: production ? 10 : 500,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    message: {
+      error: 'Trop de tentatives de connexion. Accès bloqué temporairement pendant 15 minutes.',
+    },
   });
 
   const trackLimiter = rateLimit({
@@ -649,6 +666,91 @@ export function createApp({
   app.post('/api/auth/logout', (req, res) => {
     res.setHeader('Set-Cookie', clearCustomerSessionCookie(isSecureRequest(req, production)));
     res.json({ authenticated: false });
+  });
+
+  // ---------------------------------------------------------------------------
+  // INSCRIPTION CLIENT — téléphone ivoirien + mot de passe (compte facultatif)
+  // ---------------------------------------------------------------------------
+  app.post('/api/auth/register', customerAuthLimiter, async (req, res, next) => {
+    try {
+      const payload = CustomerRegisterSchema.parse(req.body);
+      const customer = await store.registerCustomer(payload);
+      const token = signCustomerSessionToken(customer);
+      res.setHeader('Set-Cookie', serializeCustomerSessionCookie(token, isSecureRequest(req, production)));
+      recordSecurityEvent(
+        'customer.register',
+        { ip: String(req.ip || '').slice(0, 60), customerId: customer.id },
+        `customer:${customer.id}`
+      );
+      return res.status(201).json({
+        authenticated: true,
+        customer,
+        message:
+          'Votre compte est créé. Vos commandes seront automatiquement liées à ce compte.',
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // ---------------------------------------------------------------------------
+  // CONNEXION CLIENT — même message d'erreur que « numéro inconnu » pour ne
+  // jamais révéler si un numéro possède ou non un compte.
+  // ---------------------------------------------------------------------------
+  app.post('/api/auth/login', customerLoginLimiter, async (req, res, next) => {
+    try {
+      const { phone, password } = CustomerLoginSchema.parse(req.body);
+      const customer = await store.authenticateCustomer(phone, password);
+      if (!customer) {
+        if (production) await new Promise((resolve) => setTimeout(resolve, 350));
+        recordSecurityEvent('customer.login_failed', {
+          ip: String(req.ip || '').slice(0, 60),
+          phoneSuffix: String(phone).replace(/\D/g, '').slice(-4),
+        });
+        return res.status(401).json({
+          error: 'Numéro de téléphone ou mot de passe incorrect.',
+          code: 'BAD_CREDENTIALS',
+        });
+      }
+      recordSecurityEvent(
+        'customer.login_success',
+        { ip: String(req.ip || '').slice(0, 60), customerId: customer.id },
+        `customer:${customer.id}`
+      );
+      const token = signCustomerSessionToken(customer);
+      res.setHeader('Set-Cookie', serializeCustomerSessionCookie(token, isSecureRequest(req, production)));
+      return res.json({ authenticated: true, customer });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // ---------------------------------------------------------------------------
+  // SUPPRESSION DE COMPTE (exigence suppression de compte / Play) : confirmée
+  // par le mot de passe (compte téléphonique) ou par la saisie « SUPPRIMER »
+  // (compte Google). Les commandes passées sont conservées sans le compte.
+  // ---------------------------------------------------------------------------
+  app.delete('/api/customer/account', customerLoginLimiter, async (req, res, next) => {
+    try {
+      const session = verifyCustomerSessionToken(parseCookies(req.headers.cookie).pkd_customer);
+      if (!session) {
+        return res.status(401).json({ error: 'Session client expirée. Reconnectez-vous.' });
+      }
+      const payload = CustomerDeleteAccountSchema.parse(req.body || {});
+      const result = await store.deleteCustomerAccount(session.customerId, payload);
+      res.setHeader('Set-Cookie', clearCustomerSessionCookie(isSecureRequest(req, production)));
+      recordSecurityEvent(
+        'customer.delete_account',
+        { ip: String(req.ip || '').slice(0, 60), customerId: session.customerId },
+        `customer:${session.customerId}`
+      );
+      return res.json({
+        deleted: true,
+        message: 'Votre compte a été supprimé. Les commandes déjà passées sont conservées pour le suivi.',
+      });
+    } catch (err) {
+      next(err);
+    }
   });
 
   // ---------------------------------------------------------------------------

@@ -57,6 +57,7 @@ export function CartDrawer({
   onSelectZone,
   onOrderSuccess,
   onOpenDirectTrack,
+  customer = null,
 }) {
   const [step, setStep] = React.useState('cart'); // 'cart' | 'checkout' | 'confirmed'
   const [promoInput, setPromoInput] = React.useState('');
@@ -113,6 +114,20 @@ export function CartDrawer({
       setSubmitError('');
     }
   }, [open, initialStep]);
+
+  // Compte client connecté : pré-remplissage des coordonnées. Les champs
+  // restent entièrement modifiables et la commande sans compte n'est jamais
+  // bloquée — c'est un confort, pas une obligation.
+  React.useEffect(() => {
+    if (!customer) return;
+    const fullName =
+      [customer.firstName, customer.lastName].filter(Boolean).join(' ').trim() ||
+      customer.name ||
+      '';
+    setCustomerName((prev) => (prev.trim() ? prev : fullName));
+    setCustomerPhone((prev) => (prev.trim() ? prev : customer.phone || ''));
+    setNeighborhood((prev) => (prev.trim() ? prev : customer.neighborhood || ''));
+  }, [customer]);
 
   // ---------------------------------------------------------------------------
   // RELANCE PANIER ABANDONNÉ
@@ -608,6 +623,16 @@ export function CartDrawer({
                   <p className="text-[11px] text-[#565959]">
                     Aucune connexion Google ni aucun mot de passe requis. Renseignez simplement les coordonnées nécessaires à la livraison.
                   </p>
+                  {customer ? (
+                    <p className="text-[11px] text-[#007600] font-semibold">
+                      ✓ Compte connecté : coordonnées pré-remplies (modifiables).
+                    </p>
+                  ) : (
+                    <p className="text-[11px] text-[#565959]">
+                      Astuce : créez un compte depuis « Mon compte » pour pré-remplir vos
+                      coordonnées à chaque visite — la commande sans compte reste disponible.
+                    </p>
+                  )}
                 </div>
 
                 <div className="grid sm:grid-cols-2 gap-3">
@@ -859,6 +884,18 @@ export function CartDrawer({
                   <span>{formatFcfa(grandTotal)}</span>
                 </div>
               </div>
+
+              <p className="text-[11px] text-[#565959] leading-relaxed">
+                Statut de commande : <strong>reçue → préparation → expédiée → livrée</strong>,
+                suivie en direct par référence et Code QR. Retours et échanges selon nos{' '}
+                <a
+                  href="/legal/conditions.html#retours"
+                  className="text-[#1F7055] font-semibold underline"
+                >
+                  conditions de vente
+                </a>
+                .
+              </p>
 
               {!canSubmitOrder && !submitting && (
                 <p role="status" className="text-[11px] text-[#8A4B00] bg-[#FFF7E6] border border-[#F5D3B3] rounded-md p-2">
