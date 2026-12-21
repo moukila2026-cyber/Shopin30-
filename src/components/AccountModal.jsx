@@ -174,14 +174,17 @@ export function AccountModal({ open, onClose, customer, onAuthChange, whatsappNu
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/65 overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-6 bg-black/65 overflow-y-auto overscroll-contain"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-label="Mon compte Pèrôkadô"
     >
+      {/* items-start sur mobile : un panier plus haut que l'écran défile depuis
+          le haut, sans jamais rogner le haut du formulaire (piège classique du
+          centrage vertical + overflow). Le panier reste centré dès sm. */}
       <div
-        className="relative bg-white rounded-lg w-full max-w-md overflow-hidden shadow-2xl border border-[#E6DFD2] my-auto"
+        className="relative bg-white rounded-lg w-full max-w-md sm:my-auto overflow-hidden shadow-2xl border border-[#E6DFD2]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-5 py-3 bg-[#41463A] text-white">
@@ -199,14 +202,17 @@ export function AccountModal({ open, onClose, customer, onAuthChange, whatsappNu
           </button>
         </div>
 
-        <div className="p-5 space-y-4 max-h-[80dvh] overflow-y-auto overscroll-contain">
+        {/* Un seul contexte de défilement (celui du fond) : pas de double
+            scrollbar imbriquée, le formulaire complet est atteignable sur
+            tous les écrans, du petit téléphone au grand écran. */}
+        <div className="p-4 sm:p-5 space-y-4">
           {error && (
             <div
               role="alert"
               className="flex items-start gap-2 p-3 rounded-md bg-[#FCF4F4] border border-[#CC0C39] text-xs text-[#CC0C39]"
             >
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-              <span>{error}</span>
+              <span className="min-w-0 break-words">{error}</span>
             </div>
           )}
           {success && (
@@ -420,7 +426,8 @@ export function AccountModal({ open, onClose, customer, onAuthChange, whatsappNu
                 </form>
               ) : (
                 <form onSubmit={handleRegister} className="space-y-3">
-                  <div className="grid grid-cols-2 gap-3">
+                  {/* Identité : une colonne sur petit écran, deux dès sm */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className={labelClass} htmlFor="pkd-reg-lastname">
                         Nom *
@@ -480,7 +487,8 @@ export function AccountModal({ open, onClose, customer, onAuthChange, whatsappNu
                     )}
                   </div>
 
-                  <div className="grid grid-cols-2 gap-3">
+                  {/* Ville et quartier */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className={labelClass} htmlFor="pkd-reg-city">
                         Ville / commune *
@@ -517,7 +525,8 @@ export function AccountModal({ open, onClose, customer, onAuthChange, whatsappNu
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-3">
+                  {/* Mots de passe */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className={labelClass} htmlFor="pkd-reg-password">
                         Mot de passe *
