@@ -133,8 +133,10 @@ export function Header({
               </div>
             </button>
 
-            {/* GRANDE BARRE DE RECHERCHE CENTRALE COMBINÉE (Rayon + Input + Bouton Orange #FEBD69) */}
-            <div className="hidden sm:flex flex-1 relative">
+            {/* GRANDE BARRE DE RECHERCHE CENTRALE COMBINÉE (Rayon + Input + Bouton Orange #FEBD69).
+                min-w-0 : la barre peut se comprimer au lieu de faire déborder
+                tout le bandeau entre sm et lg. */}
+            <div className="hidden sm:flex flex-1 relative min-w-0">
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -167,7 +169,7 @@ export function Header({
                     onBlur={() => setTimeout(() => setSearchFocused(false), 180)}
                     onChange={(e) => onSearchChange(e.target.value)}
                     placeholder="Rechercher sur Pèrôkadô (perceuse INGCO, WC FRENCIA, pompe forage, sucrier inox, TV 58&quot;, moto Apsonic…)"
-                    className="w-full h-full px-3.5 text-sm text-[#0F1111] placeholder:text-[#6F7373] focus:outline-none"
+                    className="w-full h-full min-w-0 px-3.5 text-sm text-[#0F1111] placeholder:text-[#6F7373] focus:outline-none"
                   />
                 </div>
 
@@ -240,11 +242,14 @@ export function Header({
                 </span>
               </button>
 
-              {/* Retours & Commandes -> Suivi Colis Code QR */}
+              {/* Retours & Commandes -> Suivi Colis Code QR.
+                  Masqué sous lg : la sous-barre (défilante) et le tiroir mobile
+                  proposent déjà « Suivre mon colis (QR) », ce qui évite le
+                  débordement de la barre d'icônes sur petit écran. */}
               <button
                 type="button"
                 onClick={onOpenTrack}
-                className="flex flex-col justify-center px-2 sm:px-2.5 py-1 rounded-sm border border-transparent hover:border-white text-left cursor-pointer transition"
+                className="hidden lg:flex flex-col justify-center px-2 sm:px-2.5 py-1 rounded-sm border border-transparent hover:border-white text-left cursor-pointer transition"
                 title="Suivre ma marchandise en direct avec Référence ou Code QR"
               >
                 <span className="hidden sm:block text-[11px] text-[#CCCCCC] leading-none">
@@ -285,7 +290,7 @@ export function Header({
                   commerçant partenaire, placé juste avant le chariot. */}
               <a
                 href="/vendeur"
-                className="flex flex-col justify-center px-2 sm:px-2.5 py-1 rounded-sm border border-[#C6743B]/60 bg-[#41463A] hover:bg-[#C6743B] hover:border-[#C6743B] group text-left transition"
+                className="hidden lg:flex flex-col justify-center px-2 sm:px-2.5 py-1 rounded-sm border border-[#C6743B]/60 bg-[#41463A] hover:bg-[#C6743B] hover:border-[#C6743B] group text-left transition"
                 title="Marketplace Pèrôkadô — vendez vos produits, gérez votre boutique, vous fixez votre prix"
               >
                 <span className="hidden sm:block text-[11px] text-[#C6743B] group-hover:text-[#252820] leading-none font-semibold">
@@ -416,7 +421,7 @@ export function Header({
 
             <a
               href="/vendeur"
-              className="md:hidden px-2.5 py-1.5 rounded-sm border border-[#C6743B] text-[#C6743B] font-bold shrink-0 inline-flex items-center gap-1"
+              className="lg:hidden px-2.5 py-1.5 rounded-sm border border-[#C6743B] text-[#C6743B] font-bold shrink-0 inline-flex items-center gap-1"
             >
               <Store className="w-3.5 h-3.5" />
               <span>Espace vendeur</span>

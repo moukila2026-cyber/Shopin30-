@@ -1288,7 +1288,8 @@ export default function AdminApp() {
                   className="w-full px-3.5 py-2 rounded-xl bg-[#FAF7F0] border border-[#DED6C1] text-sm uppercase font-bold"
                 />
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              {/* Une colonne sur mobile, deux dès sm */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold mb-1">Type de remise</label>
                   <select
@@ -1312,7 +1313,7 @@ export default function AdminApp() {
                   />
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold mb-1">Achat min (FCFA)</label>
                   <input
@@ -2422,7 +2423,7 @@ export default function AdminApp() {
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-bold mb-1">Catégorie *</label>
                 <select
@@ -2454,7 +2455,7 @@ export default function AdminApp() {
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label className="block text-xs font-bold mb-1">Prix vente (FCFA) *</label>
                 <input
@@ -2519,7 +2520,7 @@ export default function AdminApp() {
               <label className="block text-xs font-bold mb-1">
                 Les 3 vues de l’article (coloris) — affichées sous chaque photo
               </label>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 {[0, 1, 2].map((i) => (
                   <input
                     key={i}

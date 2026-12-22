@@ -316,8 +316,11 @@ export function ProductDetailModal({
       aria-modal="true"
       aria-label={product.name}
     >
+      {/* Sans « overflow-hidden » : les deux règles overflow se seraient
+          neutralisées selon l'ordre des classes générées. On garde le
+          défilement vertical + la masque horizontale, coins arrondis compris. */}
       <div
-        className="relative bg-white rounded-lg max-w-7xl w-full overflow-hidden shadow-2xl border border-[#E6DFD2] my-auto max-h-[92dvh] overflow-y-auto overscroll-contain"
+        className="relative bg-white rounded-lg max-w-7xl w-full overflow-x-hidden overflow-y-auto shadow-2xl border border-[#E6DFD2] my-auto max-h-[92dvh] overscroll-contain"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Barre supérieure */}

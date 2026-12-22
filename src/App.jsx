@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   RotateCcw,
   Check,
+  ChevronDown,
   Truck,
   QrCode,
   MessageCircle,
@@ -137,6 +138,9 @@ export default function App() {
     return new URLSearchParams(window.location.search).get('q') || '';
   });
   const [sortBy, setSortBy] = React.useState('featured');
+  // Filtres de la colonne gauche : repliés par défaut sur mobile, toujours
+  // dépliés à partir de lg (la colonne devient pleine largeur sous lg).
+  const [mobileFiltersOpen, setMobileFiltersOpen] = React.useState(false);
   // Filtre marque (facette « Marques » de la colonne de filtres).
   const [selectedBrand, setSelectedBrand] = React.useState('');
   const [onlyPromos, setOnlyPromos] = React.useState(false);
@@ -789,7 +793,28 @@ export default function App() {
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* COLONNE GAUCHE DE FILTRES FACETTÉS COMME SUR AMAZON (lg:col-span-3 xl:col-span-2) */}
-          <aside className="lg:col-span-3 xl:col-span-2 bg-white border border-[#E6DFD2] rounded-md p-4 space-y-5 text-xs">
+          <aside className="lg:col-span-3 xl:col-span-2 bg-white border border-[#E6DFD2] rounded-md p-4 text-xs">
+            {/* Bascule « Filtres & rayons » : visible uniquement sous lg, où
+                la colonne de filtres s'affiche au-dessus de la grille. */}
+            <button
+              type="button"
+              onClick={() => setMobileFiltersOpen((open) => !open)}
+              aria-expanded={mobileFiltersOpen}
+              className="w-full lg:hidden flex items-center justify-between gap-2 py-2 px-3 mb-3 rounded border border-[#E6DFD2] bg-[#F8F5EE] text-[#0F1111] font-bold text-sm cursor-pointer"
+            >
+              <span className="inline-flex items-center gap-2">
+                <SlidersHorizontal className="w-4 h-4 text-[#1F7055]" />
+                Filtres &amp; rayons
+              </span>
+              <ChevronDown
+                className={`w-4 h-4 text-[#565959] transition-transform ${
+                  mobileFiltersOpen ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+            <div
+              className={`${mobileFiltersOpen ? 'block' : 'hidden'} lg:block space-y-5`}
+            >
             {/* Rayons */}
             <div>
               <h3 className="font-bold text-sm text-[#0F1111] mb-2">Rayons</h3>
@@ -998,6 +1023,7 @@ export default function App() {
                 <span>Réinitialiser les filtres</span>
               </button>
             )}
+            </div>
           </aside>
 
           {/* GRILLE PRINCIPALE PRODUITS HAUTE DENSITÉ STYLE AMAZON (4 colonnes sur desktop) */}

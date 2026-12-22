@@ -140,7 +140,7 @@ export function OrderTrackerModal({ open, onClose, initialTrack, whatsappNumber 
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 overflow-y-auto overscroll-contain"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
