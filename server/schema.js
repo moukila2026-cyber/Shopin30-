@@ -312,4 +312,22 @@ CREATE TABLE IF NOT EXISTS audit_logs (
   details JSONB NOT NULL DEFAULT '{}'::jsonb,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- Journal des visites (console admin → onglet « Visiteurs ») : une ligne par
+-- page consultée, avec l'adresse IP du visiteur et son numéro de téléphone
+-- lorsqu'il est connecté (jamais de mot de passe ni de donnée de paiement).
+-- Migration non destructrice : CREATE IF NOT EXISTS uniquement, aucune table
+-- existante touchée. customer_id pointe vers le compte client ; la suppression
+-- du compte met le champ à NULL (ON DELETE SET NULL) et efface le téléphone.
+CREATE TABLE IF NOT EXISTS visitor_events (
+  id BIGSERIAL PRIMARY KEY,
+  ip TEXT NOT NULL DEFAULT '',
+  phone TEXT NOT NULL DEFAULT '',
+  customer_id BIGINT REFERENCES customer_accounts (id) ON DELETE SET NULL,
+  path TEXT NOT NULL DEFAULT '/',
+  user_agent TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_visitor_events_created_at
+  ON visitor_events (created_at DESC);
 `;

@@ -66,12 +66,15 @@ export function pushRoute(path) {
   if (current === path) return;
   window.history.pushState({ pkd: true }, '', path);
   window.scrollTo({ top: 0, behavior: 'smooth' });
+  // Signal la navigation pour la balise de visite (journal « Visiteurs »).
+  window.dispatchEvent(new Event('pkd:navigate'));
 }
 
 /** Remplace l'URL courante (fermeture d'une fiche produit par exemple). */
 export function replaceRoute(path) {
   if (typeof window === 'undefined') return;
   window.history.replaceState({ pkd: true }, '', path);
+  window.dispatchEvent(new Event('pkd:navigate'));
 }
 
 // ------------------------------------------------------------------------------

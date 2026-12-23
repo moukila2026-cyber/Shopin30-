@@ -236,6 +236,29 @@ export default function App() {
     return () => window.removeEventListener('popstate', onPop);
   }, [applyRoute]);
 
+  // Journal des visites (console admin → onglet « Visiteurs ») : une balise
+  // par page consultée — chargement initial, navigations internes (pushRoute)
+  // et retour/avant du navigateur. Les erreurs sont ignorées : le journal ne
+  // doit jamais perturber la boutique. Le téléphone n'est jamais envoyé par le
+  // client : il est résolu côté serveur depuis la session HttpOnly.
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    let lastPath = '';
+    const sendVisit = () => {
+      const path = window.location.pathname || '/';
+      if (path === lastPath) return;
+      lastPath = path;
+      apiFetch('/api/visitors/track', { method: 'POST', body: { path } }).catch(() => {});
+    };
+    sendVisit();
+    window.addEventListener('popstate', sendVisit);
+    window.addEventListener('pkd:navigate', sendVisit);
+    return () => {
+      window.removeEventListener('popstate', sendVisit);
+      window.removeEventListener('pkd:navigate', sendVisit);
+    };
+  }, []);
+
   // La fiche produit ouverte est TOUJOURS synchronisée sur le catalogue VIVANT
   // (la base de données modifiable depuis l'espace /gestion) : un prix, un
   // stock ou une photo changé dans l'admin s'affiche immédiatement sur le
