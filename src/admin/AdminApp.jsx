@@ -27,6 +27,7 @@ import {
   Store,
   ShieldCheck,
   Globe,
+  LogIn,
 } from 'lucide-react';
 import { BRAND, CATEGORIES, formatFcfa, inferHeavyShipping } from '../../shared/catalog.js';
 import {
@@ -35,6 +36,30 @@ import {
   buildOrderTrackingUrl,
   setStoredAdminToken,
 } from '../lib/api.js';
+
+/** Durée d'une connexion : de l'arrivée à la dernière activité ou déconnexion. */
+function formatSessionDuration(start, end) {
+  const ms = new Date(end) - new Date(start);
+  if (!Number.isFinite(ms) || ms < 0) return '—';
+  const totalSeconds = Math.round(ms / 1000);
+  if (totalSeconds < 60) return `${totalSeconds} s`;
+  const minutes = Math.floor(totalSeconds / 60);
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  return `${hours} h ${minutes % 60} min`;
+}
+
+/** Statut d'une connexion : déconnectée, en ligne (< 10 min) ou inactive. */
+function sessionStatus(session) {
+  if (session.loggedOutAt) {
+    return { label: 'Déconnecté', cls: 'bg-stone-100 text-stone-600' };
+  }
+  const lastSeen = new Date(session.lastSeenAt).getTime();
+  if (Number.isFinite(lastSeen) && Date.now() - lastSeen < 10 * 60 * 1000) {
+    return { label: 'En ligne', cls: 'bg-green-100 text-green-800' };
+  }
+  return { label: 'Inactive', cls: 'bg-amber-100 text-amber-800' };
+}
 
 const ORDER_STATUS_LABELS = {
   pending: { label: 'Paiement mobile à vérifier (nouvelle)', badge: 'bg-amber-100 text-amber-900' },
@@ -99,6 +124,9 @@ export default function AdminApp() {
   // Journal des visites (onglet « Visiteurs ») : IP + téléphone des visiteurs.
   const [visitors, setVisitors] = React.useState(null);
   const [visitorSearch, setVisitorSearch] = React.useState('');
+  // Connexions clients (onglet « Connexions ») : heure, durée, produits vus.
+  const [logins, setLogins] = React.useState(null);
+  const [loginSearch, setLoginSearch] = React.useState('');
   const [mkBusyId, setMkBusyId] = React.useState('');
 
   // Catalogue : n'afficher que les articles auxquels il manque des vues, pour
@@ -214,6 +242,30 @@ export default function AdminApp() {
     apiFetch('/api/admin/visitors')
       .then((data) => {
         if (!cancelled) setVisitors(data);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authState.authenticated, authState.user, overview?.user?.role, tab]);
+
+  // Onglet « Connexions » : téléphone, heure, durée et produits consultés.
+  const loadLogins = React.useCallback(async () => {
+    try {
+      const data = await apiFetch('/api/admin/logins');
+      setLogins(data);
+    } catch {
+      // silencieux : l'onglet reste vide sans bloquer la console
+    }
+  }, []);
+  React.useEffect(() => {
+    const adminRole = overview?.user?.role === 'admin' || authState.user?.role === 'admin';
+    if (!authState.authenticated || !adminRole || tab !== 'logins') return undefined;
+    let cancelled = false;
+    apiFetch('/api/admin/logins')
+      .then((data) => {
+        if (!cancelled) setLogins(data);
       })
       .catch(() => {});
     return () => {
@@ -783,6 +835,14 @@ export default function AdminApp() {
       String(value || '').toLowerCase().includes(query)
     );
   });
+  // Lignes de l'onglet « Connexions » filtrées par la recherche (téléphone, IP).
+  const loginRows = (logins?.sessions || []).filter((session) => {
+    const query = loginSearch.trim().toLowerCase();
+    if (!query) return true;
+    return [session.phone, session.ip].some((value) =>
+      String(value || '').toLowerCase().includes(query)
+    );
+  });
   const stats = overview?.stats || {};
   const orders = overview?.orders || [];
   const products = overview?.products || [];
@@ -950,6 +1010,7 @@ export default function AdminApp() {
               show: isAdmin,
             },
             { id: 'visitors', label: 'Visiteurs', icon: Globe, show: isAdmin },
+            { id: 'logins', label: 'Connexions', icon: LogIn, show: isAdmin },
             { id: 'stats', label: 'Statistiques & Journal', icon: BarChart3, show: true },
             { id: 'settings', label: 'Zones & Paramètres', icon: Settings, show: isAdmin },
           ]
@@ -2193,6 +2254,151 @@ export default function AdminApp() {
                         </td>
                       </tr>
                     ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* ONGLET : CONNEXIONS — téléphone, heure, durée et produits vus */}
+        {tab === 'logins' && (
+          <section className="space-y-4">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              {[
+                { label: 'Connexions (24 h)', value: logins?.stats?.today ?? '—' },
+                { label: 'En ligne (< 10 min)', value: logins?.stats?.online ?? '—' },
+                {
+                  label: 'Téléphones uniques (24 h)',
+                  value: logins?.stats?.uniquePhonesToday ?? '—',
+                },
+                { label: 'Total connexions', value: logins?.stats?.total ?? '—' },
+              ].map((card) => (
+                <div key={card.label} className="bg-white rounded-2xl border border-[#E5DEC9] p-4">
+                  <p className="text-[11px] font-bold text-stone-500 uppercase tracking-wide">
+                    {card.label}
+                  </p>
+                  <p className="text-2xl font-extrabold text-[#0F443E] mt-1">{card.value}</p>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-3 justify-between items-stretch sm:items-center bg-white p-4 rounded-2xl border border-[#E5DEC9]">
+              <p className="text-xs text-stone-500 max-w-xl">
+                Une ligne par connexion (inscription, mot de passe ou Google) ·
+                durée = arrivée jusqu’à la dernière page visitée ou déconnexion ·
+                produits consultés pendant la session.
+              </p>
+              <div className="flex gap-2">
+                <input
+                  type="search"
+                  value={loginSearch}
+                  onChange={(e) => setLoginSearch(e.target.value)}
+                  placeholder="Filtrer par téléphone ou IP…"
+                  className="flex-1 sm:w-64 px-3.5 py-1.5 rounded-xl bg-[#FAF7F0] border border-[#DED6C1] text-xs sm:text-sm"
+                />
+                <button
+                  type="button"
+                  onClick={loadLogins}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#0F443E] text-white text-xs font-bold hover:bg-[#145C52] cursor-pointer"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  Actualiser
+                </button>
+              </div>
+            </div>
+
+            {!logins ? (
+              <div className="bg-white rounded-2xl p-10 text-center border border-[#E5DEC9] text-sm text-stone-500">
+                Chargement des connexions…
+              </div>
+            ) : loginRows.length === 0 ? (
+              <div className="bg-white rounded-2xl p-10 text-center border border-[#E5DEC9] text-sm text-stone-500">
+                {loginSearch.trim()
+                  ? 'Aucune connexion ne correspond à ce filtre.'
+                  : 'Aucune connexion enregistrée pour le moment. Les connexions des clients apparaîtront ici dès la première inscription ou connexion.'}
+              </div>
+            ) : (
+              <div className="bg-white rounded-2xl border border-[#E5DEC9] overflow-x-auto">
+                <table className="w-full text-xs min-w-[760px]">
+                  <thead>
+                    <tr className="text-left text-stone-500 border-b border-[#EFE9D8]">
+                      <th className="px-4 py-3 font-bold">Téléphone</th>
+                      <th className="px-4 py-3 font-bold">Connexion</th>
+                      <th className="px-4 py-3 font-bold">Durée</th>
+                      <th className="px-4 py-3 font-bold">Statut</th>
+                      <th className="px-4 py-3 font-bold">IP</th>
+                      <th className="px-4 py-3 font-bold">Produits vus</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {loginRows.map((session) => {
+                      const status = sessionStatus(session);
+                      return (
+                        <tr
+                          key={session.id}
+                          className="border-b border-[#F5F1E7] last:border-0 hover:bg-[#FAF7F0]"
+                        >
+                          <td className="px-4 py-2.5 whitespace-nowrap">
+                            {session.phone ? (
+                              <a
+                                href={`tel:${session.phone}`}
+                                className="font-bold text-[#D95D24] underline"
+                              >
+                                {session.phone}
+                              </a>
+                            ) : (
+                              <span className="text-stone-400">—</span>
+                            )}
+                          </td>
+                          <td className="px-4 py-2.5 whitespace-nowrap text-stone-600">
+                            {new Date(session.loggedInAt).toLocaleString('fr-FR', {
+                              day: '2-digit',
+                              month: '2-digit',
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })}
+                          </td>
+                          <td className="px-4 py-2.5 whitespace-nowrap font-semibold text-[#14231F]">
+                            {formatSessionDuration(
+                              session.loggedInAt,
+                              session.loggedOutAt || session.lastSeenAt
+                            )}
+                          </td>
+                          <td className="px-4 py-2.5 whitespace-nowrap">
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${status.cls}`}
+                            >
+                              {status.label}
+                            </span>
+                          </td>
+                          <td className="px-4 py-2.5 font-mono text-stone-600 whitespace-nowrap">
+                            {session.ip || '—'}
+                          </td>
+                          <td
+                            className="px-4 py-2.5 text-stone-600 max-w-[260px] truncate"
+                            title={
+                              session.products.length > 0
+                                ? session.products.map((p) => p.name).join(' · ')
+                                : ''
+                            }
+                          >
+                            {session.products.length === 0 ? (
+                              <span className="text-stone-400">Aucun produit</span>
+                            ) : (
+                              <>
+                                <span className="font-semibold text-[#0F443E]">
+                                  {session.products.length} produit
+                                  {session.products.length > 1 ? 's' : ''}
+                                </span>
+                                {' — '}
+                                {session.products.map((p) => p.name).join(' · ')}
+                              </>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

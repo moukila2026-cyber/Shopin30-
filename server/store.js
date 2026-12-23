@@ -486,6 +486,30 @@ export function createStore(adapterPromiseOrInstance) {
           await adapter.query(SCHEMA_SQL);
         }
 
+        // Stock à 10 pour tous les produits — demande du propriétaire, appliqué
+        // UNE SEULE fois par base (marqueur catalog_stock_10_applied). Placé
+        // AVANT le seed du catalogue : sur une base neuve la mise à jour ne
+        // trouve aucune ligne et le seed conserve les stocks d'origine du code
+        // (les suites de tests) ; sur la base de production, où le catalogue
+        // existe déjà, tous les produits existants passent à 10.
+        try {
+          const { rows: stockSeedRows } = await adapter.query(
+            `SELECT 1 FROM store_settings WHERE key = 'catalog_stock_10_applied'`
+          );
+          if (stockSeedRows.length === 0) {
+            await adapter.query(
+              `UPDATE products SET stock = 10, updated_at = NOW() WHERE stock <> 10`
+            );
+            await adapter.query(
+              `INSERT INTO store_settings (key, value)
+               VALUES ('catalog_stock_10_applied', '{"stock":10}'::jsonb)
+               ON CONFLICT (key) DO NOTHING`
+            );
+          }
+        } catch {
+          // Ne jamais bloquer le démarrage sur ce seed de confort.
+        }
+
         // Seed paramètres boutique par défaut (sans écraser l'existant)
         const envWa = normalizeIvorianPhone(process.env.WHATSAPP_NUMBER || BRAND.defaultWhatsapp);
         const defaultSettings = {
@@ -1829,6 +1853,7 @@ export function createStore(adapterPromiseOrInstance) {
       );
     }
     await db.query(`UPDATE visitor_events SET phone = '' WHERE customer_id = $1`, [row.id]);
+    await db.query(`UPDATE login_sessions SET phone = '' WHERE customer_id = $1`, [row.id]);
     await db.query(`DELETE FROM customer_accounts WHERE id = $1`, [row.id]);
     return { deleted: true, id: Number(row.id) };
   }
@@ -3740,6 +3765,142 @@ export function createStore(adapterPromiseOrInstance) {
     return doomed;
   }
 
+  /**
+   * Connexions clients (console admin → onglet « Connexions ») : une ligne
+   * par connexion réussie (inscription, mot de passe ou Google). Ne lève
+   * jamais d'erreur — le suivi ne doit pas faire échouer la connexion.
+   */
+  async function createLoginSession({ customerId = null, phone = '', ip = '', userAgent = '' } = {}) {
+    try {
+      const db = await ensureReady();
+      const safeCustomerId =
+        customerId !== null && customerId !== undefined && Number.isFinite(Number(customerId))
+          ? Number(customerId)
+          : null;
+      const { rows } = await db.query(
+        `INSERT INTO login_sessions (customer_id, phone, ip, user_agent)
+         VALUES ($1, $2, $3, $4)
+         RETURNING id`,
+        [
+          safeCustomerId,
+          String(phone || '').slice(0, 30),
+          String(ip || '').slice(0, 60),
+          String(userAgent || '').slice(0, 200),
+        ]
+      );
+      return Number(rows[0]?.id) || 0;
+    } catch {
+      return 0;
+    }
+  }
+
+  /** Active : repousse la dernière activité à chaque page visitée. */
+  async function touchLoginSessions(customerId) {
+    try {
+      const db = await ensureReady();
+      if (customerId === null || customerId === undefined || !Number.isFinite(Number(customerId))) {
+        return false;
+      }
+      await db.query(
+        `UPDATE login_sessions SET last_seen_at = NOW()
+         WHERE customer_id = $1 AND logged_out_at IS NULL`,
+        [Number(customerId)]
+      );
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Déconnexion explicite : ferme la connexion ouverte du client. */
+  async function closeLoginSessions(customerId) {
+    try {
+      const db = await ensureReady();
+      if (customerId === null || customerId === undefined || !Number.isFinite(Number(customerId))) {
+        return false;
+      }
+      await db.query(
+        `UPDATE login_sessions SET logged_out_at = NOW()
+         WHERE customer_id = $1 AND logged_out_at IS NULL`,
+        [Number(customerId)]
+      );
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Dernières connexions avec les produits consultés pendant chaque session
+   * (fenêtre horaire : connexion → déconnexion ou dernière activité).
+   */
+  async function listLoginSessions({ limit = 200 } = {}) {
+    const db = await ensureReady();
+    const safeLimit = Math.min(Math.max(Number(limit) || 200, 1), 500);
+    const { rows } = await db.query(
+      `SELECT id, customer_id, phone, ip, user_agent, logged_in_at, last_seen_at, logged_out_at
+       FROM login_sessions
+       ORDER BY id DESC
+       LIMIT $1`,
+      [safeLimit]
+    );
+    if (rows.length === 0) return [];
+    const sessionIds = rows.map((row) => Number(row.id));
+    const { rows: viewRows } = await db.query(
+      `SELECT s.id AS session_id, ve.path, MIN(ve.created_at) AS viewed_at
+       FROM login_sessions s
+       JOIN visitor_events ve
+         ON ve.customer_id = s.customer_id
+        AND ve.created_at >= s.logged_in_at
+        AND ve.created_at <= COALESCE(s.logged_out_at, s.last_seen_at)
+        AND ve.path LIKE '/produit/%'
+       WHERE s.id = ANY($1::bigint[])
+       GROUP BY s.id, ve.path
+       ORDER BY MIN(ve.created_at) ASC`,
+      [sessionIds]
+    );
+    const productsBySession = new Map();
+    for (const view of viewRows) {
+      const key = Number(view.session_id);
+      const slug = decodeURIComponent(String(view.path || '').slice('/produit/'.length));
+      if (!slug) continue;
+      if (!productsBySession.has(key)) productsBySession.set(key, []);
+      productsBySession.get(key).push({ slug, viewedAt: view.viewed_at });
+    }
+    return rows.map((row) => ({
+      id: Number(row.id),
+      customerId:
+        row.customer_id === null || row.customer_id === undefined ? null : Number(row.customer_id),
+      phone: row.phone || '',
+      ip: row.ip || '',
+      userAgent: row.user_agent || '',
+      loggedInAt: row.logged_in_at,
+      lastSeenAt: row.last_seen_at,
+      loggedOutAt: row.logged_out_at,
+      products: productsBySession.get(Number(row.id)) || [],
+    }));
+  }
+
+  /** Synthèse des connexions (cartes de l'onglet « Connexions »). */
+  async function getLoginStats() {
+    const db = await ensureReady();
+    const { rows } = await db.query(
+      `SELECT
+         COUNT(*)::int AS total,
+         COUNT(*) FILTER (WHERE logged_in_at >= NOW() - INTERVAL '1 day')::int AS today,
+         COUNT(*) FILTER (WHERE logged_out_at IS NULL AND last_seen_at >= NOW() - INTERVAL '10 minutes')::int AS online,
+         COUNT(DISTINCT phone) FILTER (WHERE logged_in_at >= NOW() - INTERVAL '1 day' AND phone <> '')::int AS unique_phones_today
+       FROM login_sessions`
+    );
+    const row = rows[0] || {};
+    return {
+      total: Number(row.total) || 0,
+      today: Number(row.today) || 0,
+      online: Number(row.online) || 0,
+      uniquePhonesToday: Number(row.unique_phones_today) || 0,
+    };
+  }
+
   async function healthCheck() {
     const db = await ensureReady();
     await db.query('SELECT 1');
@@ -3765,6 +3926,11 @@ export function createStore(adapterPromiseOrInstance) {
     listVisitorEvents,
     getVisitorStats,
     pruneVisitorEvents,
+    createLoginSession,
+    touchLoginSessions,
+    closeLoginSessions,
+    listLoginSessions,
+    getLoginStats,
     getSettings,
     updateSettings,
     listPublicProducts,
