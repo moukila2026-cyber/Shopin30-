@@ -1,4 +1,5 @@
 import { ARRIVAGE_DECEMBRE_2026_PRODUCTS } from './arrivageDecembre2026.js';
+import { MAILLOTS_PRODUCTS } from './maillots.js';
 
 // ==============================================================================
 // PÈRÔKADÔ — Catalogue officiel (Gamme Électroménager SMART TECHNOLOGY + rayons),
@@ -35,6 +36,7 @@ export const CATEGORIES = [
   { id: 'maison', label: 'Cuisine, Maison, Petit Électroménager & Mobilier', shortLabel: 'Cuisine & Maison' },
   { id: 'high-tech', label: 'Google TV, Audio, High-Tech & Téléphonie', shortLabel: 'TV, Son & High-Tech' },
   { id: 'mode', label: 'Mode & Accessoires', shortLabel: 'Mode' },
+  { id: 'maillots', label: 'Maillots', shortLabel: 'Maillots' },
   { id: 'beaute-cadeaux', label: 'Beauté, Parfums & Cadeaux', shortLabel: 'Beauté & Cadeaux' },
   // Rayon ouvert aux commerçants de la Marketplace (vendeurs partenaires) :
   // alimentation, produits frais, épicerie, mèches et perruques y ont aussi
@@ -8755,6 +8757,7 @@ export const MONTRES_CASIO_EDIFICE_PRODUCTS = [
 
  
 export const INITIAL_PRODUCTS = [
+  ...MAILLOTS_PRODUCTS,
   ...ARRIVAGE_DECEMBRE_2026_PRODUCTS,
   ...QUINCAILLERIE_BTP_PRODUCTS,
   ...BTP_ARRIVAGE_DEC2026_PRODUCTS,
