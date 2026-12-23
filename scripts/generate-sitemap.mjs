@@ -41,6 +41,16 @@ parts.push(url(SITE + '/', { changefreq: 'daily', priority: '1.0' }));
 // Aide à la commande et au paiement Jèko.
 parts.push(url(SITE + '/paiement.html', { changefreq: 'monthly', priority: '0.7' }));
 
+// Guides d'achat (contenu éditorial relié depuis le pied de page) — énumérés
+// automatiquement depuis public/guides pour ne jamais être oubliés ici.
+const guides = fs
+  .readdirSync(path.join(ROOT, 'public', 'guides'))
+  .filter((file) => file.endsWith('.html'))
+  .sort();
+for (const file of guides) {
+  parts.push(url(`${SITE}/guides/${file}`, { changefreq: 'monthly', priority: '0.7' }));
+}
+
 // Marketplace : vitrine publique des commerçants partenaires (indexable).
 // L'Espace vendeur (/vendeur) et les pages /boutique/:slug restent volontairement
 // hors sitemap : accès privé pour le premier, contenu dynamique pour les autres.
@@ -65,5 +75,5 @@ parts.push('</urlset>');
 
 fs.writeFileSync(path.join(ROOT, 'public', 'sitemap.xml'), parts.join('\n') + '\n', 'utf8');
 
-const total = 2 + VILLES.length + (CATEGORIES.length - 1) + INITIAL_PRODUCTS.length;
-console.log(`sitemap.xml écrit : ${total} URL (${INITIAL_PRODUCTS.length} produits, ${VILLES.length} villes, ${CATEGORIES.length - 1} rayons)`);
+const total = 2 + guides.length + VILLES.length + (CATEGORIES.length - 1) + INITIAL_PRODUCTS.length;
+console.log(`sitemap.xml écrit : ${total} URL (${INITIAL_PRODUCTS.length} produits, ${VILLES.length} villes, ${CATEGORIES.length - 1} rayons, ${guides.length} guides)`);
