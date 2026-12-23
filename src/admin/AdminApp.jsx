@@ -26,6 +26,7 @@ import {
   ShoppingCart,
   Store,
   ShieldCheck,
+  Globe,
 } from 'lucide-react';
 import { BRAND, CATEGORIES, formatFcfa, inferHeavyShipping } from '../../shared/catalog.js';
 import {
@@ -95,6 +96,9 @@ export default function AdminApp() {
   const [marketplace, setMarketplace] = React.useState(null);
   // Posture de sécurité (réservée à l'administrateur principal)
   const [security, setSecurity] = React.useState(null);
+  // Journal des visites (onglet « Visiteurs ») : IP + téléphone des visiteurs.
+  const [visitors, setVisitors] = React.useState(null);
+  const [visitorSearch, setVisitorSearch] = React.useState('');
   const [mkBusyId, setMkBusyId] = React.useState('');
 
   // Catalogue : n'afficher que les articles auxquels il manque des vues, pour
@@ -191,6 +195,32 @@ export default function AdminApp() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authState.authenticated, authState.user, overview?.user?.role]);
+
+  // Onglet « Visiteurs » : journal des visites (IP + téléphone des clients
+  // connectés + page consultée), chargé à l'ouverture de l'onglet, admin
+  // uniquement (l'API exige le rôle admin).
+  const loadVisitors = React.useCallback(async () => {
+    try {
+      const data = await apiFetch('/api/admin/visitors');
+      setVisitors(data);
+    } catch {
+      // silencieux : l'onglet reste vide sans bloquer la console
+    }
+  }, []);
+  React.useEffect(() => {
+    const adminRole = overview?.user?.role === 'admin' || authState.user?.role === 'admin';
+    if (!authState.authenticated || !adminRole || tab !== 'visitors') return undefined;
+    let cancelled = false;
+    apiFetch('/api/admin/visitors')
+      .then((data) => {
+        if (!cancelled) setVisitors(data);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authState.authenticated, authState.user, overview?.user?.role, tab]);
 
   async function handleVendorStatus(vendor, status, commissionPercent) {
     setMkBusyId(vendor.id);
@@ -744,6 +774,15 @@ export default function AdminApp() {
   }
 
   const isAdmin = overview?.user?.role === 'admin' || authState.user?.role === 'admin';
+  // Lignes de l'onglet « Visiteurs » filtrées par la recherche (IP, téléphone,
+  // page ou appareil).
+  const visitorRows = (visitors?.events || []).filter((ev) => {
+    const query = visitorSearch.trim().toLowerCase();
+    if (!query) return true;
+    return [ev.ip, ev.phone, ev.path, ev.userAgent].some((value) =>
+      String(value || '').toLowerCase().includes(query)
+    );
+  });
   const stats = overview?.stats || {};
   const orders = overview?.orders || [];
   const products = overview?.products || [];
@@ -910,6 +949,7 @@ export default function AdminApp() {
               icon: Store,
               show: isAdmin,
             },
+            { id: 'visitors', label: 'Visiteurs', icon: Globe, show: isAdmin },
             { id: 'stats', label: 'Statistiques & Journal', icon: BarChart3, show: true },
             { id: 'settings', label: 'Zones & Paramètres', icon: Settings, show: isAdmin },
           ]
@@ -2042,6 +2082,121 @@ export default function AdminApp() {
                 </>
               );
             })()}
+          </section>
+        )}
+
+        {/* ONGLET : VISITEURS — journal des visites (IP + téléphone) */}
+        {tab === 'visitors' && (
+          <section className="space-y-4">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              {[
+                { label: 'Visites (24 h)', value: visitors?.stats?.today ?? '—' },
+                { label: 'IP uniques (24 h)', value: visitors?.stats?.uniqueIpsToday ?? '—' },
+                { label: 'Clients connectés (24 h)', value: visitors?.stats?.connectedToday ?? '—' },
+                { label: 'Total journalisé', value: visitors?.stats?.total ?? '—' },
+              ].map((card) => (
+                <div key={card.label} className="bg-white rounded-2xl border border-[#E5DEC9] p-4">
+                  <p className="text-[11px] font-bold text-stone-500 uppercase tracking-wide">
+                    {card.label}
+                  </p>
+                  <p className="text-2xl font-extrabold text-[#0F443E] mt-1">{card.value}</p>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-3 justify-between items-stretch sm:items-center bg-white p-4 rounded-2xl border border-[#E5DEC9]">
+              <p className="text-xs text-stone-500 max-w-xl">
+                Une ligne par page consultée · IP relevée côté serveur · téléphone
+                affiché lorsque le client est connecté · rétention 90 jours.
+              </p>
+              <div className="flex gap-2">
+                <input
+                  type="search"
+                  value={visitorSearch}
+                  onChange={(e) => setVisitorSearch(e.target.value)}
+                  placeholder="Filtrer par IP, téléphone ou page…"
+                  className="flex-1 sm:w-64 px-3.5 py-1.5 rounded-xl bg-[#FAF7F0] border border-[#DED6C1] text-xs sm:text-sm"
+                />
+                <button
+                  type="button"
+                  onClick={loadVisitors}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#0F443E] text-white text-xs font-bold hover:bg-[#145C52] cursor-pointer"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  Actualiser
+                </button>
+              </div>
+            </div>
+
+            {!visitors ? (
+              <div className="bg-white rounded-2xl p-10 text-center border border-[#E5DEC9] text-sm text-stone-500">
+                Chargement des visites…
+              </div>
+            ) : visitorRows.length === 0 ? (
+              <div className="bg-white rounded-2xl p-10 text-center border border-[#E5DEC9] text-sm text-stone-500">
+                {visitorSearch.trim()
+                  ? 'Aucune visite ne correspond à ce filtre.'
+                  : 'Aucune visite enregistrée pour le moment. Les visites du site apparaîtront ici dès la première page consultée.'}
+              </div>
+            ) : (
+              <div className="bg-white rounded-2xl border border-[#E5DEC9] overflow-x-auto">
+                <table className="w-full text-xs min-w-[680px]">
+                  <thead>
+                    <tr className="text-left text-stone-500 border-b border-[#EFE9D8]">
+                      <th className="px-4 py-3 font-bold">Heure</th>
+                      <th className="px-4 py-3 font-bold">IP</th>
+                      <th className="px-4 py-3 font-bold">Téléphone</th>
+                      <th className="px-4 py-3 font-bold">Page</th>
+                      <th className="px-4 py-3 font-bold">Appareil</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {visitorRows.map((ev) => (
+                      <tr
+                        key={ev.id}
+                        className="border-b border-[#F5F1E7] last:border-0 hover:bg-[#FAF7F0]"
+                      >
+                        <td className="px-4 py-2.5 whitespace-nowrap text-stone-600">
+                          {new Date(ev.createdAt).toLocaleString('fr-FR', {
+                            day: '2-digit',
+                            month: '2-digit',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </td>
+                        <td className="px-4 py-2.5 font-mono text-[#14231F] whitespace-nowrap">
+                          {ev.ip || '—'}
+                        </td>
+                        <td className="px-4 py-2.5 whitespace-nowrap">
+                          {ev.phone ? (
+                            <a
+                              href={`tel:${ev.phone}`}
+                              className="font-bold text-[#D95D24] underline"
+                            >
+                              {ev.phone}
+                            </a>
+                          ) : (
+                            <span className="text-stone-400">Visiteur anonyme</span>
+                          )}
+                        </td>
+                        <td
+                          className="px-4 py-2.5 text-stone-600 max-w-[200px] truncate"
+                          title={ev.path}
+                        >
+                          {ev.path}
+                        </td>
+                        <td
+                          className="px-4 py-2.5 text-stone-500 max-w-[220px] truncate"
+                          title={ev.userAgent}
+                        >
+                          {ev.userAgent || '—'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </section>
         )}
 

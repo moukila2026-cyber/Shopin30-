@@ -377,6 +377,17 @@ export function createApp({
     message: { error: 'Trop de recherches de suivi. Réessayez dans quelques instants.' },
   });
 
+  // Balise de visite (journal « Visiteurs » de la console) : bornée pour
+  // empêcher qu'un robot ne remplisse le journal, large pour un réseau mobile
+  // partagé (NAT opérateur) où plusieurs clients partagent la même IP.
+  const visitorTrackLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    limit: production ? 60 : 2000,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    message: { error: 'Trop de visites enregistrées. Réessayez dans un instant.' },
+  });
+
   // Changement de mot de passe vendeur : strictement borné, car chaque essai
   // vérifie le mot de passe actuel (force brute d'un mot de passe volé).
   const vendorPasswordLimiter = rateLimit({
@@ -751,6 +762,51 @@ export function createApp({
     } catch (err) {
       next(err);
     }
+  });
+
+  // ---------------------------------------------------------------------------
+  // JOURNAL DES VISITES — balise légère envoyée par la boutique à chaque page
+  // consultée. L'IP et l'agent utilisateur sont relevés côté serveur ; le
+  // numéro de téléphone est résolu depuis la session client (le visiteur
+  // anonyme reste sans téléphone). Aucune donnée de paiement ni de mot de
+  // passe. Lecture réservée à la console admin (onglet « Visiteurs »).
+  // ---------------------------------------------------------------------------
+  app.post('/api/visitors/track', visitorTrackLimiter, async (req, res) => {
+    const rawPath = typeof req.body?.path === 'string' ? req.body.path : '';
+    const pagePath = rawPath.trim().slice(0, 300);
+    const hasControlChars = Array.from(pagePath).some((ch) => {
+      const code = ch.codePointAt(0);
+      return code < 32 || code === 127;
+    });
+    if (!pagePath.startsWith('/') || hasControlChars) {
+      return res.status(400).json({ error: 'Page invalide.' });
+    }
+    let phone = '';
+    let customerId = null;
+    try {
+      const customerToken = parseCookies(req.headers.cookie).pkd_customer;
+      const session = verifyCustomerSessionToken(customerToken);
+      if (session) {
+        const customer = await store.getCustomerById(session.customerId);
+        if (customer) {
+          phone = customer.phone || '';
+          customerId = customer.id;
+        }
+      }
+    } catch {
+      // Visiteur anonyme : le journal garde l'IP seule.
+    }
+    if (typeof store.recordVisitorEvent === 'function') {
+      await store.recordVisitorEvent({
+        ip: String(req.ip || '').slice(0, 60),
+        phone,
+        customerId,
+        path: pagePath,
+        userAgent: String(req.headers['user-agent'] || '').slice(0, 200),
+      });
+    }
+    // Le journal ne doit jamais faire échouer la page : 204 dans tous les cas.
+    return res.status(204).end();
   });
 
   // ---------------------------------------------------------------------------
@@ -1235,6 +1291,20 @@ export function createApp({
         Promise.resolve(getSecurityPosture()),
       ]);
       res.json({ posture, events: auditLogs });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // Journal des visites (console admin → onglet « Visiteurs ») : IP, téléphone
+  // des clients connectés, page consultée et heure. Réservé à l'administrateur.
+  app.get('/api/admin/visitors', requireAuth('admin'), async (_req, res, next) => {
+    try {
+      const [events, stats] = await Promise.all([
+        typeof store.listVisitorEvents === 'function' ? store.listVisitorEvents({ limit: 300 }) : [],
+        typeof store.getVisitorStats === 'function' ? store.getVisitorStats() : {},
+      ]);
+      res.json({ events, stats });
     } catch (err) {
       next(err);
     }

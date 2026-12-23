@@ -1828,6 +1828,7 @@ export function createStore(adapterPromiseOrInstance) {
         'CONFIRMATION_REQUIRED'
       );
     }
+    await db.query(`UPDATE visitor_events SET phone = '' WHERE customer_id = $1`, [row.id]);
     await db.query(`DELETE FROM customer_accounts WHERE id = $1`, [row.id]);
     return { deleted: true, id: Number(row.id) };
   }
@@ -3627,6 +3628,118 @@ export function createStore(adapterPromiseOrInstance) {
     }));
   }
 
+  /**
+   * Journal des visites : enregistre une page consultée (console admin →
+   * onglet « Visiteurs »). Ne lève jamais d'erreur : le beacon de visite ne
+   * doit jamais casser la page. Tous les champs sont tronqués côté serveur.
+   */
+  let visitorInsertsSincePrune = 0;
+  async function recordVisitorEvent({
+    ip = '',
+    phone = '',
+    customerId = null,
+    path = '/',
+    userAgent = '',
+  } = {}) {
+    try {
+      const db = await ensureReady();
+      const cleanPath = String(path || '/').slice(0, 300) || '/';
+      const safeCustomerId =
+        customerId !== null && customerId !== undefined && Number.isFinite(Number(customerId))
+          ? Number(customerId)
+          : null;
+      const result = await db.query(
+        `INSERT INTO visitor_events (ip, phone, customer_id, path, user_agent)
+         VALUES ($1, $2, $3, $4, $5)
+         RETURNING id`,
+        [
+          String(ip || '').slice(0, 60),
+          String(phone || '').slice(0, 30),
+          safeCustomerId,
+          cleanPath,
+          String(userAgent || '').slice(0, 200),
+        ]
+      );
+      // Rétention : le journal est purgé des visites de plus de 90 jours,
+      // occasionnellement (toutes les 25 insertions) pour ne pas doubler
+      // chaque écriture d'une suppression.
+      visitorInsertsSincePrune += 1;
+      if (visitorInsertsSincePrune >= 25) {
+        visitorInsertsSincePrune = 0;
+        await db.query(
+          `DELETE FROM visitor_events WHERE created_at < NOW() - INTERVAL '90 days'`
+        );
+      }
+      return Number(result.rows[0]?.id) || 0;
+    } catch {
+      return 0;
+    }
+  }
+
+  /** Dernières visites (console admin → onglet « Visiteurs »). */
+  async function listVisitorEvents({ limit = 300 } = {}) {
+    const db = await ensureReady();
+    const safeLimit = Math.min(Math.max(Number(limit) || 300, 1), 500);
+    const { rows } = await db.query(
+      `SELECT id, ip, phone, customer_id, path, user_agent, created_at
+       FROM visitor_events
+       ORDER BY id DESC
+       LIMIT $1`,
+      [safeLimit]
+    );
+    return rows.map((row) => ({
+      id: Number(row.id),
+      ip: row.ip || '',
+      phone: row.phone || '',
+      customerId: row.customer_id === null || row.customer_id === undefined ? null : Number(row.customer_id),
+      path: row.path || '/',
+      userAgent: row.user_agent || '',
+      createdAt: row.created_at,
+    }));
+  }
+
+  /** Synthèse du journal des visites (cartes de l'onglet « Visiteurs »). */
+  async function getVisitorStats() {
+    const db = await ensureReady();
+    const { rows } = await db.query(
+      `SELECT
+         COUNT(*)::int AS total,
+         COUNT(*) FILTER (WHERE created_at >= NOW() - INTERVAL '1 day')::int AS today,
+         COUNT(DISTINCT ip) FILTER (WHERE created_at >= NOW() - INTERVAL '1 day')::int AS unique_ips_today,
+         COUNT(*) FILTER (WHERE created_at >= NOW() - INTERVAL '1 day' AND phone <> '')::int AS connected_today
+       FROM visitor_events`
+    );
+    const row = rows[0] || {};
+    return {
+      total: Number(row.total) || 0,
+      today: Number(row.today) || 0,
+      uniqueIpsToday: Number(row.unique_ips_today) || 0,
+      connectedToday: Number(row.connected_today) || 0,
+    };
+  }
+
+  /** Purge manuelle des visites plus vieilles que la rétention (tests). */
+  async function pruneVisitorEvents({ retentionDays = 90 } = {}) {
+    const db = await ensureReady();
+    const days = Math.min(Math.max(Number(retentionDays) || 90, 1), 3650);
+    // Comptage avant suppression : le résultat de requête (PGlite comme pg)
+    // n'expose pas toujours rowCount de la même façon.
+    const { rows } = await db.query(
+      `SELECT COUNT(*)::int AS n
+       FROM visitor_events
+       WHERE created_at < NOW() - make_interval(days => $1)`,
+      [days]
+    );
+    const doomed = Number(rows[0]?.n) || 0;
+    if (doomed > 0) {
+      await db.query(
+        `DELETE FROM visitor_events WHERE created_at < NOW() - make_interval(days => $1)`,
+        [days]
+      );
+    }
+    return doomed;
+  }
+
   async function healthCheck() {
     const db = await ensureReady();
     await db.query('SELECT 1');
@@ -3648,6 +3761,10 @@ export function createStore(adapterPromiseOrInstance) {
     healthCheck,
     recordSecurityEvent,
     listAuditLogs,
+    recordVisitorEvent,
+    listVisitorEvents,
+    getVisitorStats,
+    pruneVisitorEvents,
     getSettings,
     updateSettings,
     listPublicProducts,
