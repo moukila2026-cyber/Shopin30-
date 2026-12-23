@@ -102,7 +102,7 @@ export const DELIVERY_SLOTS = [
 
 // Le paiement sécurisé orchestre les moyens de paiement mobile disponibles.
 export const JEKO_CHECKOUT_METHODS = [
-  { id: 'wave', label: 'Wave', shortLabel: 'Wave', kind: 'mobile-money', description: 'Paiement sécurisé par Wave.' },
+  { id: 'wave', label: 'Wave (Jèko)', shortLabel: 'Wave', kind: 'mobile-money', description: 'Paiement sécurisé par Wave via la page Jèko.' },
   { id: 'orange', label: 'Orange Money', shortLabel: 'Orange Money', kind: 'mobile-money', description: 'Paiement sécurisé via Mobile Money.' },
   { id: 'mtn', label: 'MTN Mobile Money', shortLabel: 'MTN MoMo', kind: 'mobile-money', description: 'Paiement sécurisé via Mobile Money.' },
   { id: 'moov', label: 'Moov Money', shortLabel: 'Moov Money', kind: 'mobile-money', description: 'Paiement sécurisé via Mobile Money.' },

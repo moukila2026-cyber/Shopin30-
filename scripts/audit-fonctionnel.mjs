@@ -398,7 +398,11 @@ async function main() {
   const homepage = await req('/');
   check('Accueil → 200 HTML avec canonique www', homepage.status === 200 && /<link rel="canonical" href="https:\/\/www\.perokado\.com\//i.test(homepage.text));
   const paymentGuide = await req('/paiement.html');
-  check('Guide de paiement Jèko → 200 et canonique www', paymentGuide.status === 200 && paymentGuide.text.includes('https://www.perokado.com/paiement.html') && paymentGuide.text.includes('Comment commander et payer par Jèko') && !paymentGuide.text.includes('+225 05 46 69 74 78'));
+  // Aligné sur le contrat de copie verrouillé par tests/ecommerce.test.js :
+  // le guide client reste volontairement sans mention du prestataire (« en
+  // ligne », pas « par Jèko »), la page doit simplement exister, être
+  // canonique www et ne pas contenir l'ancien numéro retiré.
+  check('Guide de paiement → 200 et canonique www', paymentGuide.status === 200 && paymentGuide.text.includes('https://www.perokado.com/paiement.html') && paymentGuide.text.includes('Comment commander et payer en ligne') && !paymentGuide.text.includes('+225 05 46 69 74 78'));
 
   const confidentiality = await req('/legal/confidentialite.html');
   check('Confidentialité Google OAuth → canonique www', confidentiality.status === 200 && confidentiality.text.includes('https://www.perokado.com/legal/confidentialite.html'));

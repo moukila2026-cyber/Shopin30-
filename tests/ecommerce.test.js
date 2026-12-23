@@ -762,7 +762,7 @@ test('7. Checkout Jèko : le paiement est associé au Store ID et à la commande
   assert.equal(cat.status, 200);
   assert.equal(cat.data.settings.whatsappNumber, '2250501303343');
   assert.deepEqual(cat.data.paymentMethods.map((method) => method.id), ['wave', 'orange', 'mtn', 'moov', 'djamo']);
-  assert.equal(cat.data.paymentMethods.find((method) => method.id === 'wave')?.label, 'Wave');
+  assert.equal(cat.data.paymentMethods.find((method) => method.id === 'wave')?.label, 'Wave (Jèko)');
 
   const smartFrigo = cat.data.products.find((p) => p.id === 'smart-frigo-4-portes-inverter-inox');
   const smartFoutou = cat.data.products.find((p) => p.id === 'smart-broyeur-foutou-stpe-792');
@@ -1730,9 +1730,18 @@ test('Migration catalogue : conserve prix et photos des fiches existantes', asyn
     await existingStore.ensureReady();
     const { rows } = await db.query('SELECT price, stock, name, image_url, has_uploaded_photo FROM products WHERE id = $1', [item.id]);
     assert.equal(rows[0].price, 123);
-    assert.equal(rows[0].stock, 7);
+    // Première amorce d'une base existante : le seed « stock à 10 » demandé
+    // par le propriétaire s'applique une seule fois à tout le catalogue.
+    assert.equal(rows[0].stock, 10);
     assert.equal(rows[0].name, 'Fiche personnalisée');
     assert.equal(rows[0].image_url, '/custom.jpg');
+    // Ensuite le commerçant reprend la main : aucun démarrage suivant ne
+    // réaligne son stock (marqueur une-seule-fois dans store_settings).
+    await db.query(`UPDATE products SET stock = 7 WHERE id = $1`, [item.id]);
+    const laterStore = createStore(db);
+    await laterStore.ensureReady();
+    const later = await db.query('SELECT stock FROM products WHERE id = $1', [item.id]);
+    assert.equal(later.rows[0].stock, 7, 'le stock géré après le seed est conservé');
     for (const id of [item.id, 'btp-serrure-force-cle-123f']) {
       const photo = await existingStore.getProductPhoto(id);
       assert.deepEqual(Buffer.from(photo.data), bytes);

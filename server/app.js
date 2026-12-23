@@ -668,6 +668,12 @@ export function createApp({
       const customer = await store.upsertGoogleCustomer(claims);
       const token = signCustomerSessionToken(customer);
       res.setHeader('Set-Cookie', serializeCustomerSessionCookie(token, isSecureRequest(req, production)));
+      await store.createLoginSession({
+        customerId: customer.id,
+        phone: customer.phone || '',
+        ip: String(req.ip || '').slice(0, 60),
+        userAgent: String(req.headers['user-agent'] || '').slice(0, 200),
+      });
       return res.json({ authenticated: true, customer });
     } catch (err) {
       return next(err);
@@ -675,6 +681,17 @@ export function createApp({
   });
 
   app.post('/api/auth/logout', (req, res) => {
+    try {
+      // Ferme la connexion en cours (journal « Connexions ») si le client est
+      // identifié ; la réponse reste identique dans tous les cas.
+      const customerToken = parseCookies(req.headers.cookie).pkd_customer;
+      const session = verifyCustomerSessionToken(customerToken);
+      if (session && typeof store.closeLoginSessions === 'function') {
+        Promise.resolve(store.closeLoginSessions(session.customerId)).catch(() => {});
+      }
+    } catch {
+      // Jeton absent ou invalide : simple déconnexion de session.
+    }
     res.setHeader('Set-Cookie', clearCustomerSessionCookie(isSecureRequest(req, production)));
     res.json({ authenticated: false });
   });
@@ -688,6 +705,12 @@ export function createApp({
       const customer = await store.registerCustomer(payload);
       const token = signCustomerSessionToken(customer);
       res.setHeader('Set-Cookie', serializeCustomerSessionCookie(token, isSecureRequest(req, production)));
+      await store.createLoginSession({
+        customerId: customer.id,
+        phone: customer.phone || '',
+        ip: String(req.ip || '').slice(0, 60),
+        userAgent: String(req.headers['user-agent'] || '').slice(0, 200),
+      });
       recordSecurityEvent(
         'customer.register',
         { ip: String(req.ip || '').slice(0, 60), customerId: customer.id },
@@ -728,6 +751,12 @@ export function createApp({
         { ip: String(req.ip || '').slice(0, 60), customerId: customer.id },
         `customer:${customer.id}`
       );
+      await store.createLoginSession({
+        customerId: customer.id,
+        phone: customer.phone || '',
+        ip: String(req.ip || '').slice(0, 60),
+        userAgent: String(req.headers['user-agent'] || '').slice(0, 200),
+      });
       const token = signCustomerSessionToken(customer);
       res.setHeader('Set-Cookie', serializeCustomerSessionCookie(token, isSecureRequest(req, production)));
       return res.json({ authenticated: true, customer });
@@ -804,6 +833,11 @@ export function createApp({
         path: pagePath,
         userAgent: String(req.headers['user-agent'] || '').slice(0, 200),
       });
+    }
+    // Chaque page visitée repousse la dernière activité de la connexion en
+    // cours : c'est elle qui détermine la durée affichée dans « Connexions ».
+    if (customerId !== null && typeof store.touchLoginSessions === 'function') {
+      await store.touchLoginSessions(customerId);
     }
     // Le journal ne doit jamais faire échouer la page : 204 dans tous les cas.
     return res.status(204).end();
@@ -1305,6 +1339,30 @@ export function createApp({
         typeof store.getVisitorStats === 'function' ? store.getVisitorStats() : {},
       ]);
       res.json({ events, stats });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // Connexions clients (console admin → onglet « Connexions ») : téléphone,
+  // heure de connexion, durée (dernière activité ou déconnexion), IP et
+  // produits consultés pendant la session. Réservé à l'administrateur.
+  app.get('/api/admin/logins', requireAuth('admin'), async (_req, res, next) => {
+    try {
+      const [sessions, stats, products] = await Promise.all([
+        typeof store.listLoginSessions === 'function' ? store.listLoginSessions({ limit: 200 }) : [],
+        typeof store.getLoginStats === 'function' ? store.getLoginStats() : {},
+        typeof store.listAllProducts === 'function' ? store.listAllProducts() : [],
+      ]);
+      const nameBySlug = new Map(products.map((p) => [p.slug, p.name]));
+      const enriched = sessions.map((session) => ({
+        ...session,
+        products: session.products.map((view) => ({
+          ...view,
+          name: nameBySlug.get(view.slug) || view.slug,
+        })),
+      }));
+      res.json({ sessions: enriched, stats });
     } catch (err) {
       next(err);
     }

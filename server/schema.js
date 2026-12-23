@@ -330,4 +330,24 @@ CREATE TABLE IF NOT EXISTS visitor_events (
 );
 CREATE INDEX IF NOT EXISTS idx_visitor_events_created_at
   ON visitor_events (created_at DESC);
+
+-- Connexions clients (console admin → onglet « Connexions ») : une ligne par
+-- connexion (inscription, mot de passe ou Google) avec l'heure d'arrivée,
+-- la dernière activité (durée de connexion) et l'heure de déconnexion si
+-- connue. Le téléphone est figé à la connexion ; il est effacé si le compte
+-- est supprimé. Aucun mot de passe, aucune donnée de paiement.
+CREATE TABLE IF NOT EXISTS login_sessions (
+  id BIGSERIAL PRIMARY KEY,
+  customer_id BIGINT REFERENCES customer_accounts (id) ON DELETE SET NULL,
+  phone TEXT NOT NULL DEFAULT '',
+  ip TEXT NOT NULL DEFAULT '',
+  user_agent TEXT NOT NULL DEFAULT '',
+  logged_in_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  logged_out_at TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS idx_login_sessions_logged_in
+  ON login_sessions (logged_in_at DESC);
+CREATE INDEX IF NOT EXISTS idx_login_sessions_customer
+  ON login_sessions (customer_id);
 `;
