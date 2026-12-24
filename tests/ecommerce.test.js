@@ -303,7 +303,7 @@ test('Véhicules enfants : six modèles, prix et stock confirmé', async () => {
   }
 });
 
-test('Chaussures Mode : Timberland, New Balance 1906 et Nike Air Max 95, prix, pointures et carton confirmés', async () => {
+test('Chaussures (rayon dédié) : Timberland, New Balance 1906 et Nike Air Max 95, prix, pointures et carton confirmés', async () => {
   const catalog = await reqJson('/api/catalog');
   const expected = {
     'chaussures-timberland-neuves': { price: 30000, stock: 5, views: 4 },
@@ -321,7 +321,7 @@ test('Chaussures Mode : Timberland, New Balance 1906 et Nike Air Max 95, prix, p
     assert.ok(product, id);
     assert.equal(product.price, price);
     assert.equal(product.stock, stock);
-    assert.equal(product.category, 'mode');
+    assert.equal(product.category, 'chaussures');
     assert.equal(product.isHeavy, false);
     assert.ok(product.imageUrl.startsWith('/images/products/chaussures-'), id);
     // Galerie complète des photos commerçant (telles quelles), main incluse
@@ -352,7 +352,7 @@ test('Chaussures Mode : Timberland, New Balance 1906 et Nike Air Max 95, prix, p
   assert.match(tn.name, /Air Max TN/);
 });
 
-test('Mode Timberland & New Balance : six chaussures, prix, stock et images', async () => {
+test('Timberland & New Balance (rayon Chaussures) : six chaussures, prix, stock et images', async () => {
   const catalog = await reqJson('/api/catalog');
   const expected = {
     'timberland-bot-6-pouces-premium': { price: 79900, stock: 10, image: '/images/products/mode-timberland-bot-6-pouces-premium.jpg' },
@@ -365,7 +365,7 @@ test('Mode Timberland & New Balance : six chaussures, prix, stock et images', as
   for (const [id, exp] of Object.entries(expected)) {
     const product = catalog.data.products.find((p) => p.id === id);
     assert.ok(product, id);
-    assert.equal(product.category, 'mode');
+    assert.equal(product.category, 'chaussures');
     assert.equal(product.price, exp.price);
     assert.equal(product.stock, exp.stock);
     assert.equal(product.imageUrl, exp.image);
@@ -1313,10 +1313,17 @@ test('12. Arrivage BTP Décembre 2026 : 99 fiches retravaillées Pèrôkadô (lo
     ['btp-midea-ampoule-led-9w-e27-6500k-mdl-bua6009w', 2500],
     ['btp-midea-bouton-poussoir-gris-neon-ip55-euprdb-n', 3500],
   ];
+  // Les 4 chaussures/bottes de sécurité EMTOP vivent dans le rayon Chaussures.
+  const chaussuresBtp = new Set([
+    'btp-chaussure-securite-emtop-esbs71sb45',
+    'btp-emtop-bottes-securite-44-erbtls1p44',
+    'btp-emtop-chaussure-securite-kaki-44-esbs32sb44',
+    'btp-emtop-bottes-securite-45-erbtls1p45',
+  ]);
   for (const [id, expectedPrice] of expectedBtpDec) {
     const prod = cat.data.products.find((p) => p.id === id);
     assert.ok(prod, `Produit BTP déc. 2026 ${id} présent dans le catalogue`);
-    assert.equal(prod.category, 'quincaillerie-btp');
+    assert.equal(prod.category, chaussuresBtp.has(id) ? 'chaussures' : 'quincaillerie-btp', id);
     assert.equal(prod.price, expectedPrice, `Prix Pèrôkadô exact pour ${id}`);
     assert.ok(prod.compareAtPrice >= prod.price, `Prix barré cohérent pour ${id}`);
     assert.equal(

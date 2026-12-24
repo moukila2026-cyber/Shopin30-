@@ -510,6 +510,138 @@ export function createStore(adapterPromiseOrInstance) {
           // Ne jamais bloquer le démarrage sur ce seed de confort.
         }
 
+        // Regroupement « Chaussures » — demande du propriétaire (24/12/2026),
+        // appliqué UNE SEULE fois par base (marqueur
+        // catalog_chaussures_regroup_v1). Les baskets, Big Shoes, sneakers et
+        // bottes de sécurité étaient dispersés dans « mode » et
+        // « quincaillerie-btp » ; la synchronisation de complétude ne met
+        // jamais à jour une fiche existante (ON CONFLICT DO NOTHING), donc le
+        // déplacement est fait ici explicitement. Sur une base neuve, la mise
+        // à jour ne trouve aucune ligne et le seed utilise directement le
+        // rayon « chaussures » du code.
+        try {
+          const { rows: regroupRows } = await adapter.query(
+            `SELECT 1 FROM store_settings WHERE key = 'catalog_chaussures_regroup_v1'`
+          );
+          if (regroupRows.length === 0) {
+            await adapter.query(
+              `UPDATE products SET category = 'chaussures', updated_at = NOW()
+               WHERE id = ANY($1::text[])`,
+              [[
+                'arrivage-1612-adidas-campus-00s',
+                'arrivage-1612-adidas-samba-cdg',
+                'arrivage-1612-new-balance-rose',
+                'arrivage-1612-numeris',
+                'arrivage-1612-vans-37-41',
+                'arrivage-1612-vans-40-45',
+                'big-shoes-cuir-bordeaux',
+                'big-shoes-cuir-cognac',
+                'big-shoes-cuir-marron',
+                'big-shoes-cuir-marron-01',
+                'big-shoes-cuir-marron-02',
+                'big-shoes-cuir-marron-03',
+                'big-shoes-cuir-marron-04',
+                'big-shoes-cuir-marron-05',
+                'big-shoes-cuir-noir-01',
+                'big-shoes-cuir-noir-02',
+                'big-shoes-cuir-noir-03',
+                'big-shoes-cuir-noir-04',
+                'big-shoes-cuir-noir-05',
+                'big-shoes-cuir-noir-06',
+                'big-shoes-cuir-noir-07',
+                'big-shoes-cuir-noir-08',
+                'big-shoes-cuir-noir-formelle',
+                'big-shoes-derby-bordeaux-3-boucles',
+                'big-shoes-derby-bordeaux-clair',
+                'big-shoes-derby-bordeaux-fonce',
+                'big-shoes-derby-marron',
+                'big-shoes-double-monk-noir',
+                'big-shoes-mocassin-cognac',
+                'big-shoes-mocassin-croco-marron',
+                'big-shoes-monk-bordeaux',
+                'big-shoes-penny-cognac',
+                'big-shoes-penny-cognac-fonce',
+                'big-shoes-penny-cognac-graine',
+                'big-shoes-penny-croco-marron',
+                'big-shoes-penny-marron',
+                'big-shoes-penny-noir',
+                'big-shoes-penny-noir-croco',
+                'big-shoes-penny-noir-tresse',
+                'big-shoes-penny-vert',
+                'big-shoes-richelieu-bordeaux',
+                'big-shoes-richelieu-bordeaux-blanc',
+                'big-shoes-richelieu-cognac-blanc',
+                'big-shoes-richelieu-noir',
+                'big-shoes-tassel-bleu-marine',
+                'btp-chaussure-securite-emtop-esbs71sb45',
+                'btp-emtop-bottes-securite-44-erbtls1p44',
+                'btp-emtop-bottes-securite-45-erbtls1p45',
+                'btp-emtop-chaussure-securite-kaki-44-esbs32sb44',
+                'chaussures-adidas-campus-bad-bunny',
+                'chaussures-asics-gel-kayano-14',
+                'chaussures-new-balance-1906',
+                'chaussures-new-balance-1906d',
+                'chaussures-new-balance-1906r',
+                'chaussures-nike-air-max-95',
+                'chaussures-nike-air-max-tn',
+                'chaussures-timberland-neuves',
+                'new-balance-327-blanc',
+                'new-balance-574-gris',
+                'new-balance-990v6-gris',
+                'nike-air-force-1-low-noir',
+                'sneakers-puma-noir',
+                'sneakers-urban-ivoire',
+                'timberland-boot-beige-classique',
+                'timberland-boot-beige-gaufre',
+                'timberland-boot-bicolore-beige-marron',
+                'timberland-boot-blanc',
+                'timberland-boot-blanc-col-noir',
+                'timberland-boot-bleu',
+                'timberland-boot-bleu-marine',
+                'timberland-boot-bleu-sangles',
+                'timberland-boot-camouflage',
+                'timberland-boot-drapeau-americain',
+                'timberland-boot-gris',
+                'timberland-boot-marron-fonce',
+                'timberland-boot-noir',
+                'timberland-boot-patchwork-multicolore',
+                'timberland-boot-rouge',
+                'timberland-boot-rouge-sangles',
+                'timberland-boot-rouge-semelle-blanche',
+                'timberland-boot-vert',
+                'timberland-bot-6-pouces-premium',
+                'timberland-chelsea-noir-cuir',
+                'timberland-euro-hiker-randonnee',
+                'vans-aztec-multicolore',
+                'vans-blanc-tour-eiffel',
+                'vans-bleu-marine-maille',
+                'vans-camo',
+                'vans-check-gazon',
+                'vans-check-marron',
+                'vans-check-noir-blanc',
+                'vans-denim-effiloche',
+                'vans-gris-maille',
+                'vans-marron-velours',
+                'vans-multicolore',
+                'vans-noir-classique',
+                'vans-noir-maille',
+                'vans-noir-velours',
+                'vans-old-skool-noir',
+                'vans-olive',
+                'vans-tartan-rouge',
+                'vans-velours-rouge'
+              ]]
+            );
+            await adapter.query(
+              `INSERT INTO store_settings (key, value)
+               VALUES ('catalog_chaussures_regroup_v1', '{"category":"chaussures"}'::jsonb)
+               ON CONFLICT (key) DO NOTHING`
+            );
+          }
+        } catch {
+          // Ne jamais bloquer le démarrage sur ce regroupement de confort.
+        }
+
         // Seed paramètres boutique par défaut (sans écraser l'existant)
         const envWa = normalizeIvorianPhone(process.env.WHATSAPP_NUMBER || BRAND.defaultWhatsapp);
         const defaultSettings = {
