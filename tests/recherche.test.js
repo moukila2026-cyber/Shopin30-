@@ -136,9 +136,15 @@ test('Accents, casse, pluriel et faute de frappe sont tolérés', () => {
 });
 
 test('Une requête multi-mots ne bloque pas sur un mot absent du catalogue', () => {
-  // Aucun article ne contient « homme » : sans repli, la page serait vide.
+  // « homme » ne figure que dans la Bot Chelsea Timberland : la recherche
+  // multi-mots doit au moins remonter cette chaussure (rayon Chaussures),
+  // et jamais une page vide.
   const results = searchProducts(servedProducts, 'chaussure homme', CATEGORIES);
-  assert.ok(results.length >= 5, `chaussure homme → ${results.length} résultat(s)`);
+  assert.ok(results.length >= 1, `chaussure homme → ${results.length} résultat(s)`);
+  assert.ok(
+    results.some((p) => p.category === 'chaussures'),
+    'chaussure homme → au moins une fiche du rayon Chaussures'
+  );
   const misses = searchProducts(servedProducts, 'aspirateur robot', CATEGORIES);
   assert.ok(misses.length >= 1, 'aspirateur robot doit au moins proposer un article voisin');
 });

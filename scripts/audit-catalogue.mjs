@@ -62,7 +62,8 @@ for (const p of PRODUCTS) {
 // dans la mauvaise section).
 const FAMILY_RULES = [
   { test: /montre|chronographe|bracelet-montre/i, allowed: ['mode', 'high-tech', 'beaute-cadeaux'], label: 'montres' },
-  { test: /chaussure|sneakers|basket|boot|botte|mocassin|loafer|sandale/i, allowed: ['mode', 'quincaillerie-btp'], label: 'chaussures' },
+  { test: /chaussure|sneakers|basket|boot|botte|mocassin|loafer|sandale/i, allowed: ['chaussures', 'mode', 'quincaillerie-btp'], label: 'chaussures' },
+  { test: /tunique/i, allowed: ['tuniques'], label: 'tuniques' },
   { test: /sac à main|sac bandoulière|cabas|valise|pochette|sac de voyage/i, allowed: ['mode'], label: 'sacs' },
   { test: /parfum|eau de toilette|coffret beauté/i, allowed: ['beaute-cadeaux', 'mode'], label: 'parfums' },
   { test: /réfrigérateur|réfrigé|congélateur|vitrine réfrigérée|fontaine/i, allowed: ['froid', 'maison'], label: 'froid' },
@@ -96,6 +97,7 @@ const SEARCH_PROBES = [
   'tournevis', 'pince', 'échelle',
   'moto', 'tricycle', 'quad', 'jouet', 'poupée', 'peluche',
   'chaussure', 'chaussures', 'sneakers', 'basket', 'botte', 'godasses',
+  'tunique', 'tuniques', 'boubou',
   'sac', 'sac à main', 'valise', 'montre', 'montre homme', 'parfum', 'bijou',
   'chaussure homme', 'frigo américain', 'tv 58', 'moto 125',
   'table', 'chaise', 'nappe', 'couverture', 'canapé', 'aspirateur',
