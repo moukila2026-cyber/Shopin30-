@@ -1,11 +1,15 @@
 import { ARRIVAGE_DECEMBRE_2026_GALLERIES } from './arrivageDecembre2026.js';
 import { MAILLOTS_GALLERIES } from './maillots.js';
+import { TEE_SHIRTS_BOUTONS_GALLERIES } from './teeShirtsBoutons.js';
+import { TEE_SHIRTS_UNIS_GALLERIES } from './teeShirtsUnis.js';
 import { TUNIQUES_GALLERIES } from './tuniques.js';
 
 // Photos supplémentaires identifiées par référence. Les photos issues de la
 // base administrateur restent prioritaires sur ces vues du catalogue.
 export const PRODUCT_GALLERIES = {
   ...MAILLOTS_GALLERIES,
+  ...TEE_SHIRTS_UNIS_GALLERIES,
+  ...TEE_SHIRTS_BOUTONS_GALLERIES,
   ...TUNIQUES_GALLERIES,
   ...ARRIVAGE_DECEMBRE_2026_GALLERIES,
   'enfant-quad-racing-jaune': { original: '/images/enfants/quad-racing-jaune.png', primaryOriginal: true, images: [], generated: ['/images/enfants/quad-racing-jaune.png'] },

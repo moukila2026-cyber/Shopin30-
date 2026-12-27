@@ -4,6 +4,7 @@
 import crypto from 'node:crypto';
 import { SCHEMA_SQL } from './schema.js';
 import { PRODUCT_GALLERIES } from '../shared/productGalleries.js';
+import { MIN_ORDER_QUANTITIES } from '../shared/teeShirtsBoutons.js';
 import { ARRIVAGE_DECEMBRE_2026_PRODUCTS } from '../shared/arrivageDecembre2026.js';
 import {
   BRAND,
@@ -2095,6 +2096,18 @@ export function createStore(adapterPromiseOrInstance) {
               'VENDOR_PRODUCT_UNAVAILABLE'
             );
           }
+        }
+        // Minimum de commande propre à certains articles (ex. tee-shirts à
+        // boutons : 5 pièces minimum pour la livraison). Contrôlé ici, côté
+        // serveur, pour qu'une commande payée ne puisse pas être refusée à
+        // la livraison pour une quantité trop faible.
+        const minOrderQty = MIN_ORDER_QUANTITIES[prod.id] || 0;
+        if (minOrderQty > 0 && quantity < minOrderQty) {
+          throw new BusinessError(
+            `Commande minimum de ${minOrderQty} pièces pour « ${prod.name} » : vous avez demandé ${quantity} pièce(s). Ajoutez-en jusqu'au minimum de ${minOrderQty} pièces pour être livré.`,
+            400,
+            'MIN_ORDER_QUANTITY_NOT_MET'
+          );
         }
         if (Number(prod.stock) < quantity) {
           throw new BusinessError(

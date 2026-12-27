@@ -1,5 +1,7 @@
 import { ARRIVAGE_DECEMBRE_2026_PRODUCTS } from './arrivageDecembre2026.js';
 import { MAILLOTS_PRODUCTS } from './maillots.js';
+import { TEE_SHIRTS_BOUTONS_PRODUCTS } from './teeShirtsBoutons.js';
+import { TEE_SHIRTS_UNIS_PRODUCTS } from './teeShirtsUnis.js';
 import { TUNIQUES_PRODUCTS } from './tuniques.js';
 
 // ==============================================================================
@@ -8761,6 +8763,8 @@ export const MONTRES_CASIO_EDIFICE_PRODUCTS = [
  
 export const INITIAL_PRODUCTS = [
   ...MAILLOTS_PRODUCTS,
+  ...TEE_SHIRTS_UNIS_PRODUCTS,
+  ...TEE_SHIRTS_BOUTONS_PRODUCTS,
   ...TUNIQUES_PRODUCTS,
   ...ARRIVAGE_DECEMBRE_2026_PRODUCTS,
   ...QUINCAILLERIE_BTP_PRODUCTS,
