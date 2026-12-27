@@ -16,6 +16,7 @@ import {
   computeProductDeliveryFee,
   inferHeavyShipping,
 } from '../../shared/catalog.js';
+import { MIN_ORDER_QUANTITIES } from '../../shared/teeShirtsBoutons.js';
 import { buildWhatsappServiceUrl, apiFetch } from '../lib/api.js';
 import { ProductReviews } from './ProductReviews.jsx';
 
@@ -49,6 +50,13 @@ function StarRating({ rating, count }) {
       <span className="text-[#1F7055] hover:text-[#A94E35]">({count})</span>
     </div>
   );
+}
+
+// Minimum de commande propre à certains articles (ex. tee-shirts à boutons :
+// 5 pièces). Le serveur refuse en plus toute quantité inférieure à la
+// commande ; l'interface démarre donc directement au minimum autorisé.
+function minOrderQuantityFor(product) {
+  return MIN_ORDER_QUANTITIES[product?.id] || 1;
 }
 
 function formatNumberSpaced(amount) {
@@ -234,7 +242,7 @@ export function ProductCard({
           <button
             type="button"
             disabled={outOfStock}
-            onClick={() => onAddToCart(product, 1)}
+            onClick={() => onAddToCart(product, minOrderQuantityFor(product))}
             className={`w-full py-2 px-2 sm:px-3 rounded-full text-[11px] sm:text-xs font-medium border shadow-2xs transition cursor-pointer ${
               outOfStock
                 ? 'bg-[#F6F3EC] border-[#E6DFD2] text-[#888C8C] cursor-not-allowed'
@@ -252,7 +260,7 @@ export function ProductCard({
           {!outOfStock && onBuyNow && (
             <button
               type="button"
-              onClick={() => onBuyNow(product)}
+              onClick={() => onBuyNow(product, minOrderQuantityFor(product))}
               className="w-full py-1.5 px-3 rounded-full text-xs font-medium bg-[#DB9250] hover:bg-[#B85D37] border border-[#FF8F00] text-[#0F1111] shadow-2xs transition cursor-pointer"
             >
               <span className="sm:hidden">Acheter</span>
@@ -286,6 +294,7 @@ export function ProductDetailModal({
   React.useEffect(() => {
     setActiveImageUrl(product?.imageUrl || null);
     setZoomed(false);
+    setQty(minOrderQuantityFor(product));
   }, [product]);
 
   if (!product) return null;
@@ -547,12 +556,20 @@ export function ProductDetailModal({
                   onChange={(e) => setQty(Number(e.target.value))}
                   className="w-full px-3 py-1.5 rounded-md bg-[#EEE9DF] border border-[#E6DFD2] text-xs font-semibold text-[#0F1111] focus:outline-none"
                 >
-                  {Array.from({ length: Math.min(10, product.stock) }, (_, i) => i + 1).map((n) => (
+                  {Array.from(
+                    { length: Math.max(minOrderQuantityFor(product), Math.min(10, product.stock)) - minOrderQuantityFor(product) + 1 },
+                    (_, i) => minOrderQuantityFor(product) + i,
+                  ).map((n) => (
                     <option key={n} value={n}>
                       Quantité : {n}
                     </option>
                   ))}
                 </select>
+                {minOrderQuantityFor(product) > 1 && (
+                  <p className="text-[11px] font-semibold text-[#B12704] mt-1">
+                    Commande minimum : {minOrderQuantityFor(product)} pièces pour la livraison.
+                  </p>
+                )}
               </div>
             )}
 

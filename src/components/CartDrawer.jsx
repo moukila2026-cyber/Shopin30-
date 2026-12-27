@@ -28,6 +28,7 @@ import {
   inferHeavyShipping,
   isValidIvorianPhone,
 } from '../../shared/catalog.js';
+import { MIN_ORDER_QUANTITIES } from '../../shared/teeShirtsBoutons.js';
 import {
   apiFetch,
   buildOrderTrackingUrl,
@@ -504,6 +505,12 @@ export function CartDrawer({
                               {formatFcfa(lineTotal)}
                             </span>
                           </div>
+                          {(MIN_ORDER_QUANTITIES[product.id] || 1) > quantity && (
+                            <p className="text-[11px] font-semibold text-[#B12704] pt-1">
+                              Commande minimum de {MIN_ORDER_QUANTITIES[product.id]} pièces pour la
+                              livraison : ajoutez-en {MIN_ORDER_QUANTITIES[product.id] - quantity} de plus.
+                            </p>
+                          )}
                         </div>
                       </div>
                     ))}
