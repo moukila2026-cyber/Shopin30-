@@ -1,7 +1,7 @@
 // =============================================================================
 // PÈRÔKADÔ — Tee-shirts unis col rond : 3 fiches payables en ligne au prix
 // exact — unité 2 000 F la pièce (stock 100 confirmé), douzaine 19 000 F,
-// lot de 50 à 1 700 F la pièce (85 000 F). Tailles S, M, L, XL, 2XL.
+// lot de 50 à 1 500 F la pièce (75 000 F). Tailles S, M, L, XL, 2XL.
 // Le tee-shirt à boutons (photo de pile) est exclu de ce lot : il est vendu
 // sur sa propre fiche (voir tee-shirts-boutons.test.js).
 // =============================================================================
@@ -40,7 +40,7 @@ test('Tee-shirts unis : unité, douzaine et lot de 50 — prix exacts en ligne',
   assert.equal(unite.stock, 100);
   assert.match(unite.description, /2 000 F CFA la pièce/);
   assert.match(unite.description, /douzaine \(12 pièces\) » à 19 000 F/);
-  assert.match(unite.description, /lot de 50 pièces » à 1 700 F la pièce \(85 000 F le lot\)/);
+  assert.match(unite.description, /lot de 50 pièces » à 1 500 F la pièce \(75 000 F le lot\)/);
 
   // Douzaine : le prix de la fiche EST le prix des 12 pièces, payable en ligne.
   assert.equal(douzaine.price, 19000);
@@ -50,11 +50,12 @@ test('Tee-shirts unis : unité, douzaine et lot de 50 — prix exacts en ligne',
   assert.ok(douzaine.specs.some((s) => /Quantité 1 = 1 douzaine \(12 tee-shirts\)/.test(s)));
   assert.ok(douzaine.specs.some((s) => /5 000 F économisés/.test(s)));
 
-  // Cinquantaine : 50 × 1 700 F = 85 000 F pour le lot complet.
-  assert.equal(lot50.price, 85000);
-  assert.equal(lot50.price, 50 * 1700);
+  // Cinquantaine : 50 × 1 500 F = 75 000 F pour le lot complet.
+  assert.equal(lot50.price, 75000);
+  assert.equal(lot50.price, 50 * 1500);
+  assert.ok(lot50.specs.some((s) => /25 000 F économisés/.test(s)));
   assert.equal(lot50.stock, 2, 'stock exprimé en lots de 50');
-  assert.match(lot50.description, /50 pièces à 1 700 F la pièce/);
+  assert.match(lot50.description, /50 pièces à 1 500 F la pièce/);
   assert.match(lot50.description, /payable directement en ligne/);
   assert.ok(lot50.specs.some((s) => /Quantité 1 = 1 lot de 50 tee-shirts/.test(s)));
 
@@ -106,7 +107,7 @@ test('Tee-shirts unis : insertion en base et commandes aux prix exacts', async (
     const attendus = [
       ['tee-shirt-uni-col-rond', 2000, 100],
       ['tee-shirt-uni-col-rond-douzaine', 19000, 8],
-      ['tee-shirt-uni-col-rond-lot-50', 85000, 2],
+      ['tee-shirt-uni-col-rond-lot-50', 75000, 2],
     ];
     for (const [id, prix, stock] of attendus) {
       const { rows } = await adapter.query(
@@ -139,15 +140,61 @@ test('Tee-shirts unis : insertion en base et commandes aux prix exacts', async (
     assert.equal(d.order.items[0].lineTotal, 19000);
     assert.equal(d.order.items[0].unitPrice, 19000);
 
-    // La cinquantaine se paie en ligne exactement 85 000 F (50 × 1 700 F).
+    // La cinquantaine se paie en ligne exactement 75 000 F (50 × 1 500 F).
     const l = await commande('req_tee_uni_lot50_001', 'tee-shirt-uni-col-rond-lot-50', 1);
-    assert.equal(l.order.subtotal, 85000);
-    assert.equal(l.order.items[0].lineTotal, 85000);
+    assert.equal(l.order.subtotal, 75000);
+    assert.equal(l.order.items[0].lineTotal, 75000);
 
     // L'unité reste vendue 2 000 F la pièce.
     const u = await commande('req_tee_uni_unite_001', 'tee-shirt-uni-col-rond', 3);
     assert.equal(u.order.subtotal, 6000);
     assert.equal(u.order.items[0].lineTotal, 6000);
+  } finally {
+    await store.close();
+  }
+});
+
+test('Tee-shirts unis : migration du lot de 50 déjà en ligne (85 000 F → 75 000 F)', async () => {
+  const adapter = await createDatabaseAdapter('');
+  const store = createStore(adapter);
+  try {
+    await store.ensureReady();
+    // Simule la fiche déjà publiée en ligne à l'ancien tarif, avec l'ancien
+    // texte, et un texte modifié dans /admin sur la fiche unité.
+    const ancienneDescription =
+      'Lot de 50 tee-shirts unis à col rond et manches courtes, présentés en photo studio sur fond blanc, en 8 coloris : Bleu ciel, Rose pâle, Marron terracotta, Pêche, Orange vif, Blanc cassé, Gris taupe, Vert bouteille. ' +
+      'Le prix de cette fiche (85 000 F CFA) est celui du lot complet : 50 pièces à 1 700 F la pièce, payable directement en ligne — quantité 1 = 50 tee-shirts. ' +
+      'Tailles S, M, L, XL et 2XL, coloris au choix : les tailles et coloris peuvent être panachés dans le lot, précisez-les en note à la commande. ' +
+      'Pour acheter à l’unité (2 000 F la pièce) ou par douzaine (19 000 F les 12 pièces), utilisez les fiches « Tee-shirt uni — col rond, manches courtes (S à 2XL) » et « Tee-shirt uni — douzaine (12 pièces) ».';
+    await adapter.query(
+      `UPDATE products SET price = 85000, description = $1 WHERE id = 'tee-shirt-uni-col-rond-lot-50'`,
+      [ancienneDescription]
+    );
+    await adapter.query(
+      `UPDATE products SET description = 'Description modifiée dans /admin' WHERE id = 'tee-shirt-uni-col-rond'`
+    );
+    await adapter.query(
+      `DELETE FROM store_settings WHERE key = 'catalog_tee_uni_lot50_75000_v1'`
+    );
+
+    // Nouveau démarrage : la migration ponctuelle doit corriger le lot de 50
+    // sans écraser le texte modifié dans /admin sur la fiche unité.
+    const store2 = createStore(adapter);
+    await store2.ensureReady();
+    const { rows } = await adapter.query(
+      'SELECT price, description FROM products WHERE id = $1',
+      ['tee-shirt-uni-col-rond-lot-50']
+    );
+    assert.equal(Number(rows[0].price), 75000);
+    assert.match(rows[0].description, /75 000 F CFA/);
+    assert.doesNotMatch(rows[0].description, /85 000 F/);
+    const unite = await adapter.query(
+      'SELECT description FROM products WHERE id = $1',
+      ['tee-shirt-uni-col-rond']
+    );
+    assert.equal(unite.rows[0].description, 'Description modifiée dans /admin');
+    // Pas de store2.close() : les deux stores partagent le même adaptateur,
+    // fermé une seule fois dans le finally ci-dessous.
   } finally {
     await store.close();
   }

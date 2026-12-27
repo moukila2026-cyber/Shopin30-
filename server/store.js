@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import { SCHEMA_SQL } from './schema.js';
 import { PRODUCT_GALLERIES } from '../shared/productGalleries.js';
 import { MIN_ORDER_QUANTITIES } from '../shared/teeShirtsBoutons.js';
+import { TEE_SHIRTS_UNIS_PRODUCTS } from '../shared/teeShirtsUnis.js';
 import { ARRIVAGE_DECEMBRE_2026_PRODUCTS } from '../shared/arrivageDecembre2026.js';
 import {
   BRAND,
@@ -1417,6 +1418,85 @@ export function createStore(adapterPromiseOrInstance) {
             `UPDATE products SET price = 50000, compare_at_price = NULL, updated_at = NOW()
              WHERE id IN ('sac-kemo-marron', 'sac-kemo-rose', 'sac-kemo-noir')`
           );
+        });
+
+        // ------------------------------------------------------------------
+        // MIGRATION UNIQUE — lot de 50 des tee-shirts unis corrigé à 75 000 F
+        // (1 500 F la pièce au lieu de 1 700 F / 85 000 F), décision du
+        // propriétaire. La fiche lot-50 existe déjà en base au prix de
+        // 85 000 F et la fiche unité y cite encore l'ancien tarif : la
+        // synchro de complétude ne met jamais à jour une ligne existante.
+        // Chaque champ n'est remplacé que s'il conserve sa valeur initiale
+        // (les modifications faites ensuite dans /admin restent prioritaires).
+        // ------------------------------------------------------------------
+        await adapter.withTransaction(async (tx) => {
+          const marker = await tx.query(
+            `INSERT INTO store_settings (key, value)
+             VALUES ('catalog_tee_uni_lot50_75000_v1', '{"done":true}'::jsonb)
+             ON CONFLICT (key) DO NOTHING RETURNING key`
+          );
+          if (!marker.rows.length) return;
+          const colorisUnis =
+            'Bleu ciel, Rose pâle, Marron terracotta, Pêche, Orange vif, Blanc cassé, Gris taupe, Vert bouteille';
+          const anciennesFiches = {
+            'tee-shirt-uni-col-rond': {
+              shortDescription:
+                'Tee-shirt uni col rond et manches courtes, 8 coloris, tailles S, M, L, XL et 2XL. 2 000 F la pièce. Douzaine (12 pièces) : 19 000 F sur la fiche « douzaine » ; lot de 50 : 1 700 F la pièce sur la fiche « lot de 50 ».',
+              description:
+                `Tee-shirt uni à col rond et manches courtes, présenté en photo studio sur fond blanc, en 8 coloris : ${colorisUnis}. ` +
+                'Tailles S, M, L, XL et 2XL — précisez la taille et le coloris souhaités en note à la commande. ' +
+                'Cette fiche vend le tee-shirt à l’unité : 2 000 F CFA la pièce, toutes tailles et tous coloris, payable en ligne. ' +
+                'Pour payer le tarif dégressif en ligne, choisissez la fiche correspondante : « Tee-shirt uni — douzaine (12 pièces) » à 19 000 F, ' +
+                'ou « Tee-shirt uni — lot de 50 pièces » à 1 700 F la pièce (85 000 F le lot). Les tailles et coloris peuvent être panachés dans un lot : précisez-les en note à la commande.',
+              specs: [
+                '2 000 F CFA le tee-shirt — toutes tailles, tous coloris',
+                'Douzaine (12 pièces) : 19 000 F — voir la fiche « douzaine »',
+                'Lot de 50 pièces : 1 700 F la pièce (85 000 F) — voir la fiche « lot de 50 »',
+                'Tailles S, M, L, XL, 2XL — taille et coloris à préciser en note à la commande',
+                `Coloris : ${colorisUnis}`,
+                'Col rond uni, manches courtes',
+              ],
+            },
+            'tee-shirt-uni-col-rond-lot-50': {
+              shortDescription:
+                'Lot de 50 tee-shirts unis col rond : 50 pièces à 1 700 F la pièce (85 000 F le lot), tailles S à 2XL et coloris au choix, payés en ligne.',
+              description:
+                `Lot de 50 tee-shirts unis à col rond et manches courtes, présentés en photo studio sur fond blanc, en 8 coloris : ${colorisUnis}. ` +
+                'Le prix de cette fiche (85 000 F CFA) est celui du lot complet : 50 pièces à 1 700 F la pièce, payable directement en ligne — quantité 1 = 50 tee-shirts. ' +
+                'Tailles S, M, L, XL et 2XL, coloris au choix : les tailles et coloris peuvent être panachés dans le lot, précisez-les en note à la commande. ' +
+                'Pour acheter à l’unité (2 000 F la pièce) ou par douzaine (19 000 F les 12 pièces), utilisez les fiches « Tee-shirt uni — col rond, manches courtes (S à 2XL) » et « Tee-shirt uni — douzaine (12 pièces) ».',
+              specs: [
+                'Le lot complet (50 tee-shirts) : 85 000 F CFA, payés en ligne',
+                'Soit 1 700 F CFA la pièce à partir de 50 pièces',
+                'Quantité 1 = 1 lot de 50 tee-shirts',
+                'Tailles S, M, L, XL, 2XL et coloris panachables — à préciser en note à la commande',
+                `Coloris : ${colorisUnis}`,
+                'Col rond uni, manches courtes',
+              ],
+            },
+          };
+          for (const [id, ancienne] of Object.entries(anciennesFiches)) {
+            const produit = TEE_SHIRTS_UNIS_PRODUCTS.find((p) => p.id === id);
+            if (!produit) continue;
+            await tx.query(
+              `UPDATE products SET
+                 price = CASE WHEN id = 'tee-shirt-uni-col-rond-lot-50' AND price = 85000 THEN 75000 ELSE price END,
+                 short_description = CASE WHEN short_description = $2 THEN $3 ELSE short_description END,
+                 description = CASE WHEN description = $4 THEN $5 ELSE description END,
+                 specs = CASE WHEN specs = $6::jsonb THEN $7::jsonb ELSE specs END,
+                 updated_at = NOW()
+               WHERE id = $1`,
+              [
+                id,
+                ancienne.shortDescription,
+                produit.shortDescription,
+                ancienne.description,
+                produit.description,
+                JSON.stringify(ancienne.specs),
+                JSON.stringify(produit.specs),
+              ]
+            );
+          }
         });
 
         return adapter;

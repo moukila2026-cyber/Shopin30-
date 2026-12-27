@@ -11,7 +11,7 @@
 // qu'un seul prix :
 // - l'unité : 2 000 F CFA la pièce (fiche tee-shirt-uni-col-rond) ;
 // - la douzaine : 19 000 F CFA les 12 pièces (fiche …-douzaine, prix du lot) ;
-// - la cinquantaine : 50 pièces à 1 700 F/pièce, soit 85 000 F
+// - la cinquantaine : 50 pièces à 1 500 F/pièce, soit 75 000 F (tarif corrigé par le propriétaire)
 //   (fiche …-lot-50, prix du lot).
 // Quantité 1 sur une fiche lot = le lot complet décrit sur la fiche.
 // Tailles : S, M, L, XL, 2XL — taille et coloris (panachage libre dans les
@@ -59,17 +59,17 @@ export const TEE_SHIRTS_UNIS_PRODUCTS = [
     featured: false,
     shortDescription:
       `Tee-shirt uni col rond et manches courtes, ${TEE_SHIRTS_UNIS_COLORIS.length} coloris, tailles S, M, L, XL et 2XL. ` +
-      '2 000 F la pièce. Douzaine (12 pièces) : 19 000 F sur la fiche « douzaine » ; lot de 50 : 1 700 F la pièce sur la fiche « lot de 50 ».',
+      '2 000 F la pièce. Douzaine (12 pièces) : 19 000 F sur la fiche « douzaine » ; lot de 50 : 1 500 F la pièce sur la fiche « lot de 50 ».',
     description:
       `Tee-shirt uni à col rond et manches courtes, présenté en photo studio sur fond blanc, en ${TEE_SHIRTS_UNIS_COLORIS.length} coloris : ${coloris}. ` +
       'Tailles S, M, L, XL et 2XL — précisez la taille et le coloris souhaités en note à la commande. ' +
       'Cette fiche vend le tee-shirt à l’unité : 2 000 F CFA la pièce, toutes tailles et tous coloris, payable en ligne. ' +
       'Pour payer le tarif dégressif en ligne, choisissez la fiche correspondante : « Tee-shirt uni — douzaine (12 pièces) » à 19 000 F, ' +
-      'ou « Tee-shirt uni — lot de 50 pièces » à 1 700 F la pièce (85 000 F le lot). Les tailles et coloris peuvent être panachés dans un lot : précisez-les en note à la commande.',
+      'ou « Tee-shirt uni — lot de 50 pièces » à 1 500 F la pièce (75 000 F le lot). Les tailles et coloris peuvent être panachés dans un lot : précisez-les en note à la commande.',
     specs: [
       '2 000 F CFA le tee-shirt — toutes tailles, tous coloris',
       'Douzaine (12 pièces) : 19 000 F — voir la fiche « douzaine »',
-      'Lot de 50 pièces : 1 700 F la pièce (85 000 F) — voir la fiche « lot de 50 »',
+      'Lot de 50 pièces : 1 500 F la pièce (75 000 F) — voir la fiche « lot de 50 »',
       'Tailles S, M, L, XL, 2XL — taille et coloris à préciser en note à la commande',
       `Coloris : ${coloris}`,
       'Col rond uni, manches courtes',
@@ -109,22 +109,23 @@ export const TEE_SHIRTS_UNIS_PRODUCTS = [
     slug: 'tee-shirt-uni-col-rond-lot-50',
     name: 'Tee-shirt uni — lot de 50 pièces (cinquantaine)',
     category: 'mode',
-    // Prix du lot complet : 50 pièces × 1 700 F = 85 000 F.
-    price: 85000,
+    // Prix du lot complet : 50 pièces × 1 500 F = 75 000 F.
+    price: 75000,
     // Stock exprimé en lots de 50 (100 pièces confirmées = 2 lots).
     stock: 2,
     badge: 'Lot de 50',
     featured: false,
     shortDescription:
-      'Lot de 50 tee-shirts unis col rond : 50 pièces à 1 700 F la pièce (85 000 F le lot), tailles S à 2XL et coloris au choix, payés en ligne.',
+      'Lot de 50 tee-shirts unis col rond : 50 pièces à 1 500 F la pièce (75 000 F le lot), tailles S à 2XL et coloris au choix, payés en ligne.',
     description:
       `Lot de 50 tee-shirts unis à col rond et manches courtes, présentés en photo studio sur fond blanc, en ${TEE_SHIRTS_UNIS_COLORIS.length} coloris : ${coloris}. ` +
-      'Le prix de cette fiche (85 000 F CFA) est celui du lot complet : 50 pièces à 1 700 F la pièce, payable directement en ligne — quantité 1 = 50 tee-shirts. ' +
+      'Le prix de cette fiche (75 000 F CFA) est celui du lot complet : 50 pièces à 1 500 F la pièce, payable directement en ligne — quantité 1 = 50 tee-shirts. ' +
       'Tailles S, M, L, XL et 2XL, coloris au choix : les tailles et coloris peuvent être panachés dans le lot, précisez-les en note à la commande. ' +
       'Pour acheter à l’unité (2 000 F la pièce) ou par douzaine (19 000 F les 12 pièces), utilisez les fiches « Tee-shirt uni — col rond, manches courtes (S à 2XL) » et « Tee-shirt uni — douzaine (12 pièces) ».',
     specs: [
-      'Le lot complet (50 tee-shirts) : 85 000 F CFA, payés en ligne',
-      'Soit 1 700 F CFA la pièce à partir de 50 pièces',
+      'Le lot complet (50 tee-shirts) : 75 000 F CFA, payés en ligne',
+      'Soit 1 500 F CFA la pièce à partir de 50 pièces',
+      'Soit 25 000 F économisés par rapport à 50 pièces à 2 000 F',
       'Quantité 1 = 1 lot de 50 tee-shirts',
       'Tailles S, M, L, XL, 2XL et coloris panachables — à préciser en note à la commande',
       `Coloris : ${coloris}`,
