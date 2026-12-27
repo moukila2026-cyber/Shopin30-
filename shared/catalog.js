@@ -1,5 +1,6 @@
 import { ARRIVAGE_DECEMBRE_2026_PRODUCTS } from './arrivageDecembre2026.js';
 import { MAILLOTS_PRODUCTS } from './maillots.js';
+import { TSHIRTS_PRODUCTS } from './tshirts.js';
 import { TUNIQUES_PRODUCTS } from './tuniques.js';
 
 // ==============================================================================
@@ -8785,6 +8786,7 @@ export const INITIAL_PRODUCTS = [
   ...SACS_MAIN_PEROKADO_PRODUCTS,
   ...SACS_FEMME_PEROKADO_PRODUCTS,
   ...SNEAKERS_VANS_PRODUCTS,
+  ...TSHIRTS_PRODUCTS,
   {
     id: 'smartphone-nova-x12',
     slug: 'smartphone-nova-x12-128go',
@@ -9309,6 +9311,10 @@ const SEARCH_SYNONYMS = {
   tunique: ['tuniques', 'grand boubou', 'boubou'],
   tuniques: ['tunique', 'grand boubou', 'boubou'],
   boubou: ['tunique', 'tuniques'],
+  tshirt: ['tee', 'shirt'],
+  tshirts: ['tee', 'shirt'],
+  tee: ['tshirt', 'shirt'],
+  shirt: ['tshirt', 'tee'],
   sacoche: ['sac'],
   cabas: ['sac'],
   valise: ['sac', 'voyage'],
@@ -9367,6 +9373,8 @@ const SEARCH_PHRASES = [
   [/\bsalle d eau\b/g, 'sanitaire douche'],
   [/\bcle a chocs\b/g, 'cle chocs boulonneuse'],
   [/\bva et vient\b/g, 'interrupteur'],
+  [/\btee shirt\b/g, 'tshirt tee shirt'],
+  [/\bt shirt\b/g, 'tshirt tee shirt'],
 ];
 
 /** Singulier approximatif : chaussures → chaussure, feux → feu, journaux → journal. */
