@@ -114,7 +114,7 @@ export function Header({
                     .com
                   </span>
                 </div>
-                <span className="hidden min-[360px]:block text-[10px] text-[#CCCCCC] font-medium">
+                <span className="hidden sm:block text-[10px] text-[#CCCCCC] font-medium">
                   Daloa &amp; Expédition
                 </span>
               </div>
@@ -223,6 +223,10 @@ export function Header({
             </div>
 
             {/* Actions droites style Amazon : Favoris, Suivi QR, Panier */}
+            {/* Sur petit écran, seules les icônes des actions toujours visibles
+                (Compte, Rayons 3D, Thème, Panier) occupent la rangée : les
+                libellés ne réapparaissent qu'en desktop. Tout libellé visible
+                dès 400 px fait déborder le bandeau (panier coupé à droite). */}
             <div className="flex items-center gap-0.5 sm:gap-1 ml-auto">
               {/* Favoris / Liste d'envies */}
               <button
@@ -273,10 +277,11 @@ export function Header({
               <button
                 type="button"
                 onClick={onOpenAccount}
-                className="flex flex-col justify-center px-2 sm:px-2.5 py-1 rounded-sm border border-transparent hover:border-white text-left cursor-pointer transition"
+                className="flex flex-col justify-center px-1.5 lg:px-2.5 py-1 rounded-sm border border-transparent hover:border-white text-left cursor-pointer transition"
                 title="Mon compte : connexion et inscription par téléphone (facultatif)"
+                aria-label="Mon compte"
               >
-                <span className="hidden sm:block text-[11px] text-[#CCCCCC] leading-none">
+                <span className="hidden lg:block text-[11px] text-[#CCCCCC] leading-none">
                   {customer ? 'Bienvenue' : 'Compte facultatif'}
                 </span>
                 <span className="text-[11px] sm:text-xs font-bold text-white flex items-center gap-1 mt-0.5 whitespace-nowrap">
@@ -285,10 +290,9 @@ export function Header({
                       customer ? 'text-[#E8BD69]' : 'text-[#C6743B]'
                     }`}
                   />
-                  <span className="hidden min-[400px]:inline">
+                  <span className="hidden lg:inline">
                     {customer ? customer.firstName || 'Mon compte' : 'Mon compte'}
                   </span>
-                  <span className="min-[400px]:hidden">Compte</span>
                 </span>
               </button>
 
@@ -317,15 +321,14 @@ export function Header({
                   onClick={onOpenRayonTour}
                   title="Visite guidée 3D des rayons"
                   aria-label="Ouvrir la visite guidée 3D des rayons"
-                  className="flex flex-col justify-center px-2 sm:px-2.5 py-1 rounded-sm border border-transparent hover:border-white text-left cursor-pointer transition"
+                  className="flex flex-col justify-center px-1.5 lg:px-2.5 py-1 rounded-sm border border-transparent hover:border-white text-left cursor-pointer transition"
                 >
-                  <span className="hidden sm:block text-[11px] text-[#CCCCCC] leading-none">
+                  <span className="hidden min-[1400px]:block text-[11px] text-[#CCCCCC] leading-none">
                     Visite guidée
                   </span>
                   <span className="text-[11px] sm:text-xs font-bold text-white flex items-center gap-1 mt-0.5 whitespace-nowrap">
                     <Rotate3d className="w-4 h-4 text-[#E8BD69] shrink-0" />
-                    <span className="hidden min-[400px]:inline">Rayons 3D</span>
-                    <span className="min-[400px]:hidden">3D</span>
+                    <span className="hidden min-[1400px]:inline">Rayons 3D</span>
                   </span>
                 </button>
               )}
@@ -334,12 +337,12 @@ export function Header({
               <button
                 type="button"
                 onClick={onToggleTheme}
-                className="flex flex-col justify-center px-2 sm:px-2.5 py-1 rounded-sm border border-transparent hover:border-white text-left cursor-pointer transition"
+                className="flex flex-col justify-center px-1.5 lg:px-2.5 py-1 rounded-sm border border-transparent hover:border-white text-left cursor-pointer transition"
                 title={theme === 'dark' ? 'Passer en mode clair' : 'Passer en mode sombre'}
                 aria-pressed={theme === 'dark'}
                 aria-label={theme === 'dark' ? 'Activer le mode clair' : 'Activer le mode sombre'}
               >
-                <span className="hidden sm:block text-[11px] text-[#CCCCCC] leading-none">
+                <span className="hidden min-[1400px]:block text-[11px] text-[#CCCCCC] leading-none">
                   {theme === 'dark' ? 'Mode sombre' : 'Mode clair'}
                 </span>
                 <span className="text-[11px] sm:text-xs font-bold text-white flex items-center gap-1 mt-0.5 whitespace-nowrap">
@@ -348,10 +351,7 @@ export function Header({
                   ) : (
                     <Moon className="w-4 h-4 text-[#E8BD69] shrink-0" />
                   )}
-                  <span className="hidden min-[400px]:inline">
-                    {theme === 'dark' ? 'Clair' : 'Sombre'}
-                  </span>
-                  <span className="min-[400px]:hidden">
+                  <span className="hidden min-[1400px]:inline">
                     {theme === 'dark' ? 'Clair' : 'Sombre'}
                   </span>
                 </span>
