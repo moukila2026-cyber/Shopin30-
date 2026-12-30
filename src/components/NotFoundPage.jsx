@@ -111,7 +111,7 @@ export function NotFoundPage({ path, products = [], categories = [], whatsappNum
                       src={p.imageUrl}
                       alt={p.name}
                       loading="lazy"
-                      className="w-full h-full object-contain group-hover:scale-105 transition"
+                      className="w-full h-full object-contain transition"
                     />
                   </div>
                   <div className="p-2.5 space-y-1">

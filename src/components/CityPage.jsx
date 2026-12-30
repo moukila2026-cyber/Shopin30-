@@ -135,7 +135,7 @@ export function CityPage({ city, products, onOpenProduct, onSelectCategory, cate
                   alt={product.name}
                   loading="lazy"
                   decoding="async"
-                  className="w-full h-full object-contain p-2 group-hover:scale-[1.03] transition-transform"
+                  className="w-full h-full object-contain p-2 transition-transform"
                 />
               </div>
               <div className="p-2.5 space-y-1">
