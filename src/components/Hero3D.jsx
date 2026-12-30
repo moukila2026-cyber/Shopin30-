@@ -5,6 +5,7 @@ import {
   MousePointerClick,
   MoveHorizontal,
   QrCode,
+  Rotate3d,
   ShieldCheck,
   Sparkles,
   Truck,
@@ -55,7 +56,7 @@ function prefersReducedMotion() {
  * s'ouvrent au clic. Repli automatique en cartes CSS 3D si WebGL est
  * indisponible ou si l'utilisateur a réduit les animations.
  */
-export function Hero3D({ products = [], onSelectProduct, onOpenPromos, onOpenTrack }) {
+export function Hero3D({ products = [], onSelectProduct, onOpenPromos, onOpenTrack, onOpenRayonTour }) {
   const mountRef = React.useRef(null);
   const [featured] = React.useState(() => pickFeatured(products));
   const [frontProduct, setFrontProduct] = React.useState(() => featured[0] || null);
@@ -398,6 +399,16 @@ export function Hero3D({ products = [], onSelectProduct, onOpenPromos, onOpenTra
               <Flame className="h-4 w-4 text-[#E8BD69]" />
               Promos du moment
             </button>
+            {onOpenRayonTour && (
+              <button
+                type="button"
+                onClick={() => onOpenRayonTour()}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#E8BD69]/60 bg-[#E8BD69]/15 px-5 py-3 text-sm font-semibold backdrop-blur transition hover:bg-[#E8BD69]/30 cursor-pointer"
+              >
+                <Rotate3d className="h-4 w-4 text-[#E8BD69]" />
+                Visite guidée des rayons
+              </button>
+            )}
           </div>
           <ul className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-1 text-[11px] font-medium text-white/75 sm:text-xs">
             <li className="inline-flex items-center gap-1.5">

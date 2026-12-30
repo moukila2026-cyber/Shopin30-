@@ -448,3 +448,219 @@ body {
     transition: none !important;
   }
 }
+
+/* =============================================================================
+   MODE SOMBRE GLOBAL — classe .theme-dark sur <html> (voir src/lib/theme.js)
+   Les zones photo produit (.keep-light) gardent leur fond clair studio dans
+   les deux thèmes : les photos catalogue sont cadrées sur fond blanc.
+   ============================================================================= */
+html.theme-dark {
+  --shop-ink: #f2ecdc;
+  --shop-cream: #171913;
+  --shop-paper: #21241d;
+  --shop-line: rgba(244, 239, 225, .15);
+  color-scheme: dark;
+}
+
+html.theme-dark body { background-color: #131511; }
+
+html.theme-dark .shop-shell {
+  background:
+    radial-gradient(ellipse at 15% 7%, rgba(232, 189, 105, .09), transparent 28rem),
+    #171913;
+  color: #f0ebdd;
+}
+
+html.theme-dark .bg-white { background-color: #21241d !important; }
+html.theme-dark .hover\:bg-white:hover { background-color: #2b2f26 !important; }
+html.theme-dark .bg-white\/95 { background-color: rgba(28, 30, 25, .94) !important; }
+html.theme-dark .bg-white\/75 { background-color: rgba(28, 30, 25, .8) !important; }
+html.theme-dark .bg-\[\#F6F3EC\] { background-color: #262a21 !important; }
+html.theme-dark .bg-\[\#F8F5EE\] { background-color: #23261f !important; }
+html.theme-dark .bg-\[\#EEE9DF\] { background-color: #2e3229 !important; }
+html.theme-dark .bg-\[\#FFF8EF\],
+html.theme-dark .bg-\[\#FFF8E7\],
+html.theme-dark .bg-\[\#FFF7E6\],
+html.theme-dark .bg-\[\#FFF4E5\],
+html.theme-dark .bg-\[\#FFF3D6\],
+html.theme-dark .bg-\[\#FCF4F4\] { background-color: #292a20 !important; }
+html.theme-dark .bg-gradient-to-br { background-image: linear-gradient(135deg, #26281f, #1c1e17) !important; }
+
+html.theme-dark .keep-light { background-color: #ffffff !important; }
+
+html.theme-dark .text-\[\#0F1111\] { color: #f4efe1 !important; }
+html.theme-dark .text-\[\#333333\] { color: #ddd5c2 !important; }
+html.theme-dark .text-\[\#565959\] { color: #aaa58f !important; }
+html.theme-dark .text-\[\#1F7055\] { color: #63c79a !important; }
+html.theme-dark .text-\[\#007600\] { color: #4cc38a !important; }
+html.theme-dark .text-\[\#B12704\] { color: #ff8a70 !important; }
+html.theme-dark .text-\[\#A94E35\] { color: #e79a76 !important; }
+
+html.theme-dark .border-\[\#E6DFD2\] { border-color: rgba(244, 239, 225, .15) !important; }
+html.theme-dark .border-\[\#F6F3EC\] { border-color: rgba(244, 239, 225, .09) !important; }
+html.theme-dark .border-\[\#EEE9DF\] { border-color: rgba(244, 239, 225, .12) !important; }
+html.theme-dark .border-\[\#F5D3B3\] { border-color: rgba(232, 189, 105, .4) !important; }
+html.theme-dark .border-\[\#888C8C\] { border-color: #6b6f66 !important; }
+
+html.theme-dark input:not([type='checkbox']):not([type='radio']),
+html.theme-dark select,
+html.theme-dark textarea {
+  background-color: #262a21;
+  color: #f4efe1;
+  border-color: rgba(244, 239, 225, .18);
+}
+
+html.theme-dark input::placeholder,
+html.theme-dark textarea::placeholder { color: #948f7c; }
+
+html.theme-dark img.mix-blend-multiply { mix-blend-mode: normal; }
+
+html.theme-dark ::-webkit-scrollbar-track { background: #1b1d17; }
+html.theme-dark ::-webkit-scrollbar-thumb { background: #4a4d42; }
+
+html.theme-dark .p360-badge,
+html.theme-dark .p360-controls button { color: #fff; }
+
+/* =============================================================================
+   ROTATION 360° — viewer de la fiche produit
+   ============================================================================= */
+.p360-stage {
+  touch-action: pan-y;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.p360-stage:active { cursor: grabbing; }
+
+.p360-frame {
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.p360-frame img {
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+
+.p360-badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, .35);
+  background: rgba(23, 25, 20, .68);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .04em;
+  backdrop-filter: blur(8px);
+  pointer-events: none;
+}
+
+.p360-controls {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 6;
+  display: flex;
+  gap: 6px;
+}
+
+.p360-controls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, .35);
+  background: rgba(23, 25, 20, .68);
+  color: #fff;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, .25);
+  transition: transform .15s ease, background-color .15s ease;
+  cursor: pointer;
+}
+
+.p360-controls button:hover { background: rgba(23, 25, 20, .88); transform: translateY(-1px); }
+
+.p360-hint {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, .3);
+  background: rgba(23, 25, 20, .62);
+  color: rgba(255, 255, 255, .92);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  backdrop-filter: blur(8px);
+  pointer-events: none;
+}
+
+.p360-progress {
+  position: absolute;
+  bottom: 14px;
+  left: 14px;
+  right: 14px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(23, 25, 20, .14);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.p360-progress > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #e8bd69, #a94e35);
+  transition: width .12s linear;
+}
+
+.p360-shadow {
+  position: absolute;
+  left: 18%;
+  right: 18%;
+  bottom: 5%;
+  height: 26px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(23, 25, 20, .32), transparent 70%);
+  filter: blur(4px);
+  pointer-events: none;
+}
+
+/* =============================================================================
+   VISITE GUIDÉE 3D DES RAYONS — carrousel coverflow
+   ============================================================================= */
+.rayon-tour-stage {
+  perspective: 1300px;
+  transform-style: preserve-3d;
+}
+
+.rayon-tour-card {
+  transform-style: preserve-3d;
+  transition: transform .65s cubic-bezier(.22, 1, .36, 1), opacity .65s ease, filter .65s ease;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+}
+
+.rayon-tour-card img { -webkit-user-drag: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .p360-frame,
+  .rayon-tour-card { transition: none !important; }
+}

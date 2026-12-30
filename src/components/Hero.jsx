@@ -17,6 +17,7 @@ export function Hero({
   onSelectProduct,
   onOpenPromos,
   onOpenTrack,
+  onOpenRayonTour,
 }) {
   // Sélection de vignettes produits par rayon pour les 4 cartes style Amazon
   const pickByCategory = (catId, count = 4) =>
@@ -49,6 +50,7 @@ export function Hero({
           onSelectProduct={onSelectProduct}
           onOpenPromos={onOpenPromos}
           onOpenTrack={onOpenTrack}
+          onOpenRayonTour={onOpenRayonTour}
         />
 
         {/* 2. RANGÉE DE 4 CARTES CATÉGORIES CHEVAUCHANT LA BANNIÈRE (-mt-16 / -mt-28) COMME SUR AMAZON */}
@@ -91,7 +93,7 @@ export function Hero({
                     onClick={() => onSelectProduct?.(item)}
                     className="text-left group cursor-pointer"
                   >
-                    <div className="aspect-square bg-[#F6F3EC] rounded-xs p-2 flex items-center justify-center overflow-hidden">
+                    <div className="aspect-square keep-light bg-[#F6F3EC] rounded-xs p-2 flex items-center justify-center overflow-hidden">
                       <img
                         src={item.imageUrl}
                         alt={item.name}
@@ -129,7 +131,7 @@ export function Hero({
                     onClick={() => onSelectProduct?.(item)}
                     className="text-left group cursor-pointer"
                   >
-                    <div className="aspect-square bg-[#F6F3EC] rounded-xs p-2 flex items-center justify-center overflow-hidden">
+                    <div className="aspect-square keep-light bg-[#F6F3EC] rounded-xs p-2 flex items-center justify-center overflow-hidden">
                       <img
                         src={item.imageUrl}
                         alt={item.name}
@@ -167,7 +169,7 @@ export function Hero({
                     onClick={() => onSelectProduct?.(item)}
                     className="text-left group cursor-pointer"
                   >
-                    <div className="aspect-square bg-[#F6F3EC] rounded-xs p-2 flex items-center justify-center overflow-hidden">
+                    <div className="aspect-square keep-light bg-[#F6F3EC] rounded-xs p-2 flex items-center justify-center overflow-hidden">
                       <img
                         src={item.imageUrl}
                         alt={item.name}

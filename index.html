@@ -3,6 +3,16 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <script>
+      // Anti-flash du thème sombre : appliqué avant le premier rendu.
+      // (Même clé que src/lib/theme.js)
+      try {
+        if (localStorage.getItem('perokado-theme') === 'dark') {
+          document.documentElement.classList.add('theme-dark');
+          document.documentElement.style.colorScheme = 'dark';
+        }
+      } catch (e) {}
+    </script>
     <title>Pèrôkadô | Boutique en ligne à Daloa : Motos, Électroménager, Quincaillerie</title>
     <meta
       name="description"
