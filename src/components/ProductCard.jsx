@@ -57,6 +57,44 @@ function formatNumberSpaced(amount) {
     .replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 }
 
+
+/**
+ * Inclinaison 3D douce au survol (souris uniquement) : pilote les variables
+ * CSS --rx/--ry/--mx/--my lues par la classe .tilt3d de index.css, sans
+ * re-render React. Désactivée sur tactile et si l'utilisateur a réduit les
+ * animations.
+ */
+export function useTilt3d(maxDeg = 7) {
+  const ref = React.useRef(null);
+  const handlers = React.useMemo(
+    () => ({
+      onPointerMove(event) {
+        const el = ref.current;
+        if (!el || event.pointerType !== 'mouse') return;
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        const rect = el.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const px = (event.clientX - rect.left) / rect.width;
+        const py = (event.clientY - rect.top) / rect.height;
+        el.style.setProperty('--ry', `${(((px - 0.5) * 2 * maxDeg)).toFixed(2)}deg`);
+        el.style.setProperty('--rx', `${((0.5 - py) * 2 * maxDeg).toFixed(2)}deg`);
+        el.style.setProperty('--mx', `${(px * 100).toFixed(1)}%`);
+        el.style.setProperty('--my', `${(py * 100).toFixed(1)}%`);
+      },
+      onPointerLeave() {
+        const el = ref.current;
+        if (!el) return;
+        el.style.setProperty('--rx', '0deg');
+        el.style.setProperty('--ry', '0deg');
+        el.style.setProperty('--mx', '50%');
+        el.style.setProperty('--my', '50%');
+      },
+    }),
+    [maxDeg]
+  );
+  return { ref, ...handlers };
+}
+
 /**
  * Convertit /images/products/x.jpg en /images/products/webp/x-800.webp.
  * Les photos d'origine restent servies en repli pour les navigateurs anciens.
@@ -89,14 +127,21 @@ export function ProductCard({
   const zoneFee = computeProductDeliveryFee(product, selectedZone);
   const zoneName = selectedZone?.shortName || 'Daloa Commune';
 
+  const { ref: tiltRef, ...tiltHandlers } = useTilt3d(6);
+
   const isTopSeller =
     (product.badge || '').toLowerCase().includes('vente') ||
     (product.badge || '').toLowerCase().includes('n°1');
 
   return (
-    <article className="group bg-white border border-[#E6DFD2] rounded-md overflow-hidden flex flex-col hover:shadow-md transition duration-200">
+    <article
+      ref={tiltRef}
+      {...tiltHandlers}
+      className="tilt3d group relative bg-white border border-[#E6DFD2] rounded-xl overflow-hidden flex flex-col"
+    >
+      <div className="tilt-glare" aria-hidden="true" />
       {/* Zone photo sur fond clair style Amazon */}
-      <div className="relative aspect-square bg-white p-1 sm:p-2 flex items-center justify-center overflow-hidden">
+      <div className="tilt-layer relative aspect-square bg-white p-1 sm:p-2 flex items-center justify-center overflow-hidden">
         <img
           src={webpSrcSet(product.imageUrl, 800)}
           srcSet={[
@@ -121,7 +166,7 @@ export function ProductCard({
         {/* Ruban Amazon Best-Seller / Choix Pèrôkadô en haut à gauche */}
         {product.badge && (
           <span
-            className={`absolute top-0 left-0 max-w-[75%] truncate px-1.5 sm:px-2.5 py-0.5 sm:py-1 text-[10px] sm:text-[11px] font-bold tracking-tight rounded-br-md shadow-xs ${
+            className={`tilt-layer-lg absolute top-0 left-0 max-w-[75%] truncate px-1.5 sm:px-2.5 py-0.5 sm:py-1 text-[10px] sm:text-[11px] font-bold tracking-tight rounded-br-md shadow-xs ${
               isTopSeller
                 ? 'bg-[#E67A00] text-white'
                 : 'bg-[#41463A] text-white'
@@ -155,7 +200,7 @@ export function ProductCard({
       </div>
 
       {/* Corps fiche produit dense et informatif style Amazon */}
-      <div className="p-2.5 sm:p-3.5 flex-1 flex flex-col justify-between gap-2">
+      <div className="p-2.5 sm:p-3.5 flex-1 flex flex-col justify-between gap-2 [transform:translateZ(10px)]">
         <div className="space-y-1">
           <h3
             onClick={() => onOpenDetail(product)}
@@ -279,6 +324,7 @@ export function ProductDetailModal({
   relatedProducts = [],
   onSelectRelated,
 }) {
+  const { ref: detailTiltRef, ...detailTiltHandlers } = useTilt3d(9);
   const [qty, setQty] = React.useState(1);
   const [activeImageUrl, setActiveImageUrl] = React.useState(null);
   const [zoomed, setZoomed] = React.useState(false);
@@ -342,7 +388,7 @@ export function ProductDetailModal({
         <div className="p-3.5 sm:p-7 grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start">
           {/* Colonne 1 : Image produit grand format + vignettes galerie éventuelles (5 cols) */}
           <div className="lg:col-span-6 space-y-2.5">
-            <button type="button" onClick={() => setZoomed(!zoomed)} aria-label={zoomed ? 'Réduire la photo' : 'Agrandir la photo'} className="w-full bg-white border border-[#F6F3EC] rounded-md p-1 flex items-center justify-center aspect-square overflow-hidden cursor-zoom-in">
+            <button type="button" ref={detailTiltRef} {...detailTiltHandlers} onClick={() => setZoomed(!zoomed)} aria-label={zoomed ? 'Réduire la photo' : 'Agrandir la photo'} className="tilt3d relative w-full bg-white border border-[#F6F3EC] rounded-xl p-1 flex items-center justify-center aspect-square overflow-hidden cursor-zoom-in">
               <img
                 src={webpSrcSet(activeImageUrl || product.imageUrl, 800)}
                 srcSet={[
@@ -360,6 +406,7 @@ export function ProductDetailModal({
                 }}
                 className={`w-full h-full object-contain transition-transform ${zoomed ? 'scale-150 cursor-zoom-out' : ''}`}
               />
+              <span className="tilt-glare" aria-hidden="true" />
             </button>
             <p className="text-xs text-[#565959]">Touchez la photo pour agrandir.</p>
             {gallery.length > 1 && (

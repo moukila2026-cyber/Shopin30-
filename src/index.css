@@ -124,9 +124,8 @@ body {
 }
 
 .shop-shell article.group:hover {
-  transform: translateY(-3px);
   border-color: #d6b986;
-  box-shadow: 0 12px 28px rgba(51, 41, 25, .11);
+  box-shadow: 0 18px 38px rgba(51, 41, 25, .16);
 }
 
 .shop-shell article.group h3 {
@@ -213,4 +212,239 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .shop-shell article.group { transition: none; }
   .shop-shell article.group:hover { transform: none; }
+}
+
+/* =============================================================================
+   PEROKADO 3D — vitrine WebGL, cartes inclinables et profondeur des couches
+   ============================================================================= */
+
+/* --- Scène studio du hero 3D --- */
+.hero3d-bg {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 55% 70% at 82% 18%, rgba(232, 189, 105, .34), transparent 60%),
+    radial-gradient(ellipse 50% 65% at 8% 88%, rgba(169, 78, 53, .5), transparent 62%),
+    radial-gradient(ellipse 70% 50% at 55% 110%, rgba(31, 112, 85, .35), transparent 65%),
+    linear-gradient(135deg, #171914 0%, #23261d 48%, #191b14 100%);
+}
+
+.hero3d-bg::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(rgba(255, 255, 255, .035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, .035) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: radial-gradient(ellipse 75% 80% at 60% 40%, black 30%, transparent 78%);
+}
+
+.hero3d-gradient-text {
+  background: linear-gradient(92deg, #f3d9a0 0%, #e8bd69 35%, #e08a4c 70%, #a94e35 115%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.hero3d-cta-primary {
+  background: linear-gradient(180deg, #f0cd82 0%, #e8bd69 45%, #d7a74f 100%);
+  border: 1px solid #c79a3f;
+  box-shadow: 0 10px 24px rgba(215, 167, 79, .35), inset 0 1px 0 rgba(255, 255, 255, .65);
+  transition: transform .18s ease, box-shadow .18s ease;
+}
+
+.hero3d-cta-primary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 16px 32px rgba(215, 167, 79, .45), inset 0 1px 0 rgba(255, 255, 255, .7);
+}
+
+.hero3d-cta-primary:active { transform: translateY(0); }
+
+.hero3d-stage { cursor: grab; }
+
+.hero3d-stage canvas { border-radius: 18px; }
+
+.hero3d-hint {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, .22);
+  background: rgba(23, 25, 20, .55);
+  color: rgba(255, 255, 255, .88);
+  font-size: 11px;
+  font-weight: 600;
+  backdrop-filter: blur(8px);
+  pointer-events: none;
+}
+
+.hero3d-front-chip {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(92%, 430px);
+  padding: 10px 10px 10px 16px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, .24);
+  background: rgba(23, 25, 20, .62);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, .35);
+  backdrop-filter: blur(12px);
+  text-align: left;
+  transition: transform .18s ease, background-color .18s ease;
+}
+
+.hero3d-front-chip:hover { background: rgba(23, 25, 20, .78); }
+
+.hero3d-front-chip-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 50%;
+  color: #241a08;
+  background: linear-gradient(180deg, #f0cd82, #d7a74f);
+  box-shadow: 0 6px 14px rgba(215, 167, 79, .4);
+}
+
+/* Repli CSS 3D (WebGL indisponible / mouvement réduit) */
+.hero3d-fallback {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  padding: 18px 6px 30px;
+  perspective: 1000px;
+}
+
+.hero3d-fallback-card {
+  position: relative;
+  aspect-ratio: 1;
+  padding: 12px;
+  border-radius: 16px;
+  background: linear-gradient(160deg, #fffdf7, #f1e8d5);
+  border: 1px solid rgba(255, 255, 255, .5);
+  box-shadow: 0 18px 34px rgba(0, 0, 0, .38);
+  transform: rotateY(var(--tilt, 0deg)) rotateX(4deg);
+  transition: transform .3s ease, box-shadow .3s ease;
+}
+
+.hero3d-fallback-card:hover {
+  transform: rotateY(0deg) rotateX(0deg) translateY(-6px) scale(1.04);
+  box-shadow: 0 26px 44px rgba(0, 0, 0, .45);
+}
+
+.hero3d-fallback-label {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  padding: 5px 8px;
+  border-radius: 10px;
+  background: rgba(23, 25, 20, .72);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.25;
+  backdrop-filter: blur(6px);
+}
+
+@media (max-width: 640px) {
+  .hero3d-fallback { grid-template-columns: repeat(3, 1fr); gap: 10px; }
+}
+
+/* --- Cartes de rayons qui se chevauchent sur la vitrine --- */
+.hero-cats-3d { perspective: 1400px; }
+
+.hero-cat-card {
+  transform-style: preserve-3d;
+  transition: transform .35s cubic-bezier(.22, 1, .36, 1), box-shadow .35s ease;
+  will-change: transform;
+}
+
+.hero-cat-card:hover {
+  transform: translateY(-6px) rotateX(3deg) rotateY(-2deg);
+  box-shadow: 0 24px 44px rgba(51, 41, 25, .18);
+}
+
+/* --- Inclinaison 3D des cartes produits (pilotée en JS, variables CSS) --- */
+.tilt3d {
+  --rx: 0deg;
+  --ry: 0deg;
+  --lift: 0px;
+  --mx: 50%;
+  --my: 50%;
+  transform: perspective(950px) rotateX(var(--rx)) rotateY(var(--ry)) translateY(var(--lift));
+  transform-style: preserve-3d;
+  transition: transform .28s cubic-bezier(.22, 1, .36, 1), box-shadow .28s ease;
+  will-change: transform;
+}
+
+.tilt3d:hover { --lift: -4px; }
+
+.tilt-layer { transform: translateZ(18px); transform-style: preserve-3d; }
+.tilt-layer-lg { transform: translateZ(34px); }
+
+.tilt-glare {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .3s ease;
+  background: radial-gradient(520px circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, .38), transparent 42%);
+}
+
+.tilt3d:hover .tilt-glare { opacity: 1; }
+
+/* --- Entrée en relief des cartes du catalogue --- */
+@keyframes card3d-in {
+  from {
+    opacity: 0;
+    transform: perspective(900px) rotateX(9deg) translateY(22px) scale(.975);
+  }
+  to {
+    opacity: 1;
+    transform: perspective(900px) rotateX(0deg) translateY(0) scale(1);
+  }
+}
+
+#catalogue article.group {
+  animation: card3d-in .6s cubic-bezier(.22, 1, .36, 1) backwards;
+}
+
+/* --- Rails horizontaux du hero : relief au survol --- */
+.shop-shell .overflow-x-auto > button {
+  transition: transform .32s cubic-bezier(.22, 1, .36, 1), box-shadow .32s ease;
+}
+
+.shop-shell .overflow-x-auto > button:hover {
+  transform: translateY(-5px) perspective(800px) rotateY(-3deg);
+  box-shadow: 0 18px 34px rgba(51, 41, 25, .16);
+}
+
+.shop-shell .overflow-x-auto > button img {
+  transition: transform .35s cubic-bezier(.22, 1, .36, 1);
+}
+
+.shop-shell .overflow-x-auto > button:hover img { transform: scale(1.07); }
+
+@media (prefers-reduced-motion: reduce) {
+  .tilt3d,
+  .hero-cat-card,
+  #catalogue article.group,
+  .shop-shell .overflow-x-auto > button {
+    animation: none !important;
+    transform: none !important;
+    transition: none !important;
+  }
 }
