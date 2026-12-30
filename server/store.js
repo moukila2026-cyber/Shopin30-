@@ -3391,7 +3391,13 @@ export function createStore(adapterPromiseOrInstance) {
   async function listMarketplaceProducts({ category, city, limit = 200 } = {}) {
     const db = await ensureReady();
     const params = [];
-    const clauses = [`p.vendor_id IS NOT NULL`, `p.active = TRUE`, PUBLIC_PRODUCT_CLAUSE];
+    // Un article sans photo n'est jamais présenté publiquement.
+    const clauses = [
+      `p.vendor_id IS NOT NULL`,
+      `p.active = TRUE`,
+      PUBLIC_PRODUCT_CLAUSE,
+      `p.image_url IS NOT NULL AND TRIM(p.image_url) <> ''`,
+    ];
     if (category && category !== 'all') {
       params.push(category);
       clauses.push(`p.category = $${params.length}`);
