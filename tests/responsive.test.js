@@ -215,3 +215,26 @@ test('Pages statiques : largeurs bornées et pas de débordement de texte', () =
     assert.match(html, /overflow-wrap|word-break|overflow-wrap:\s*anywhere/, `${p} doit casser les mots longs`);
   }
 });
+
+test('En-tête mobile : Compte / Rayons 3D / Thème en icônes seules', () => {
+  const header = read('src/components/Header.jsx');
+  // Les libellés des actions toujours visibles ne doivent pas réapparaître
+  // dès 400 px : la rangée dépasserait l'écran et le panier serait coupé
+  // à droite (constaté en production sur mobile, correctif 2026-12-30).
+  assert.match(header, /hidden lg:inline/, 'libellé Compte réservé au desktop (lg+)');
+  assert.match(
+    header,
+    /hidden min-\[1400px\]:inline/,
+    'libellés Rayons 3D / Thème réservés aux très grands écrans'
+  );
+  // Restent uniquement les paires des boutons déjà masqués sous lg
+  // (Suivi QR et Marketplace) : aucun autre libellé en min-[400px].
+  assert.equal(
+    (header.match(/min-\[400px\]:inline/g) || []).length,
+    2,
+    'seuls Suivi/Marketplace (masqués < lg) gardent un libellé dès 400px'
+  );
+  assert.equal((header.match(/min-\[400px\]:hidden/g) || []).length, 2);
+  // La tagline du logo ne doit pas élargir le bloc entre 360 et 640 px.
+  assert.doesNotMatch(header, /min-\[360px\]:block/, 'tagline du logo masquée sous sm');
+});
