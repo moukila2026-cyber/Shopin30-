@@ -102,6 +102,12 @@ export function Product3DViewer({ photoUrl, depthUrl, productName, onAngle, onEr
         renderer.domElement.style.touchAction = 'none';
         renderer.domElement.style.cursor = 'grab';
         host.appendChild(renderer.domElement);
+        // setSize(..., false) ne pose AUCUN style : sans ces 100 %, le
+        // canvas s'affiche à sa taille en pixels multipliée par le
+        // pixelRatio de l'écran et déborde du cadre (vu sur téléphone :
+        // produit énorme et coupé). Le CSS .p3d-wrap canvas fait de même.
+        renderer.domElement.style.width = '100%';
+        renderer.domElement.style.height = '100%';
 
         const scene = new THREE.Scene();
         const pmrem = new THREE.PMREMGenerator(renderer);
@@ -164,18 +170,55 @@ export function Product3DViewer({ photoUrl, depthUrl, productName, onAngle, onEr
         scene.add(fillLight);
 
         const target = new THREE.Vector3(0, 0, MAX_DISP * 0.32);
+        // Cadrage EXACT : la géométrie déplacée occupe une boîte
+        // x ∈ [-planeW/2, planeW/2], y ∈ [-planeH/2, planeH/2], z ∈ [0, MAX_DISP].
+        // Pour un coin, vu d'une caméra à distance r de la cible, il reste
+        // dans le cadre ssi r ≥ s + max(|u| / tanH, |v| / tanV), où s est son
+        // rapprochement vers la caméra et u/v ses écarts latéral/vertical.
+        // Le maximum sur les 8 coins et les angles extrêmes d'orbite donne
+        // le rayon minimal qui garde le produit ENTIER dans le cadre à
+        // toute rotation (+ 6 % de marge). Cache par ratio de forme :
+        // fitRadius est appelé à chaque événement de drag.
+        let fitCacheAspect = -1;
+        let fitCacheR = 0;
         const fitRadius = () => {
-          const vFov = THREE.MathUtils.degToRad(camera.fov) / 2;
-          const fitH = planeH / 2 / Math.tan(vFov);
-          const fitW = planeW / 2 / (Math.tan(vFov) * camera.aspect);
-          const base = Math.max(fitH, fitW);
-          // Les sommets déplacés vers la caméra paraissent plus grands, et
-          // l'orbite latérale rapproche encore le coin le plus proche :
-          // on ajoute cette approche au rayon pour que le produit ENTIER
-          // reste toujours dans le cadre, quelle que soit la rotation.
-          const approach =
-            MAX_DISP - target.z + Math.sin(MAX_AZIMUTH) * (planeW / 2) * 0.5;
-          return base * 1.08 + approach;
+          if (fitCacheR > 0 && Math.abs(camera.aspect - fitCacheAspect) < 1e-4) return fitCacheR;
+          const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+          const tanH = tanV * camera.aspect;
+          const hw = planeW / 2;
+          const hh = planeH / 2;
+          const corners = [];
+          for (const cx of [-hw, hw]) {
+            for (const cy of [-hh, hh]) {
+              for (const cz of [0, MAX_DISP]) corners.push([cx, cy, cz - target.z]);
+            }
+          }
+          let need = 0;
+          const azSteps = [-MAX_AZIMUTH, -MAX_AZIMUTH / 2, 0, MAX_AZIMUTH / 2, MAX_AZIMUTH];
+          const elSteps = [MIN_ELEVATION, MIN_ELEVATION / 2, 0, MAX_ELEVATION / 2, MAX_ELEVATION];
+          for (const az of azSteps) {
+            for (const el of elSteps) {
+              const ce = Math.cos(el);
+              const zAxis = [Math.sin(az) * ce, Math.sin(el), Math.cos(az) * ce];
+              let xAxis = [zAxis[2], 0, -zAxis[0]];
+              const xl = Math.hypot(xAxis[0], xAxis[1], xAxis[2]) || 1;
+              xAxis = [xAxis[0] / xl, xAxis[1] / xl, xAxis[2] / xl];
+              const yAxis = [
+                zAxis[1] * xAxis[2] - zAxis[2] * xAxis[1],
+                zAxis[2] * xAxis[0] - zAxis[0] * xAxis[2],
+                zAxis[0] * xAxis[1] - zAxis[1] * xAxis[0],
+              ];
+              for (const c of corners) {
+                const s = c[0] * zAxis[0] + c[1] * zAxis[1] + c[2] * zAxis[2];
+                const u = Math.abs(c[0] * xAxis[0] + c[1] * xAxis[1] + c[2] * xAxis[2]);
+                const v = Math.abs(c[0] * yAxis[0] + c[1] * yAxis[1] + c[2] * yAxis[2]);
+                need = Math.max(need, s + Math.max(u / tanH, v / tanV));
+              }
+            }
+          }
+          fitCacheAspect = camera.aspect;
+          fitCacheR = need * 1.06;
+          return fitCacheR;
         };
 
         const orbit = { az: 0, el: 0.1, r: 3.4 };

@@ -72,10 +72,16 @@ test('Fiche produit : la vue 3D réelle est le mode par défaut, replis conserv�
 });
 
 test('Présentation : les photos restent entièrement visibles (aucun rognage)', () => {
-  // Viewer 3D : le rayon de cadrage tient compte du relief déplacé vers la
-  // caméra, pour que le produit entier reste dans le cadre en orbite.
-  assert.match(viewer3d, /MAX_DISP - target\.z/, 'cadrage tenant compte du déplacement du relief');
-  assert.match(viewer3d, /base \* 1\.08 \+ approach/, 'marge de sécurité du cadrage 3D');
+  // Viewer 3D : cadrage exact calculé sur les coins de la boîte occupée
+  // par le relief (z jusqu'à MAX_DISP), pour garder le produit entier
+  // dans le cadre à toute rotation d'orbite.
+  assert.match(viewer3d, /s \+ Math\.max\(u \/ tanH, v \/ tanV\)/, 'cadrage exact par les coins de la boîte du relief');
+  assert.match(viewer3d, /need \* 1\.06/, 'marge de sécurité du cadrage 3D');
+  // Le canvas WebGL doit suivre la taille du cadre en % : avec
+  // setSize(..., false), sans style il s'affiche en pixels × pixelRatio
+  // et déborde du cadre sur les téléphones (produit énorme et coupé).
+  assert.match(viewer3d, /style\.width = '100%'/, 'canvas dimensionné en % côté JS');
+  assert.match(css, /\.p3d-wrap canvas \{[^}]*width: 100%;[^}]*height: 100%;/, 'canvas 3D limité à la taille du cadre côté CSS');
   assert.match(viewer3d, /0\.38 \* Math\.max\(planeW, planeH\)/, 'relief borné pour rester dans le cadre');
   // Cartes produits : aucun agrandissement au survol, jamais de object-cover.
   for (const name of ['ProductCard', 'Hero', 'CityPage', 'NotFoundPage']) {
