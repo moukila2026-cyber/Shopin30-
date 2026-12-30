@@ -14,6 +14,9 @@ import {
   ShieldCheck,
   Store,
   User,
+  Moon,
+  Rotate3d,
+  Sun,
 } from 'lucide-react';
 import { formatFcfa, searchProducts } from '../../shared/catalog.js';
 import { buildWhatsappServiceUrl } from '../lib/api.js';
@@ -41,6 +44,9 @@ export function Header({
   onSelectProduct,
   customer = null,
   onOpenAccount,
+  theme = 'light',
+  onToggleTheme,
+  onOpenRayonTour,
 }) {
   const [zoneModalOpen, setZoneModalOpen] = React.useState(false);
   const [drawerOpen, setDrawerOpen] = React.useState(false);
@@ -302,6 +308,54 @@ export function Header({
                   <span className="min-[400px]:hidden">Vendre</span>
                 </span>
               </a>
+
+
+              {/* VISITE GUIDÉE 3D DES RAYONS */}
+              {onOpenRayonTour && (
+                <button
+                  type="button"
+                  onClick={onOpenRayonTour}
+                  title="Visite guidée 3D des rayons"
+                  aria-label="Ouvrir la visite guidée 3D des rayons"
+                  className="flex flex-col justify-center px-2 sm:px-2.5 py-1 rounded-sm border border-transparent hover:border-white text-left cursor-pointer transition"
+                >
+                  <span className="hidden sm:block text-[11px] text-[#CCCCCC] leading-none">
+                    Visite guidée
+                  </span>
+                  <span className="text-[11px] sm:text-xs font-bold text-white flex items-center gap-1 mt-0.5 whitespace-nowrap">
+                    <Rotate3d className="w-4 h-4 text-[#E8BD69] shrink-0" />
+                    <span className="hidden min-[400px]:inline">Rayons 3D</span>
+                    <span className="min-[400px]:hidden">3D</span>
+                  </span>
+                </button>
+              )}
+
+              {/* BASCULE THÈME CLAIR / SOMBRE — persistée (localStorage) */}
+              <button
+                type="button"
+                onClick={onToggleTheme}
+                className="flex flex-col justify-center px-2 sm:px-2.5 py-1 rounded-sm border border-transparent hover:border-white text-left cursor-pointer transition"
+                title={theme === 'dark' ? 'Passer en mode clair' : 'Passer en mode sombre'}
+                aria-pressed={theme === 'dark'}
+                aria-label={theme === 'dark' ? 'Activer le mode clair' : 'Activer le mode sombre'}
+              >
+                <span className="hidden sm:block text-[11px] text-[#CCCCCC] leading-none">
+                  {theme === 'dark' ? 'Mode sombre' : 'Mode clair'}
+                </span>
+                <span className="text-[11px] sm:text-xs font-bold text-white flex items-center gap-1 mt-0.5 whitespace-nowrap">
+                  {theme === 'dark' ? (
+                    <Sun className="w-4 h-4 text-[#E8BD69] shrink-0" />
+                  ) : (
+                    <Moon className="w-4 h-4 text-[#E8BD69] shrink-0" />
+                  )}
+                  <span className="hidden min-[400px]:inline">
+                    {theme === 'dark' ? 'Clair' : 'Sombre'}
+                  </span>
+                  <span className="min-[400px]:hidden">
+                    {theme === 'dark' ? 'Clair' : 'Sombre'}
+                  </span>
+                </span>
+              </button>
 
               {/* Panier Amazon emblématique avec compteur orange */}
               <button

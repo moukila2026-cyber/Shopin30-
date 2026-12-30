@@ -10,6 +10,12 @@ import {
   MessageCircle,
   Lock,
   Store,
+  Pause,
+  Play,
+  RotateCcw,
+  ZoomIn,
+  ZoomOut,
+  MoveHorizontal,
 } from 'lucide-react';
 import {
   formatFcfa,
@@ -65,6 +71,44 @@ function formatNumberSpaced(amount) {
     .replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 }
 
+
+/**
+ * Inclinaison 3D douce au survol (souris uniquement) : pilote les variables
+ * CSS --rx/--ry/--mx/--my lues par la classe .tilt3d de index.css, sans
+ * re-render React. Désactivée sur tactile et si l'utilisateur a réduit les
+ * animations.
+ */
+export function useTilt3d(maxDeg = 7) {
+  const ref = React.useRef(null);
+  const handlers = React.useMemo(
+    () => ({
+      onPointerMove(event) {
+        const el = ref.current;
+        if (!el || event.pointerType !== 'mouse') return;
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        const rect = el.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const px = (event.clientX - rect.left) / rect.width;
+        const py = (event.clientY - rect.top) / rect.height;
+        el.style.setProperty('--ry', `${(((px - 0.5) * 2 * maxDeg)).toFixed(2)}deg`);
+        el.style.setProperty('--rx', `${((0.5 - py) * 2 * maxDeg).toFixed(2)}deg`);
+        el.style.setProperty('--mx', `${(px * 100).toFixed(1)}%`);
+        el.style.setProperty('--my', `${(py * 100).toFixed(1)}%`);
+      },
+      onPointerLeave() {
+        const el = ref.current;
+        if (!el) return;
+        el.style.setProperty('--rx', '0deg');
+        el.style.setProperty('--ry', '0deg');
+        el.style.setProperty('--mx', '50%');
+        el.style.setProperty('--my', '50%');
+      },
+    }),
+    [maxDeg]
+  );
+  return { ref, ...handlers };
+}
+
 /**
  * Convertit /images/products/x.jpg en /images/products/webp/x-800.webp.
  * Les photos d'origine restent servies en repli pour les navigateurs anciens.
@@ -97,14 +141,21 @@ export function ProductCard({
   const zoneFee = computeProductDeliveryFee(product, selectedZone);
   const zoneName = selectedZone?.shortName || 'Daloa Commune';
 
+  const { ref: tiltRef, ...tiltHandlers } = useTilt3d(6);
+
   const isTopSeller =
     (product.badge || '').toLowerCase().includes('vente') ||
     (product.badge || '').toLowerCase().includes('n°1');
 
   return (
-    <article className="group bg-white border border-[#E6DFD2] rounded-md overflow-hidden flex flex-col hover:shadow-md transition duration-200">
+    <article
+      ref={tiltRef}
+      {...tiltHandlers}
+      className="tilt3d group relative bg-white border border-[#E6DFD2] rounded-xl overflow-hidden flex flex-col"
+    >
+      <div className="tilt-glare" aria-hidden="true" />
       {/* Zone photo sur fond clair style Amazon */}
-      <div className="relative aspect-square bg-white p-1 sm:p-2 flex items-center justify-center overflow-hidden">
+      <div className="tilt-layer relative aspect-square keep-light bg-white p-1 sm:p-2 flex items-center justify-center overflow-hidden">
         <img
           src={webpSrcSet(product.imageUrl, 800)}
           srcSet={[
@@ -129,7 +180,7 @@ export function ProductCard({
         {/* Ruban Amazon Best-Seller / Choix Pèrôkadô en haut à gauche */}
         {product.badge && (
           <span
-            className={`absolute top-0 left-0 max-w-[75%] truncate px-1.5 sm:px-2.5 py-0.5 sm:py-1 text-[10px] sm:text-[11px] font-bold tracking-tight rounded-br-md shadow-xs ${
+            className={`tilt-layer-lg absolute top-0 left-0 max-w-[75%] truncate px-1.5 sm:px-2.5 py-0.5 sm:py-1 text-[10px] sm:text-[11px] font-bold tracking-tight rounded-br-md shadow-xs ${
               isTopSeller
                 ? 'bg-[#E67A00] text-white'
                 : 'bg-[#41463A] text-white'
@@ -163,7 +214,7 @@ export function ProductCard({
       </div>
 
       {/* Corps fiche produit dense et informatif style Amazon */}
-      <div className="p-2.5 sm:p-3.5 flex-1 flex flex-col justify-between gap-2">
+      <div className="p-2.5 sm:p-3.5 flex-1 flex flex-col justify-between gap-2 [transform:translateZ(10px)]">
         <div className="space-y-1">
           <h3
             onClick={() => onOpenDetail(product)}
@@ -273,6 +324,239 @@ export function ProductCard({
   );
 }
 
+
+/**
+ * Visionneuse 360° de la fiche produit.
+ * - 3 vues ou plus : vraie rotation par glisser à travers les vues du produit
+ *   (angle 0–360°, auto-rotation, barre de progression, flèches du clavier).
+ * - 1 ou 2 vues : pivot 3D simulé (-42°…+42°) avec ombre et reflet qui
+ *   suivent le mouvement — aucune photo n'est inventée pour les produits qui
+ *   n'ont qu'un seul cliché.
+ * Le clic (sans glisser) active le zoom ; les vignettes de la galerie
+ * synchronisent la vue via focusSignal.
+ */
+export function Product360Viewer({
+  product,
+  images = [],
+  activeImageUrl,
+  focusSignal = 0,
+  onFrameChange,
+}) {
+  const frames = (images.length ? images : [product?.imageUrl]).filter(Boolean);
+  const count = frames.length;
+  const isMulti = count >= 3;
+  const step = isMulti ? 360 / count : 0;
+
+  const [angle, setAngle] = React.useState(0);
+  const [tilt, setTilt] = React.useState(0);
+  const [autoRotate, setAutoRotate] = React.useState(
+    () =>
+      !(
+        typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      )
+  );
+  const [zoomed, setZoomed] = React.useState(false);
+  const dragRef = React.useRef(null);
+  const swayDirRef = React.useRef(1);
+  const lastFocusRef = React.useRef(focusSignal);
+  const lastReportedRef = React.useRef(null);
+
+  const normalizedAngle = ((angle % 360) + 360) % 360;
+  const frameIndex = isMulti
+    ? ((Math.round(normalizedAngle / step) % count) + count) % count
+    : count === 2 && tilt > 26
+      ? 1
+      : 0;
+  const displaySrc = frames[frameIndex] || frames[0];
+
+  // Miniatures : la vue choisie devient la vue affichée (et met l'auto-rotation en pause).
+  React.useEffect(() => {
+    if (focusSignal === lastFocusRef.current) return;
+    lastFocusRef.current = focusSignal;
+    const idx = Math.max(0, frames.indexOf(activeImageUrl));
+    if (isMulti) setAngle(idx * step);
+    else setTilt(idx === 1 ? 45 : 0);
+    setAutoRotate(false);
+    setZoomed(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusSignal]);
+
+  // Remontée de la vue courante vers les vignettes de la galerie.
+  React.useEffect(() => {
+    if (displaySrc && displaySrc !== lastReportedRef.current) {
+      lastReportedRef.current = displaySrc;
+      onFrameChange?.(displaySrc);
+    }
+  }, [displaySrc, onFrameChange]);
+
+  // Auto-rotation (mise en pause pendant un glisser ou en zoom).
+  React.useEffect(() => {
+    if (!autoRotate || zoomed) return undefined;
+    const timer = setInterval(() => {
+      if (dragRef.current) return;
+      if (isMulti) {
+        setAngle((a) => a + 2.2);
+      } else {
+        setTilt((t) => {
+          let next = t + swayDirRef.current * 1.5;
+          if (next > 55) { next = 55; swayDirRef.current = -1; }
+          if (next < -55) { next = -55; swayDirRef.current = 1; }
+          return next;
+        });
+      }
+    }, 33);
+    return () => clearInterval(timer);
+  }, [autoRotate, zoomed, isMulti]);
+
+  const onPointerDown = (event) => {
+    dragRef.current = {
+      id: event.pointerId,
+      x: event.clientX,
+      angle,
+      tilt,
+      moved: false,
+    };
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  };
+
+  const onPointerMove = (event) => {
+    const drag = dragRef.current;
+    if (!drag || drag.id !== event.pointerId) return;
+    const dx = event.clientX - drag.x;
+    if (Math.abs(dx) > 4) drag.moved = true;
+    if (!drag.moved) return;
+    setAutoRotate(false);
+    if (isMulti) {
+      setAngle(drag.angle + dx * 0.55);
+    } else {
+      setTilt(Math.max(-70, Math.min(70, drag.tilt + dx * 0.35)));
+    }
+  };
+
+  const onPointerUp = (event) => {
+    const drag = dragRef.current;
+    dragRef.current = null;
+    if (drag && !drag.moved && drag.id === event.pointerId) {
+      setZoomed((z) => !z);
+    }
+  };
+
+  const onKeyDown = (event) => {
+    const delta = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+    if (!delta) return;
+    event.preventDefault();
+    setAutoRotate(false);
+    if (isMulti) setAngle((a) => a + delta * step);
+    else setTilt((t) => Math.max(-70, Math.min(70, t + delta * 18)));
+  };
+
+  const resetView = () => {
+    setAngle(0);
+    setTilt(0);
+    setZoomed(false);
+    setAutoRotate(false);
+  };
+
+  const stop = (event) => event.stopPropagation();
+  const tiltCompression = isMulti ? 1 : 1 - Math.sin((Math.abs(tilt) * Math.PI) / 180) * 0.38;
+  const transform = isMulti
+    ? `scale(${zoomed ? 1.45 : 1})`
+    : `perspective(950px) rotateY(${tilt.toFixed(1)}deg) scaleX(${tiltCompression.toFixed(3)}) scale(${zoomed ? 1.45 : 1})`;
+  const shadeOpacity = isMulti ? 0 : Math.abs(tilt) / 70;
+
+  return (
+    <div
+      className="p360-stage relative w-full keep-light bg-white border border-[#F6F3EC] rounded-xl aspect-square overflow-hidden"
+      style={{ cursor: zoomed ? 'zoom-out' : undefined }}
+      role="img"
+      tabIndex={0}
+      aria-label={`Visionneuse 360 degrés de ${product?.name || 'l’article'}. Glissez ou utilisez les flèches gauche et droite pour faire pivoter le produit.`}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={() => { dragRef.current = null; }}
+      onKeyDown={onKeyDown}
+    >
+      <div className="p360-shadow" style={{ transform: `scaleX(${isMulti ? 1 : 1 - shadeOpacity * 0.3})` }} aria-hidden="true" />
+      <div className="p360-frame absolute inset-0 p-1" style={{ transform }}>
+        <img
+          src={webpSrcSet(displaySrc, 800)}
+          srcSet={[
+            `${webpSrcSet(displaySrc, 400)} 400w`,
+            `${webpSrcSet(displaySrc, 800)} 800w`,
+          ].join(', ')}
+          sizes="(max-width: 1024px) 92vw, 40vw"
+          alt={product?.name || ''}
+          loading="eager"
+          decoding="async"
+          draggable={false}
+          onError={(e) => {
+            e.currentTarget.onerror = null;
+            e.currentTarget.removeAttribute('srcset');
+            e.currentTarget.src = displaySrc || product?.imageUrl || '/images/products/placeholder.svg';
+          }}
+          className="h-full w-full object-contain"
+        />
+      </div>
+      {!isMulti && shadeOpacity > 0.04 && (
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            background: tilt > 0
+              ? `linear-gradient(90deg, rgba(23,25,20,${(shadeOpacity * 0.28).toFixed(3)}), transparent 60%)`
+              : `linear-gradient(270deg, rgba(23,25,20,${(shadeOpacity * 0.28).toFixed(3)}), transparent 60%)`,
+          }}
+        />
+      )}
+      <div className="tilt-glare" aria-hidden="true" />
+      <span className="p360-badge">
+        <RotateCcw className="w-3.5 h-3.5" />
+        {isMulti ? `${Math.round(normalizedAngle)}° / 360°` : `3D ${Math.round(tilt)}°`}
+      </span>
+      <div className="p360-controls">
+        <button
+          type="button"
+          aria-label={autoRotate ? 'Mettre la rotation en pause' : 'Relancer la rotation automatique'}
+          aria-pressed={autoRotate}
+          onPointerDown={stop}
+          onClick={() => setAutoRotate((v) => !v)}
+        >
+          {autoRotate ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
+        </button>
+        <button
+          type="button"
+          aria-label="Recentrer la vue à 0 degré"
+          onPointerDown={stop}
+          onClick={resetView}
+        >
+          <RotateCcw className="w-4 h-4" />
+        </button>
+        <button
+          type="button"
+          aria-label={zoomed ? 'Réduire la photo' : 'Agrandir la photo'}
+          aria-pressed={zoomed}
+          onPointerDown={stop}
+          onClick={() => setZoomed((z) => !z)}
+        >
+          {zoomed ? <ZoomOut className="w-4 h-4" /> : <ZoomIn className="w-4 h-4" />}
+        </button>
+      </div>
+      <span className="p360-hint">
+        <MoveHorizontal className="w-3.5 h-3.5" />
+        {isMulti ? `Glissez pour tourner à 360° · ${count} vues` : 'Glissez pour pivoter le produit en 3D'}
+      </span>
+      {isMulti && (
+        <div className="p360-progress" aria-hidden="true">
+          <span style={{ width: `${(normalizedAngle / 360) * 100}%` }} />
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ============================================================================
 // FICHE PRODUIT DÉTAILLÉE 3 COLONNES (GALERIE + INFOS + BUY BOX AMAZON)
 // ============================================================================
@@ -289,11 +573,11 @@ export function ProductDetailModal({
 }) {
   const [qty, setQty] = React.useState(1);
   const [activeImageUrl, setActiveImageUrl] = React.useState(null);
-  const [zoomed, setZoomed] = React.useState(false);
+  const [focusSignal, setFocusSignal] = React.useState(0);
 
   React.useEffect(() => {
     setActiveImageUrl(product?.imageUrl || null);
-    setZoomed(false);
+    setFocusSignal(0);
     setQty(minOrderQuantityFor(product));
   }, [product]);
 
@@ -351,26 +635,17 @@ export function ProductDetailModal({
         <div className="p-3.5 sm:p-7 grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start">
           {/* Colonne 1 : Image produit grand format + vignettes galerie éventuelles (5 cols) */}
           <div className="lg:col-span-6 space-y-2.5">
-            <button type="button" onClick={() => setZoomed(!zoomed)} aria-label={zoomed ? 'Réduire la photo' : 'Agrandir la photo'} className="w-full bg-white border border-[#F6F3EC] rounded-md p-1 flex items-center justify-center aspect-square overflow-hidden cursor-zoom-in">
-              <img
-                src={webpSrcSet(activeImageUrl || product.imageUrl, 800)}
-                srcSet={[
-                  `${webpSrcSet(activeImageUrl || product.imageUrl, 400)} 400w`,
-                  `${webpSrcSet(activeImageUrl || product.imageUrl, 800)} 800w`,
-                ].join(', ')}
-                sizes="(max-width: 1024px) 92vw, 40vw"
-                alt={product.name}
-                loading="eager"
-                decoding="async"
-                onError={(e) => {
-                  e.currentTarget.onerror = null;
-                  e.currentTarget.removeAttribute('srcset');
-                  e.currentTarget.src = activeImageUrl || product.imageUrl || '/images/products/placeholder.svg';
-                }}
-                className={`w-full h-full object-contain transition-transform ${zoomed ? 'scale-150 cursor-zoom-out' : ''}`}
-              />
-            </button>
-            <p className="text-xs text-[#565959]">Touchez la photo pour agrandir.</p>
+            <Product360Viewer
+              key={product.id}
+              product={product}
+              images={gallery}
+              activeImageUrl={activeImageUrl}
+              focusSignal={focusSignal}
+              onFrameChange={(url) => {
+                if (url && url !== (activeImageUrl || product.imageUrl)) setActiveImageUrl(url);
+              }}
+            />
+            <p className="text-xs text-[#565959]">Glissez la photo pour la faire pivoter à 360°, touchez-la pour zoomer. Flèches gauche/droite acceptées au clavier.</p>
             {gallery.length > 1 && (
               <div className="space-y-1">
                 <p className="text-[11px] font-bold text-[#565959] uppercase tracking-wide">
@@ -383,7 +658,7 @@ export function ProductDetailModal({
                       <div key={idx} className="w-16 text-center">
                         <button
                           type="button"
-                          onClick={() => { setActiveImageUrl(imgUrl); setZoomed(false); }}
+                          onClick={() => { setActiveImageUrl(imgUrl); setFocusSignal((s) => s + 1); }}
                           aria-label={`Afficher ${label ? `le coloris ${label}` : `l’image ${idx + 1}`} de ${product.name}`}
                           aria-pressed={(activeImageUrl || product.imageUrl) === imgUrl}
                           className={`relative w-16 h-16 rounded border p-1 bg-[#F6F3EC] flex items-center justify-center cursor-pointer ${
@@ -649,7 +924,7 @@ export function ProductDetailModal({
                   onClick={() => onSelectRelated?.(related)}
                   className="text-left bg-white border border-[#E6DFD2] rounded-md p-2.5 hover:shadow-md transition cursor-pointer"
                 >
-                  <div className="aspect-square bg-white flex items-center justify-center mb-1.5">
+                  <div className="aspect-square keep-light bg-white flex items-center justify-center mb-1.5">
                     <img
                       src={webpSrcSet(related.imageUrl, 400)}
                       alt={related.name}

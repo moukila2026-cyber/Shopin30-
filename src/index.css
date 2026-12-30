@@ -124,9 +124,8 @@ body {
 }
 
 .shop-shell article.group:hover {
-  transform: translateY(-3px);
   border-color: #d6b986;
-  box-shadow: 0 12px 28px rgba(51, 41, 25, .11);
+  box-shadow: 0 18px 38px rgba(51, 41, 25, .16);
 }
 
 .shop-shell article.group h3 {
@@ -213,4 +212,455 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .shop-shell article.group { transition: none; }
   .shop-shell article.group:hover { transform: none; }
+}
+
+/* =============================================================================
+   PEROKADO 3D — vitrine WebGL, cartes inclinables et profondeur des couches
+   ============================================================================= */
+
+/* --- Scène studio du hero 3D --- */
+.hero3d-bg {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 55% 70% at 82% 18%, rgba(232, 189, 105, .34), transparent 60%),
+    radial-gradient(ellipse 50% 65% at 8% 88%, rgba(169, 78, 53, .5), transparent 62%),
+    radial-gradient(ellipse 70% 50% at 55% 110%, rgba(31, 112, 85, .35), transparent 65%),
+    linear-gradient(135deg, #171914 0%, #23261d 48%, #191b14 100%);
+}
+
+.hero3d-bg::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(rgba(255, 255, 255, .035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, .035) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: radial-gradient(ellipse 75% 80% at 60% 40%, black 30%, transparent 78%);
+}
+
+.hero3d-gradient-text {
+  background: linear-gradient(92deg, #f3d9a0 0%, #e8bd69 35%, #e08a4c 70%, #a94e35 115%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.hero3d-cta-primary {
+  background: linear-gradient(180deg, #f0cd82 0%, #e8bd69 45%, #d7a74f 100%);
+  border: 1px solid #c79a3f;
+  box-shadow: 0 10px 24px rgba(215, 167, 79, .35), inset 0 1px 0 rgba(255, 255, 255, .65);
+  transition: transform .18s ease, box-shadow .18s ease;
+}
+
+.hero3d-cta-primary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 16px 32px rgba(215, 167, 79, .45), inset 0 1px 0 rgba(255, 255, 255, .7);
+}
+
+.hero3d-cta-primary:active { transform: translateY(0); }
+
+.hero3d-stage { cursor: grab; }
+
+.hero3d-stage canvas { border-radius: 18px; }
+
+.hero3d-hint {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, .22);
+  background: rgba(23, 25, 20, .55);
+  color: rgba(255, 255, 255, .88);
+  font-size: 11px;
+  font-weight: 600;
+  backdrop-filter: blur(8px);
+  pointer-events: none;
+}
+
+.hero3d-front-chip {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(92%, 430px);
+  padding: 10px 10px 10px 16px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, .24);
+  background: rgba(23, 25, 20, .62);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, .35);
+  backdrop-filter: blur(12px);
+  text-align: left;
+  transition: transform .18s ease, background-color .18s ease;
+}
+
+.hero3d-front-chip:hover { background: rgba(23, 25, 20, .78); }
+
+.hero3d-front-chip-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 50%;
+  color: #241a08;
+  background: linear-gradient(180deg, #f0cd82, #d7a74f);
+  box-shadow: 0 6px 14px rgba(215, 167, 79, .4);
+}
+
+/* Repli CSS 3D (WebGL indisponible / mouvement réduit) */
+.hero3d-fallback {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  padding: 18px 6px 30px;
+  perspective: 1000px;
+}
+
+.hero3d-fallback-card {
+  position: relative;
+  aspect-ratio: 1;
+  padding: 12px;
+  border-radius: 16px;
+  background: linear-gradient(160deg, #fffdf7, #f1e8d5);
+  border: 1px solid rgba(255, 255, 255, .5);
+  box-shadow: 0 18px 34px rgba(0, 0, 0, .38);
+  transform: rotateY(var(--tilt, 0deg)) rotateX(4deg);
+  transition: transform .3s ease, box-shadow .3s ease;
+}
+
+.hero3d-fallback-card:hover {
+  transform: rotateY(0deg) rotateX(0deg) translateY(-6px) scale(1.04);
+  box-shadow: 0 26px 44px rgba(0, 0, 0, .45);
+}
+
+.hero3d-fallback-label {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  padding: 5px 8px;
+  border-radius: 10px;
+  background: rgba(23, 25, 20, .72);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.25;
+  backdrop-filter: blur(6px);
+}
+
+@media (max-width: 640px) {
+  .hero3d-fallback { grid-template-columns: repeat(3, 1fr); gap: 10px; }
+}
+
+/* --- Cartes de rayons qui se chevauchent sur la vitrine --- */
+.hero-cats-3d { perspective: 1400px; }
+
+.hero-cat-card {
+  transform-style: preserve-3d;
+  transition: transform .35s cubic-bezier(.22, 1, .36, 1), box-shadow .35s ease;
+  will-change: transform;
+}
+
+.hero-cat-card:hover {
+  transform: translateY(-6px) rotateX(3deg) rotateY(-2deg);
+  box-shadow: 0 24px 44px rgba(51, 41, 25, .18);
+}
+
+/* --- Inclinaison 3D des cartes produits (pilotée en JS, variables CSS) --- */
+.tilt3d {
+  --rx: 0deg;
+  --ry: 0deg;
+  --lift: 0px;
+  --mx: 50%;
+  --my: 50%;
+  transform: perspective(950px) rotateX(var(--rx)) rotateY(var(--ry)) translateY(var(--lift));
+  transform-style: preserve-3d;
+  transition: transform .28s cubic-bezier(.22, 1, .36, 1), box-shadow .28s ease;
+  will-change: transform;
+}
+
+.tilt3d:hover { --lift: -4px; }
+
+.tilt-layer { transform: translateZ(18px); transform-style: preserve-3d; }
+.tilt-layer-lg { transform: translateZ(34px); }
+
+.tilt-glare {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .3s ease;
+  background: radial-gradient(520px circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, .38), transparent 42%);
+}
+
+.tilt3d:hover .tilt-glare { opacity: 1; }
+
+/* --- Entrée en relief des cartes du catalogue --- */
+@keyframes card3d-in {
+  from {
+    opacity: 0;
+    transform: perspective(900px) rotateX(9deg) translateY(22px) scale(.975);
+  }
+  to {
+    opacity: 1;
+    transform: perspective(900px) rotateX(0deg) translateY(0) scale(1);
+  }
+}
+
+#catalogue article.group {
+  animation: card3d-in .6s cubic-bezier(.22, 1, .36, 1) backwards;
+}
+
+/* --- Rails horizontaux du hero : relief au survol --- */
+.shop-shell .overflow-x-auto > button {
+  transition: transform .32s cubic-bezier(.22, 1, .36, 1), box-shadow .32s ease;
+}
+
+.shop-shell .overflow-x-auto > button:hover {
+  transform: translateY(-5px) perspective(800px) rotateY(-3deg);
+  box-shadow: 0 18px 34px rgba(51, 41, 25, .16);
+}
+
+.shop-shell .overflow-x-auto > button img {
+  transition: transform .35s cubic-bezier(.22, 1, .36, 1);
+}
+
+.shop-shell .overflow-x-auto > button:hover img { transform: scale(1.07); }
+
+@media (prefers-reduced-motion: reduce) {
+  .tilt3d,
+  .hero-cat-card,
+  #catalogue article.group,
+  .shop-shell .overflow-x-auto > button {
+    animation: none !important;
+    transform: none !important;
+    transition: none !important;
+  }
+}
+
+/* =============================================================================
+   MODE SOMBRE GLOBAL — classe .theme-dark sur <html> (voir src/lib/theme.js)
+   Les zones photo produit (.keep-light) gardent leur fond clair studio dans
+   les deux thèmes : les photos catalogue sont cadrées sur fond blanc.
+   ============================================================================= */
+html.theme-dark {
+  --shop-ink: #f2ecdc;
+  --shop-cream: #171913;
+  --shop-paper: #21241d;
+  --shop-line: rgba(244, 239, 225, .15);
+  color-scheme: dark;
+}
+
+html.theme-dark body { background-color: #131511; }
+
+html.theme-dark .shop-shell {
+  background:
+    radial-gradient(ellipse at 15% 7%, rgba(232, 189, 105, .09), transparent 28rem),
+    #171913;
+  color: #f0ebdd;
+}
+
+html.theme-dark .bg-white { background-color: #21241d !important; }
+html.theme-dark .hover\:bg-white:hover { background-color: #2b2f26 !important; }
+html.theme-dark .bg-white\/95 { background-color: rgba(28, 30, 25, .94) !important; }
+html.theme-dark .bg-white\/75 { background-color: rgba(28, 30, 25, .8) !important; }
+html.theme-dark .bg-\[\#F6F3EC\] { background-color: #262a21 !important; }
+html.theme-dark .bg-\[\#F8F5EE\] { background-color: #23261f !important; }
+html.theme-dark .bg-\[\#EEE9DF\] { background-color: #2e3229 !important; }
+html.theme-dark .bg-\[\#FFF8EF\],
+html.theme-dark .bg-\[\#FFF8E7\],
+html.theme-dark .bg-\[\#FFF7E6\],
+html.theme-dark .bg-\[\#FFF4E5\],
+html.theme-dark .bg-\[\#FFF3D6\],
+html.theme-dark .bg-\[\#FCF4F4\] { background-color: #292a20 !important; }
+html.theme-dark .bg-gradient-to-br { background-image: linear-gradient(135deg, #26281f, #1c1e17) !important; }
+
+html.theme-dark .keep-light { background-color: #ffffff !important; }
+
+html.theme-dark .text-\[\#0F1111\] { color: #f4efe1 !important; }
+html.theme-dark .text-\[\#333333\] { color: #ddd5c2 !important; }
+html.theme-dark .text-\[\#565959\] { color: #aaa58f !important; }
+html.theme-dark .text-\[\#1F7055\] { color: #63c79a !important; }
+html.theme-dark .text-\[\#007600\] { color: #4cc38a !important; }
+html.theme-dark .text-\[\#B12704\] { color: #ff8a70 !important; }
+html.theme-dark .text-\[\#A94E35\] { color: #e79a76 !important; }
+
+html.theme-dark .border-\[\#E6DFD2\] { border-color: rgba(244, 239, 225, .15) !important; }
+html.theme-dark .border-\[\#F6F3EC\] { border-color: rgba(244, 239, 225, .09) !important; }
+html.theme-dark .border-\[\#EEE9DF\] { border-color: rgba(244, 239, 225, .12) !important; }
+html.theme-dark .border-\[\#F5D3B3\] { border-color: rgba(232, 189, 105, .4) !important; }
+html.theme-dark .border-\[\#888C8C\] { border-color: #6b6f66 !important; }
+
+html.theme-dark input:not([type='checkbox']):not([type='radio']),
+html.theme-dark select,
+html.theme-dark textarea {
+  background-color: #262a21;
+  color: #f4efe1;
+  border-color: rgba(244, 239, 225, .18);
+}
+
+html.theme-dark input::placeholder,
+html.theme-dark textarea::placeholder { color: #948f7c; }
+
+html.theme-dark img.mix-blend-multiply { mix-blend-mode: normal; }
+
+html.theme-dark ::-webkit-scrollbar-track { background: #1b1d17; }
+html.theme-dark ::-webkit-scrollbar-thumb { background: #4a4d42; }
+
+html.theme-dark .p360-badge,
+html.theme-dark .p360-controls button { color: #fff; }
+
+/* =============================================================================
+   ROTATION 360° — viewer de la fiche produit
+   ============================================================================= */
+.p360-stage {
+  touch-action: pan-y;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.p360-stage:active { cursor: grabbing; }
+
+.p360-frame {
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.p360-frame img {
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+
+.p360-badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, .35);
+  background: rgba(23, 25, 20, .68);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .04em;
+  backdrop-filter: blur(8px);
+  pointer-events: none;
+}
+
+.p360-controls {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 6;
+  display: flex;
+  gap: 6px;
+}
+
+.p360-controls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, .35);
+  background: rgba(23, 25, 20, .68);
+  color: #fff;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, .25);
+  transition: transform .15s ease, background-color .15s ease;
+  cursor: pointer;
+}
+
+.p360-controls button:hover { background: rgba(23, 25, 20, .88); transform: translateY(-1px); }
+
+.p360-hint {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, .3);
+  background: rgba(23, 25, 20, .62);
+  color: rgba(255, 255, 255, .92);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  backdrop-filter: blur(8px);
+  pointer-events: none;
+}
+
+.p360-progress {
+  position: absolute;
+  bottom: 14px;
+  left: 14px;
+  right: 14px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(23, 25, 20, .14);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.p360-progress > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #e8bd69, #a94e35);
+  transition: width .12s linear;
+}
+
+.p360-shadow {
+  position: absolute;
+  left: 18%;
+  right: 18%;
+  bottom: 5%;
+  height: 26px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(23, 25, 20, .32), transparent 70%);
+  filter: blur(4px);
+  pointer-events: none;
+}
+
+/* =============================================================================
+   VISITE GUIDÉE 3D DES RAYONS — carrousel coverflow
+   ============================================================================= */
+.rayon-tour-stage {
+  perspective: 1300px;
+  transform-style: preserve-3d;
+}
+
+.rayon-tour-card {
+  transform-style: preserve-3d;
+  transition: transform .65s cubic-bezier(.22, 1, .36, 1), opacity .65s ease, filter .65s ease;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+}
+
+.rayon-tour-card img { -webkit-user-drag: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .p360-frame,
+  .rayon-tour-card { transition: none !important; }
 }

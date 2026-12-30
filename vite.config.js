@@ -31,6 +31,9 @@ export default defineConfig({
           // pour que le code applicatif reste en cache navigateur.
           if (id.includes('/shared/catalog.js')) return 'catalog-data';
           if (!id.includes('node_modules')) return undefined;
+          // Vitrine 3D (Hero3D) : Three.js en chunk différé, chargé uniquement
+          // sur la page d'accueil — jamais sur /gestion ni /vendeur.
+          if (id.includes('/node_modules/three/')) return 'three3d';
           if (id.includes('lucide-react')) return 'icons';
           if (id.includes('qrcode')) return 'qrcode';
           if (id.includes('react-dom') || id.includes('/react/') || id.includes('scheduler')) {

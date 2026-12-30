@@ -9313,6 +9313,10 @@ const SEARCH_SYNONYMS = {
   tunique: ['tuniques', 'grand boubou', 'boubou'],
   tuniques: ['tunique', 'grand boubou', 'boubou'],
   boubou: ['tunique', 'tuniques'],
+  tshirt: ['tee', 'shirt'],
+  tshirts: ['tee', 'shirt'],
+  tee: ['tshirt', 'shirt'],
+  shirt: ['tshirt', 'tee'],
   sacoche: ['sac'],
   cabas: ['sac'],
   valise: ['sac', 'voyage'],
@@ -9371,6 +9375,8 @@ const SEARCH_PHRASES = [
   [/\bsalle d eau\b/g, 'sanitaire douche'],
   [/\bcle a chocs\b/g, 'cle chocs boulonneuse'],
   [/\bva et vient\b/g, 'interrupteur'],
+  [/\btee shirt\b/g, 'tshirt tee shirt'],
+  [/\bt shirt\b/g, 'tshirt tee shirt'],
 ];
 
 /** Singulier approximatif : chaussures → chaussure, feux → feu, journaux → journal. */

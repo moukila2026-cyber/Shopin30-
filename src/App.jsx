@@ -41,6 +41,7 @@ import {
   applyRouteMeta,
   inferBrandName,
 } from './lib/seo.js';
+import { applyTheme, getInitialTheme } from './lib/theme.js';
 import { Header } from './components/Header.jsx';
 import { Hero } from './components/Hero.jsx';
 import { ProductCard, ProductDetailModal } from './components/ProductCard.jsx';
@@ -48,6 +49,7 @@ import { CartDrawer } from './components/CartDrawer.jsx';
 import { OrderTrackerModal } from './components/OrderTrackerModal.jsx';
 import { AccountModal } from './components/AccountModal.jsx';
 import { Footer } from './components/Footer.jsx';
+import { RayonTour } from './components/RayonTour.jsx';
 import { CityPage } from './components/CityPage.jsx';
 import { MarketplacePage } from './components/MarketplacePage.jsx';
 import { NotFoundPage } from './components/NotFoundPage.jsx';
@@ -120,6 +122,17 @@ export default function App() {
       deliveryZones: DELIVERY_ZONES,
     },
   });
+
+  const [theme, setTheme] = React.useState(() => getInitialTheme());
+  React.useEffect(() => {
+    applyTheme(theme);
+  }, [theme]);
+  const toggleTheme = React.useCallback(() => {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  }, []);
+
+  // Visite guidée 3D des rayons (carrousel coverflow plein écran).
+  const [rayonTourOpen, setRayonTourOpen] = React.useState(false);
 
   const [cart, setCart] = React.useState(() => readJsonStorage(CART_STORAGE_KEY, []));
   const [favorites, setFavorites] = React.useState(() => readJsonStorage(FAV_STORAGE_KEY, []));
@@ -679,6 +692,9 @@ export default function App() {
         onSelectProduct={setSelectedProduct}
         customer={customer}
         onOpenAccount={() => setAccountOpen(true)}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        onOpenRayonTour={() => setRayonTourOpen(true)}
       />
 
       {showHero && (
@@ -697,6 +713,7 @@ export default function App() {
             setOnlyPromos(true);
           }}
           onOpenTrack={() => setTrackOpen(true)}
+          onOpenRayonTour={() => setRayonTourOpen(true)}
         />
       )}
 
@@ -1230,6 +1247,25 @@ export default function App() {
         }}
         onOpenPolicy={() => setLegalTab('cookies')}
       />
+
+      {/* VISITE GUIDÉE 3D DES RAYONS : carrousel des 13 rayons, entrée directe dans le rayon */}
+      {rayonTourOpen && (
+        <RayonTour
+          products={catalogData.products}
+          onClose={() => setRayonTourOpen(false)}
+          onSelectCategory={(catId) => {
+            setOnlyFavorites(false);
+            setOnlyPromos(false);
+            setSearchQuery('');
+            setActiveCategory(catId);
+            window.setTimeout(() => {
+              document
+                .getElementById('catalogue')
+                ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }, 80);
+          }}
+        />
+      )}
 
       <ProductDetailModal
         product={selectedProduct}

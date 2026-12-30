@@ -129,7 +129,7 @@ export function CityPage({ city, products, onOpenProduct, onSelectCategory, cate
               onClick={() => onOpenProduct(product)}
               className="text-left bg-white rounded-md border border-[#E6DFD2] hover:border-[#888C8C] overflow-hidden group cursor-pointer"
             >
-              <div className="aspect-square bg-[#F6F3EC] overflow-hidden">
+              <div className="aspect-square keep-light bg-[#F6F3EC] overflow-hidden">
                 <img
                   src={product.image}
                   alt={product.name}

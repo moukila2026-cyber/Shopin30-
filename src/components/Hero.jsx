@@ -1,88 +1,14 @@
 import React from 'react';
 import {
-  ChevronLeft,
-  ChevronRight,
   QrCode,
   Truck,
   MessageCircle,
-  ArrowRight,
   Flame,
   ShieldCheck,
 } from 'lucide-react';
+import { Hero3D } from './Hero3D.jsx';
 import { formatFcfa } from '../../shared/catalog.js';
 import { buildWhatsappServiceUrl } from '../lib/api.js';
-
-const BANNERS = [
-  {
-    id: 'quincaillerie-btp',
-    image: '/images/banners/banner-quincaillerie-btp.jpg',
-    tag: 'NOUVEL ARRIVAGE QUINCAILLERIE, OUTILLAGE INGCO & SANITAIRES FRENCIA',
-    title: 'Coupe-Carreaux, Perceuses, Pompes de Forage INGCO & Packs WC FRENCIA',
-    subtitle:
-      'Équipez vos chantiers à Daloa : outillage INGCO/DINGQI dès 2 500 FCFA, pompes immergées de forage avec boîtier et sanitaires céramique FRENCIA. Paiement sécurisé & suivi QR.',
-    ctaLabel: 'Voir Quincaillerie, Outillage & Sanitaires',
-    targetCategory: 'quincaillerie-btp',
-    darkText: true,
-  },
-  {
-    id: 'jouets-enfants',
-    image: '/images/banners/banner-jouets-enfants.jpg',
-    tag: 'NOUVEAU RAYON JOUETS, JEUX & ENFANTS — DALOA & CÔTE D’IVOIRE',
-    title: 'Voiture F1 R/C Fumée, Motos à Construire, Caisses Enregistreuses & Loisirs Créatifs',
-    subtitle:
-      'Idées cadeaux dès 3 500 FCFA : Perles Heishi SentoSphère, UNO Spin, Dinettes Inox & Métal, Pistolets à eau électriques et Coloriage 38-en-1 Stitch. Paiement sécurisé & suivi QR.',
-    ctaLabel: 'Découvrir les jouets & véhicules enfants',
-    targetCategory: 'jouets-enfants',
-    darkText: true,
-  },
-  {
-    id: 'motos-tricycles',
-    image: '/images/banners/banner-motos.jpg',
-    tag: 'NOUVEAU RAYON MOTOS & TRICYCLES — DALOA & CÔTE D’IVOIRE',
-    title: 'Apsonic, Haojue, Sania, TVS Rock Z, KTM, Royal Cross & Tricycles Cargo',
-    subtitle:
-      'Motos urbaines dès 400 000 FCFA, routières 125–200 cm³, Cross tout-terrain et Tricycles Cargo Apsonic. Paiement mobile sécurisé & suivi par code QR.',
-    ctaLabel: 'Voir les 16 Motos & Tricycles',
-    targetCategory: 'motos-tricycles',
-    darkText: true,
-  },
-  {
-    id: 'froid-lavage',
-    image: '/images/banners/banner-maison.jpg',
-    tag: 'OFFICIEL SMART TECHNOLOGY — DALOA & CÔTE D’IVOIRE',
-    title: 'Réfrigérateurs ProSmart Inverter, Lave-Linge BLDC & Gazinières Inox',
-    subtitle:
-      'Équipez votre maison avec la gamme SMART TECHNOLOGY aux meilleurs prix du marché ivoirien. Paiement en ligne instantané & Suivi Code QR.',
-    ctaLabel: 'Voir les Frigos & Vitrines SMART',
-    targetCategory: 'froid',
-    darkText: true,
-  },
-  {
-    id: 'cuisine-smart',
-    image: '/images/banners/banner-hightech.jpg',
-    tag: 'CUISINE, MACHINES À FOUTOU & PROTECTION CIE',
-    title: 'Micro-ondes 25L, Broyeurs à Foutou 1000W & Régulateurs AVR 2026',
-    subtitle:
-      'Des appareils robustes en stock immédiat à Daloa. Livraison Commune 1 000 F · Périphérie 1 500 F · Expédition Issia & Vavoua dès 2 000 F.',
-    ctaLabel: 'Voir Petit Électroménager SMART',
-    targetCategory: 'maison',
-    darkText: false,
-  },
-  {
-    id: 'mode-cadeaux',
-    image: '/images/banners/banner-mode-cadeaux.jpg',
-    tag: 'MODE & ACCESSOIRES — SÉLECTION DES FÊTES',
-    title: 'Mode & accessoires : des idées pour les fêtes',
-    subtitle:
-      'Découvrez la sélection mode Pèrôkadô pour les fêtes de fin d’année. Paiement sécurisé et suivi par code QR.',
-    ctaLabel: 'Découvrir Mode & Accessoires',
-    targetCategory: 'mode',
-    darkText: true,
-  },
-].sort((a, b) => {
-  const rank = { 'jouets-enfants': 0, 'mode-cadeaux': 1 };
-  return (rank[a.id] ?? 2) - (rank[b.id] ?? 2);
-});
 
 export function Hero({
   products = [],
@@ -91,18 +17,8 @@ export function Hero({
   onSelectProduct,
   onOpenPromos,
   onOpenTrack,
+  onOpenRayonTour,
 }) {
-  const [slideIndex, setSlideIndex] = React.useState(0);
-
-  React.useEffect(() => {
-    const timer = setInterval(() => {
-      setSlideIndex((prev) => (prev + 1) % BANNERS.length);
-    }, 6500);
-    return () => clearInterval(timer);
-  }, []);
-
-  const currentSlide = BANNERS[slideIndex];
-
   // Sélection de vignettes produits par rayon pour les 4 cartes style Amazon
   const pickByCategory = (catId, count = 4) =>
     products.filter((p) => p.category === catId).slice(0, count);
@@ -127,104 +43,21 @@ export function Hero({
 
   return (
     <section className="max-w-[1500px] w-full mx-auto">
-      {/* 1. CARROUSEL BANNIÈRE PLEINE LARGEUR AVEC FONDU DÉGRADÉ BAS (Style Amazon) */}
-      <div className="relative overflow-hidden">
-        <div className="relative h-[260px] sm:h-[390px] lg:h-[460px] w-full">
-          <img
-            key={currentSlide.id}
-            src={currentSlide.image}
-            alt={currentSlide.title}
-            className="w-full h-full object-cover object-center transition-opacity duration-500"
-          />
-
-          {/* Voile latéral gauche pour lisibilité parfaite du texte + fondu vers #F6F3EC en bas */}
-          <div
-            className={`absolute inset-0 ${
-              currentSlide.darkText
-                ? 'bg-gradient-to-r from-white/95 via-white/75 to-transparent'
-                : 'bg-gradient-to-r from-[#252820]/95 via-[#252820]/70 to-transparent'
-            }`}
-          />
-          <div className="absolute inset-x-0 bottom-0 h-28 sm:h-40 bg-gradient-to-t from-[#F6F3EC] via-[#F6F3EC]/75 to-transparent pointer-events-none" />
-
-          {/* Contenu éditorial de la bannière */}
-          <div className="absolute inset-0 flex items-start sm:items-center pb-16 sm:pb-28 px-4 sm:px-14 lg:px-20">
-            <div className="max-w-xl space-y-2 sm:space-y-3.5 pt-5 sm:pt-0">
-              <span
-                className={`inline-block text-[11px] font-extrabold tracking-wider px-2.5 py-1 rounded-xs ${
-                  currentSlide.darkText
-                    ? 'bg-[#CC0C39] text-white'
-                    : 'bg-[#C6743B] text-[#252820]'
-                }`}
-              >
-                {currentSlide.tag}
-              </span>
-              <h1
-                className={`text-xl sm:text-3xl lg:text-4xl font-extrabold leading-tight ${
-                  currentSlide.darkText ? 'text-[#0F1111]' : 'text-white'
-                }`}
-              >
-                {currentSlide.title}
-              </h1>
-              <p
-                className={`text-xs sm:text-sm leading-relaxed hidden sm:block ${
-                  currentSlide.darkText ? 'text-[#333333]' : 'text-[#E6E6E6]'
-                }`}
-              >
-                {currentSlide.subtitle}
-              </p>
-              <div className="pt-1 flex flex-wrap items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    onSelectCategory?.(currentSlide.targetCategory);
-                    scrollToCatalog();
-                  }}
-                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#E8BD69] hover:bg-[#D7A74F] border border-[#D5A34A] text-[#0F1111] text-xs sm:text-sm font-bold shadow-xs transition cursor-pointer"
-                >
-                  <span>{currentSlide.ctaLabel}</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={onOpenTrack}
-                  className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full text-xs sm:text-sm font-semibold border transition cursor-pointer ${
-                    currentSlide.darkText
-                      ? 'bg-white/90 hover:bg-white border-[#E6DFD2] text-[#0F1111]'
-                      : 'bg-[#41463A]/90 hover:bg-[#41463A] border-white/30 text-white'
-                  }`}
-                >
-                  <QrCode className="w-4 h-4 text-[#C6743B]" />
-                  <span>Suivi Colis QR</span>
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Flèches Gauche / Droite style Amazon */}
-          <button
-            type="button"
-            onClick={() => setSlideIndex((prev) => (prev - 1 + BANNERS.length) % BANNERS.length)}
-            className="hidden sm:flex absolute left-2 top-1/3 -translate-y-1/2 w-11 h-20 rounded items-center justify-center bg-white/30 hover:bg-white/70 border border-white/50 text-[#0F1111] shadow transition cursor-pointer"
-            aria-label="Bannière précédente"
-          >
-            <ChevronLeft className="w-7 h-7" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setSlideIndex((prev) => (prev + 1) % BANNERS.length)}
-            className="hidden sm:flex absolute right-2 top-1/3 -translate-y-1/2 w-11 h-20 rounded items-center justify-center bg-white/30 hover:bg-white/70 border border-white/50 text-[#0F1111] shadow transition cursor-pointer"
-            aria-label="Bannière suivante"
-          >
-            <ChevronRight className="w-7 h-7" />
-          </button>
-        </div>
+      {/* 1. VITRINE 3D WEBGL : carrousel des vrais produits, pivotable au doigt */}
+      <div className="relative">
+        <Hero3D
+          products={products}
+          onSelectProduct={onSelectProduct}
+          onOpenPromos={onOpenPromos}
+          onOpenTrack={onOpenTrack}
+          onOpenRayonTour={onOpenRayonTour}
+        />
 
         {/* 2. RANGÉE DE 4 CARTES CATÉGORIES CHEVAUCHANT LA BANNIÈRE (-mt-16 / -mt-28) COMME SUR AMAZON */}
-        <div className="relative z-10 -mt-12 sm:-mt-24 px-2 sm:px-6 grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-4">
+        <div className="hero-cats-3d relative z-20 -mt-12 sm:-mt-16 px-2 sm:px-6 grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-4">
           {/* Les deux premiers accès mettent en avant les rayons des fêtes. */}
           {[{ id: 'jouets-enfants', label: 'Jouets & véhicules enfants', items: allJouets }, { id: 'mode', label: 'Mode & accessoires', items: allMode }].filter((group) => group.items.length > 0).map((group) => (
-            <section key={group.id} className="bg-white p-2.5 sm:p-5 border border-[#f3d8ca] shadow-xs flex flex-col justify-between rounded-md">
+            <section key={group.id} className="hero-cat-card bg-white p-2.5 sm:p-5 border border-[#f3d8ca] shadow-xs flex flex-col justify-between rounded-xl">
               <div>
                 <span className="text-[10px] font-extrabold text-[#a20d32] uppercase tracking-wide">Sélection des fêtes</span>
                 <h2 className="text-sm sm:text-lg font-bold text-[#0F1111] mb-3">{group.label}</h2>
@@ -244,7 +77,7 @@ export function Hero({
           ))}
 
           {/* CARTE 1 : Motos & Tricycles Cargo */}
-          <div className="bg-white p-2.5 sm:p-5 border border-[#E6DFD2]/80 shadow-xs flex flex-col justify-between">
+          <div className="hero-cat-card bg-white p-2.5 sm:p-5 border border-[#E6DFD2]/80 shadow-xs flex flex-col justify-between rounded-xl">
             <div>
               <div className="flex items-center justify-between gap-2 mb-3">
                 <h2 className="text-xs sm:text-lg font-bold text-[#0F1111] leading-tight">Motos &amp; Tricycles Cargo</h2>
@@ -260,7 +93,7 @@ export function Hero({
                     onClick={() => onSelectProduct?.(item)}
                     className="text-left group cursor-pointer"
                   >
-                    <div className="aspect-square bg-[#F6F3EC] rounded-xs p-2 flex items-center justify-center overflow-hidden">
+                    <div className="aspect-square keep-light bg-[#F6F3EC] rounded-xs p-2 flex items-center justify-center overflow-hidden">
                       <img
                         src={item.imageUrl}
                         alt={item.name}
@@ -287,7 +120,7 @@ export function Hero({
           </div>
 
           {/* CARTE 2 : Réfrigérateurs & Vitrines SMART TECHNOLOGY */}
-          <div className="bg-white p-2.5 sm:p-5 border border-[#E6DFD2]/80 shadow-xs flex flex-col justify-between">
+          <div className="hero-cat-card bg-white p-2.5 sm:p-5 border border-[#E6DFD2]/80 shadow-xs flex flex-col justify-between rounded-xl">
             <div>
               <h2 className="text-lg font-bold text-[#0F1111] mb-3">Réfrigérateurs & Vitrines SMART</h2>
               <div className="grid grid-cols-2 gap-1.5 sm:gap-3">
@@ -298,7 +131,7 @@ export function Hero({
                     onClick={() => onSelectProduct?.(item)}
                     className="text-left group cursor-pointer"
                   >
-                    <div className="aspect-square bg-[#F6F3EC] rounded-xs p-2 flex items-center justify-center overflow-hidden">
+                    <div className="aspect-square keep-light bg-[#F6F3EC] rounded-xs p-2 flex items-center justify-center overflow-hidden">
                       <img
                         src={item.imageUrl}
                         alt={item.name}
@@ -325,7 +158,7 @@ export function Hero({
           </div>
 
           {/* CARTE 3 : Lave-linge & Gazinières SMART TECHNOLOGY */}
-          <div className="bg-white p-2.5 sm:p-5 border border-[#E6DFD2]/80 shadow-xs flex flex-col justify-between">
+          <div className="hero-cat-card bg-white p-2.5 sm:p-5 border border-[#E6DFD2]/80 shadow-xs flex flex-col justify-between rounded-xl">
             <div>
               <h2 className="text-lg font-bold text-[#0F1111] mb-3">Lave-Linge & Gazinières Inox</h2>
               <div className="grid grid-cols-2 gap-1.5 sm:gap-3">
@@ -336,7 +169,7 @@ export function Hero({
                     onClick={() => onSelectProduct?.(item)}
                     className="text-left group cursor-pointer"
                   >
-                    <div className="aspect-square bg-[#F6F3EC] rounded-xs p-2 flex items-center justify-center overflow-hidden">
+                    <div className="aspect-square keep-light bg-[#F6F3EC] rounded-xs p-2 flex items-center justify-center overflow-hidden">
                       <img
                         src={item.imageUrl}
                         alt={item.name}
@@ -364,7 +197,7 @@ export function Hero({
 
           {/* CARTE 4 : Carte Service Pèrôkadô (Paiement mobile + Tarifs Livraison + Suivi QR) */}
           <div className="flex flex-col gap-4">
-            <div className="bg-white p-5 border border-[#E6DFD2]/80 shadow-xs">
+            <div className="hero-cat-card bg-white p-5 border border-[#E6DFD2]/80 shadow-xs rounded-xl">
               <div className="flex items-center justify-between gap-2 mb-2">
                 <h2 className="text-base font-bold text-[#0F1111]">
                   Paiement sécurisé & suivi de colis
@@ -387,7 +220,7 @@ export function Hero({
               </button>
             </div>
 
-            <div className="bg-white p-5 border border-[#E6DFD2]/80 shadow-xs flex-1 flex flex-col justify-between">
+            <div className="hero-cat-card bg-white p-5 border border-[#E6DFD2]/80 shadow-xs flex-1 flex flex-col justify-between rounded-xl">
               <div>
                 <h3 className="text-sm font-bold text-[#0F1111] flex items-center gap-1.5 mb-2">
                   <Truck className="w-4 h-4 text-[#A94E35]" />

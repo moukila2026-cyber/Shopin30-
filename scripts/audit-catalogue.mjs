@@ -64,6 +64,7 @@ const FAMILY_RULES = [
   { test: /montre|chronographe|bracelet-montre/i, allowed: ['mode', 'high-tech', 'beaute-cadeaux'], label: 'montres' },
   { test: /chaussure|sneakers|basket|boot|botte|mocassin|loafer|sandale/i, allowed: ['chaussures', 'mode', 'quincaillerie-btp'], label: 'chaussures' },
   { test: /tunique/i, allowed: ['tuniques'], label: 'tuniques' },
+  { test: /tee-shirt/i, allowed: ['mode'], label: 'tee-shirts' },
   { test: /sac à main|sac bandoulière|cabas|valise|pochette|sac de voyage/i, allowed: ['mode'], label: 'sacs' },
   { test: /parfum|eau de toilette|coffret beauté/i, allowed: ['beaute-cadeaux', 'mode'], label: 'parfums' },
   { test: /réfrigérateur|réfrigé|congélateur|vitrine réfrigérée|fontaine/i, allowed: ['froid', 'maison'], label: 'froid' },
