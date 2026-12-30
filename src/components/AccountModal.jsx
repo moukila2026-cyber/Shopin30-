@@ -19,6 +19,7 @@ import {
   formatPhoneDisplay,
 } from '../../shared/catalog.js';
 import { apiFetch } from '../lib/api.js';
+import PasswordInput from './PasswordInput.jsx';
 
 // Périmètre commercial actuel de Pèrokadô : la commune de rattachement reste
 // Daloa ; les quartiers proposés sont ceux réellement desservis (cœur de ville
@@ -296,9 +297,9 @@ export function AccountModal({ open, onClose, customer, onAuthChange, whatsappNu
                       <label className={labelClass} htmlFor="pkd-delete-password">
                         Votre mot de passe *
                       </label>
-                      <input
+                      <PasswordInput
                         id="pkd-delete-password"
-                        type="password"
+                        
                         required
                         autoComplete="current-password"
                         value={deletePassword}
@@ -405,9 +406,9 @@ export function AccountModal({ open, onClose, customer, onAuthChange, whatsappNu
                     <label className={labelClass} htmlFor="pkd-login-password">
                       Mot de passe *
                     </label>
-                    <input
+                    <PasswordInput
                       id="pkd-login-password"
-                      type="password"
+                      
                       required
                       autoComplete="current-password"
                       maxLength={128}
@@ -531,9 +532,9 @@ export function AccountModal({ open, onClose, customer, onAuthChange, whatsappNu
                       <label className={labelClass} htmlFor="pkd-reg-password">
                         Mot de passe *
                       </label>
-                      <input
+                      <PasswordInput
                         id="pkd-reg-password"
-                        type="password"
+                        
                         required
                         autoComplete="new-password"
                         maxLength={128}
@@ -547,9 +548,9 @@ export function AccountModal({ open, onClose, customer, onAuthChange, whatsappNu
                       <label className={labelClass} htmlFor="pkd-reg-password-confirm">
                         Confirmation *
                       </label>
-                      <input
+                      <PasswordInput
                         id="pkd-reg-password-confirm"
-                        type="password"
+                        
                         required
                         autoComplete="new-password"
                         maxLength={128}

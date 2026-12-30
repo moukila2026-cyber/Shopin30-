@@ -36,6 +36,7 @@ import {
   buildOrderTrackingUrl,
   setStoredAdminToken,
 } from '../lib/api.js';
+import PasswordInput from '../components/PasswordInput.jsx';
 import { StatsDashboard, OrdersInsights, ProductsInsights, VisitorsInsights } from './AdminCharts.jsx';
 
 /** Durée d'une connexion : de l'arrivée à la dernière activité ou déconnexion. */
@@ -83,7 +84,7 @@ export default function AdminApp() {
   const [loginError, setLoginError] = React.useState('');
   const [loginBusy, setLoginBusy] = React.useState(false);
 
-  const [tab, setTab] = React.useState('orders'); // 'orders' | 'products' | 'promos' | 'agents' | 'reviews' | 'carts' | 'marketplace' | 'stats' | 'settings'
+  const [tab, setTab] = React.useState('stats'); // Ouverture sur les Statistiques, puis Commandes, Catalogue, Avis, Paniers, Marketplace, Visiteurs, Connexions, Promos, Équipe, Paramètres
   const [overview, setOverview] = React.useState(null);
   const [loadingData, setLoadingData] = React.useState(false);
   const [toast, setToast] = React.useState('');
@@ -782,8 +783,8 @@ export default function AdminApp() {
                 <label className="block text-xs font-bold text-[#0F1111] mb-1.5">
                   Mot de passe Administrateur ou Code Agent (PKD-…)
                 </label>
-                <input
-                  type="password"
+                <PasswordInput
+                  
                   required
                   autoFocus
                   value={credential}
@@ -878,33 +879,33 @@ export default function AdminApp() {
   });
 
   return (
-    <div className="min-h-screen bg-[#EAEDED] text-[#0F1111]">
+    <div className="min-h-screen overflow-x-hidden bg-[#EAEDED] text-[#0F1111]">
       {/* Barre supérieure Seller Central distincte (#131921) */}
       <header className="sticky top-0 z-30 bg-[#131921] text-white border-b border-[#37475A]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+        <div className="mx-auto flex h-16 w-full max-w-7xl min-w-0 items-center justify-between gap-2 px-3 sm:gap-3 sm:px-6 lg:px-8">
+          <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
             <img
               src="/images/icon-512.png"
               alt="Pèrôkadô"
               className="w-10 h-10 rounded-lg object-contain shrink-0"
             />
-            <div>
+            <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <span className="text-sm sm:text-base font-extrabold tracking-tight">
+                <span className="shrink-0 text-sm sm:text-base font-extrabold tracking-tight">
                   pèrôkadô
                 </span>
-                <span className="px-2 py-0.5 rounded bg-[#FF9900] text-[#131921] text-[10px] font-extrabold uppercase">
+                <span className="hidden shrink-0 rounded bg-[#FF9900] px-2 py-0.5 text-[10px] font-extrabold uppercase text-[#131921] min-[420px]:inline-block">
                   Seller Central
                 </span>
               </div>
-              <span className="text-[11px] text-[#CCCCCC]">
+              <span className="block truncate text-[11px] text-[#CCCCCC]">
                 {authState.user?.name} ({isAdmin ? 'Administrateur' : 'Agent commandes'}) · Base :{' '}
                 {authState.storage?.durable ? 'Neon PostgreSQL (En ligne)' : 'Locale (Démo)'}
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={loadOverview}
@@ -917,7 +918,7 @@ export default function AdminApp() {
               href={storefrontUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="hidden sm:inline-flex items-center gap-1 px-3 py-1.5 rounded bg-[#232F3E] hover:bg-[#37475A] border border-white/15 text-xs font-semibold"
+              className="hidden md:inline-flex items-center gap-1 px-3 py-1.5 rounded bg-[#232F3E] hover:bg-[#37475A] border border-white/15 text-xs font-semibold"
             >
               Ouvrir la boutique ↗
             </a>
@@ -926,8 +927,8 @@ export default function AdminApp() {
               onClick={handleLogout}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#CC0C39] hover:bg-[#A80A2E] text-xs font-bold cursor-pointer"
             >
-              <LogOut className="w-3.5 h-3.5" />
-              <span>Déconnexion</span>
+              <LogOut className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden sm:inline">Déconnexion</span>
             </button>
           </div>
         </div>
@@ -948,42 +949,44 @@ export default function AdminApp() {
         </div>
       )}
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+      <main className="mx-auto w-full max-w-7xl min-w-0 px-3 py-4 space-y-4 sm:px-6 sm:py-6 sm:space-y-6 lg:px-8">
         {/* Cartes KPI rapides */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          <div className="bg-white p-4 rounded-2xl border border-[#E5DEC9]">
-            <p className="text-xs text-stone-500 font-semibold">À confirmer (Nouvelles)</p>
-            <p className="text-2xl font-extrabold text-[#D95D24] mt-1">
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
+          <div className="min-w-0 rounded-2xl border border-[#E5DEC9] bg-white p-3 sm:p-4">
+            <p className="text-[11px] font-semibold leading-snug text-stone-500 sm:text-xs">À confirmer (Nouvelles)</p>
+            <p className="mt-1 break-words text-xl font-extrabold leading-tight text-[#D95D24] sm:text-2xl">
               {stats.pendingOrders ?? 0}
             </p>
           </div>
-          <div className="bg-white p-4 rounded-2xl border border-[#E5DEC9]">
-            <p className="text-xs text-stone-500 font-semibold">En cours / Livraison</p>
-            <p className="text-2xl font-extrabold text-[#0F443E] mt-1">
+          <div className="min-w-0 rounded-2xl border border-[#E5DEC9] bg-white p-3 sm:p-4">
+            <p className="text-[11px] font-semibold leading-snug text-stone-500 sm:text-xs">En cours / Livraison</p>
+            <p className="mt-1 break-words text-xl font-extrabold leading-tight text-[#0F443E] sm:text-2xl">
               {stats.activeOrders ?? 0}
             </p>
           </div>
-          <div className="bg-white p-4 rounded-2xl border border-[#E5DEC9]">
-            <p className="text-xs text-stone-500 font-semibold">Ventes du jour (Daloa & alentours)</p>
-            <p className="text-xl sm:text-2xl font-extrabold text-[#0F443E] mt-1">
+          <div className="min-w-0 rounded-2xl border border-[#E5DEC9] bg-white p-3 sm:p-4">
+            <p className="text-[11px] font-semibold leading-snug text-stone-500 sm:text-xs">Ventes du jour (Daloa & alentours)</p>
+            <p className="mt-1 break-words text-lg font-extrabold leading-tight text-[#0F443E] sm:text-2xl">
               {formatFcfa(stats.todayRevenue ?? 0)}
             </p>
           </div>
-          <div className="bg-white p-4 rounded-2xl border border-[#E5DEC9]">
-            <p className="text-xs text-stone-500 font-semibold">Chiffre d’affaires global</p>
-            <p className="text-xl sm:text-2xl font-extrabold text-emerald-700 mt-1">
+          <div className="min-w-0 rounded-2xl border border-[#E5DEC9] bg-white p-3 sm:p-4">
+            <p className="text-[11px] font-semibold leading-snug text-stone-500 sm:text-xs">Chiffre d’affaires global</p>
+            <p className="mt-1 break-words text-lg font-extrabold leading-tight text-emerald-700 sm:text-2xl">
               {formatFcfa(stats.grossRevenue ?? 0)}
             </p>
           </div>
         </div>
 
-        {/* Navigation par onglets */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+        {/* Navigation par onglets : Statistiques d'abord (page d'ouverture), puis Commandes, Catalogue… */}
+        <nav
+          aria-label="Sections de l'espace administrateur"
+          className="-mx-3 flex gap-2 overflow-x-auto px-3 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:px-0 lg:flex-wrap lg:overflow-visible"
+        >
           {[
+            { id: 'stats', label: 'Statistiques', icon: BarChart3, show: true },
             { id: 'orders', label: `Commandes (${orders.length})`, icon: Package, show: true },
             { id: 'products', label: `Catalogue (${products.length})`, icon: ShoppingBag, show: true },
-            { id: 'promos', label: `Codes Promo (${promos.length})`, icon: Tag, show: isAdmin },
-            { id: 'agents', label: `Équipe & Codes (${agents.length})`, icon: Users, show: isAdmin },
             {
               id: 'reviews',
               label: `Avis (${reviews.filter((r) => r.status === 'pending').length})`,
@@ -992,7 +995,7 @@ export default function AdminApp() {
             },
             {
               id: 'carts',
-              label: `Panier abandonné (${abandonments.filter((a) => a.status === 'open').length})`,
+              label: `Paniers (${abandonments.filter((a) => a.status === 'open').length})`,
               icon: ShoppingCart,
               show: true,
             },
@@ -1012,8 +1015,9 @@ export default function AdminApp() {
             },
             { id: 'visitors', label: 'Visiteurs', icon: Globe, show: isAdmin },
             { id: 'logins', label: 'Connexions', icon: LogIn, show: isAdmin },
-            { id: 'stats', label: 'Statistiques & Journal', icon: BarChart3, show: true },
-            { id: 'settings', label: 'Zones & Paramètres', icon: Settings, show: isAdmin },
+            { id: 'promos', label: `Promos (${promos.length})`, icon: Tag, show: isAdmin },
+            { id: 'agents', label: `Équipe (${agents.length})`, icon: Users, show: isAdmin },
+            { id: 'settings', label: 'Paramètres', icon: Settings, show: isAdmin },
           ]
             .filter((t) => t.show)
             .map((t) => {
@@ -1024,18 +1028,19 @@ export default function AdminApp() {
                   key={t.id}
                   type="button"
                   onClick={() => setTab(t.id)}
-                  className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-xs sm:text-sm font-bold whitespace-nowrap transition cursor-pointer ${
+                  aria-current={active ? 'page' : undefined}
+                  className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-3.5 py-2.5 text-xs font-bold transition cursor-pointer sm:px-4 sm:text-sm lg:shrink ${
                     active
                       ? 'bg-[#0F443E] text-white shadow-xs'
                       : 'bg-white text-stone-700 border border-[#E5DEC9] hover:bg-[#FAF7F0]'
                   }`}
                 >
-                  <Icon className="w-4 h-4" />
+                  <Icon className="h-4 w-4 shrink-0" />
                   <span>{t.label}</span>
                 </button>
               );
             })}
-        </div>
+        </nav>
 
         {/* ONGLET 1 : COMMANDES */}
         {tab === 'orders' && (
@@ -2150,14 +2155,14 @@ export default function AdminApp() {
         {/* ONGLET : VISITEURS — journal des visites (IP + téléphone) */}
         {tab === 'visitors' && (
           <section className="space-y-4">
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
               {[
                 { label: 'Visites (24 h)', value: visitors?.stats?.today ?? '—' },
                 { label: 'IP uniques (24 h)', value: visitors?.stats?.uniqueIpsToday ?? '—' },
                 { label: 'Clients connectés (24 h)', value: visitors?.stats?.connectedToday ?? '—' },
                 { label: 'Total journalisé', value: visitors?.stats?.total ?? '—' },
               ].map((card) => (
-                <div key={card.label} className="bg-white rounded-2xl border border-[#E5DEC9] p-4">
+                <div key={card.label} className="min-w-0 rounded-2xl border border-[#E5DEC9] bg-white p-3 break-words sm:p-4">
                   <p className="text-[11px] font-bold text-stone-500 uppercase tracking-wide">
                     {card.label}
                   </p>
@@ -2265,7 +2270,7 @@ export default function AdminApp() {
         {/* ONGLET : CONNEXIONS — téléphone, heure, durée et produits vus */}
         {tab === 'logins' && (
           <section className="space-y-4">
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
               {[
                 { label: 'Connexions (24 h)', value: logins?.stats?.today ?? '—' },
                 { label: 'En ligne (< 10 min)', value: logins?.stats?.online ?? '—' },
@@ -2275,7 +2280,7 @@ export default function AdminApp() {
                 },
                 { label: 'Total connexions', value: logins?.stats?.total ?? '—' },
               ].map((card) => (
-                <div key={card.label} className="bg-white rounded-2xl border border-[#E5DEC9] p-4">
+                <div key={card.label} className="min-w-0 rounded-2xl border border-[#E5DEC9] bg-white p-3 break-words sm:p-4">
                   <p className="text-[11px] font-bold text-stone-500 uppercase tracking-wide">
                     {card.label}
                   </p>
@@ -2408,7 +2413,7 @@ export default function AdminApp() {
         )}
 
         {tab === 'stats' && (
-          <section className="grid lg:grid-cols-2 gap-6">
+          <section className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2">
             <StatsDashboard orders={orders} products={products} stats={stats} />
             {isAdmin && security && (
               <div className="lg:col-span-2 bg-white p-5 rounded-3xl border border-[#E5DEC9] space-y-3">
@@ -2539,7 +2544,7 @@ export default function AdminApp() {
         {tab === 'settings' && isAdmin && settingsForm && (
           <form
             onSubmit={handleSaveSettings}
-            className="bg-white p-6 rounded-3xl border border-[#E5DEC9] space-y-5 max-w-3xl"
+            className="w-full min-w-0 max-w-3xl space-y-5 rounded-3xl border border-[#E5DEC9] bg-white p-4 sm:p-6"
           >
             <h2 className="text-lg font-bold text-[#0F443E]">
               Paramètres de la boutique & Livraison Daloa

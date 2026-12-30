@@ -99,3 +99,25 @@ test('intégration : l’admin affiche les diagrammes dans les sections appropri
   assert.ok(charts.includes('Top produits vendus'));
   assert.ok(charts.includes('Visites par heure'));
 });
+
+test('ordre des sections : Statistiques à l’ouverture, puis Commandes', () => {
+  const app = readFileSync(new URL('../src/admin/AdminApp.jsx', import.meta.url), 'utf8');
+  assert.ok(app.includes("useState('stats')"), 'l’onglet par défaut doit être stats');
+  const iStats = app.indexOf("id: 'stats'");
+  const iOrders = app.indexOf("id: 'orders'");
+  const iProducts = app.indexOf("id: 'products'");
+  assert.ok(iStats > -1 && iOrders > iStats && iProducts > iOrders, 'ordre de navigation : stats → orders → products');
+});
+
+test('responsive mobile : navigation défilante, aucun débordement horizontal', () => {
+  const app = readFileSync(new URL('../src/admin/AdminApp.jsx', import.meta.url), 'utf8');
+  const charts = readFileSync(new URL('../src/admin/AdminCharts.jsx', import.meta.url), 'utf8');
+  assert.ok(app.includes('overflow-x-hidden'), 'garde anti-débordement sur la page admin');
+  assert.ok(app.includes('overflow-x-auto') && app.includes('shrink-0'), 'onglets défilants sans écrasement');
+  assert.ok(app.includes('[&::-webkit-scrollbar]:hidden'), 'barre de défilement des onglets masquée');
+  for (const bad of ['w-[38%]', 'sm:w-44', 'w-24 sm:w-28']) {
+    assert.ok(!charts.includes(bad), `largeur fixe interdite dans les diagrammes : ${bad}`);
+  }
+  assert.ok(charts.includes('grid-cols-1'), 'diagrammes en 1 colonne sur mobile');
+  assert.ok(charts.includes('min-w-0'), 'contenus tronquables sans débordement');
+});

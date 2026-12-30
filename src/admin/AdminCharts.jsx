@@ -19,7 +19,7 @@ const withColors = (rows) => rows.map((r, i) => ({ color: PALETTE[i % PALETTE.le
 
 function ChartCard({ title, subtitle, icon: Icon, children, className = '' }) {
   return (
-    <div className={`bg-white p-5 rounded-3xl border border-[#E5DEC9] shadow-2xs ${className}`}>
+    <div className={`w-full min-w-0 overflow-hidden rounded-3xl border border-[#E5DEC9] bg-white p-4 shadow-2xs sm:p-5 ${className}`}>
       <div className="flex items-start gap-2.5">
         {Icon && (
           <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#0F443E]/10 text-[#0F443E]">
@@ -31,7 +31,7 @@ function ChartCard({ title, subtitle, icon: Icon, children, className = '' }) {
           {subtitle && <p className="text-[11px] sm:text-xs text-stone-500 mt-0.5">{subtitle}</p>}
         </div>
       </div>
-      <div className="mt-4">{children}</div>
+      <div className="mt-4 w-full min-w-0">{children}</div>
     </div>
   );
 }
@@ -48,8 +48,9 @@ function EmptyChart({ text = 'Aucune donnée pour le moment — ce diagramme se 
 export function ColumnChart({ data = [], valueKey = 'revenue', formatValue = (v) => v, color = '#D95D24', ariaLabel }) {
   const max = Math.max(0, ...data.map((d) => Number(d[valueKey] || 0)));
   if (!data.length || max === 0) return <EmptyChart />;
+  const step = Math.max(1, Math.ceil(data.length / 8));
   return (
-    <div role="img" aria-label={ariaLabel || 'Diagramme en colonnes'}>
+    <div className="w-full min-w-0" role="img" aria-label={ariaLabel || 'Diagramme en colonnes'}>
       <div className="flex h-40 sm:h-44 items-end gap-1 sm:gap-1.5 border-b border-[#EAE2CE] pb-0">
         {data.map((d) => {
           const v = Number(d[valueKey] || 0);
@@ -71,7 +72,7 @@ export function ColumnChart({ data = [], valueKey = 'revenue', formatValue = (v)
       <div className="mt-1.5 flex gap-1 sm:gap-1.5">
         {data.map((d, i) => (
           <div key={`lbl-${d.key || d.label}`} className="flex-1 min-w-0 text-center text-[9px] sm:text-[10px] font-semibold text-stone-500 truncate">
-            {data.length <= 8 || i % 2 === 0 ? d.label : ''}
+            {i % step === 0 ? d.label : ''}
           </div>
         ))}
       </div>
@@ -91,8 +92,8 @@ export function DonutChart({ data = [], centerLabel = 'total', formatValue = (v)
   const C = 2 * Math.PI * R;
   let offset = 0;
   return (
-    <div className="flex flex-col sm:flex-row items-center gap-4" role="img" aria-label="Diagramme circulaire">
-      <div className="relative h-36 w-36 shrink-0">
+    <div className="flex min-w-0 flex-col items-center gap-4 sm:flex-row" role="img" aria-label="Diagramme circulaire">
+      <div className="relative h-32 w-32 shrink-0 sm:h-36 sm:w-36">
         <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90">
           <circle cx="50" cy="50" r={R} fill="none" stroke="#EFE9D8" strokeWidth="16" />
           {rows.map((d) => {
@@ -127,8 +128,8 @@ export function DonutChart({ data = [], centerLabel = 'total', formatValue = (v)
           <li key={d.label} className="flex items-center gap-2">
             <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: d.color || '#0F443E' }} />
             <span className="flex-1 min-w-0 truncate font-semibold text-stone-700">{d.label}</span>
-            <span className="font-extrabold text-[#0F443E]">{formatValue(d.value)}</span>
-            <span className="w-10 text-right text-stone-400">{Math.round((Number(d.value) / total) * 100)} %</span>
+            <span className="shrink-0 font-extrabold tabular-nums text-[#0F443E]">{formatValue(d.value)}</span>
+            <span className="w-10 shrink-0 text-right tabular-nums text-stone-400">{Math.round((Number(d.value) / total) * 100)} %</span>
           </li>
         ))}
       </ul>
@@ -142,25 +143,29 @@ export function HBarChart({ data = [], formatValue = (v) => v, suffix = '' }) {
   const max = Math.max(0, ...rows.map((d) => Number(d.value ?? d.quantity ?? 0)));
   if (!rows.length || max === 0) return <EmptyChart />;
   return (
-    <ul className="space-y-2.5" role="img" aria-label="Diagramme en barres horizontales">
+    <ul className="w-full min-w-0 space-y-3" role="img" aria-label="Diagramme en barres horizontales">
       {rows.map((d, i) => {
         const v = Number(d.value ?? d.quantity ?? 0);
         return (
-          <li key={d.label || i} className="flex items-center gap-2.5 text-xs">
-            <span className="w-[38%] sm:w-44 shrink-0 truncate font-semibold text-stone-700" title={d.label}>
-              {d.label}
-              {d.count != null && <span className="block text-[10px] font-medium text-stone-400">{d.count} cmd</span>}
-            </span>
-            <span className="h-3.5 flex-1 overflow-hidden rounded-full bg-[#EFE9D8]">
+          <li key={d.label || i} className="min-w-0">
+            <div className="flex items-baseline justify-between gap-3 text-xs">
+              <span className="min-w-0 truncate font-semibold text-stone-700" title={d.label}>
+                {d.label}
+                {d.count != null && (
+                  <span className="block text-[10px] font-medium text-stone-400">{d.count} cmd</span>
+                )}
+              </span>
+              <span className="shrink-0 font-extrabold tabular-nums text-[#0F443E]">
+                {formatValue(v)}
+                {suffix}
+              </span>
+            </div>
+            <div className="mt-1.5 h-3 w-full min-w-0 overflow-hidden rounded-full bg-[#EFE9D8]">
               <span
                 className="block h-full rounded-full transition-all duration-700"
                 style={{ width: `${Math.max((v / max) * 100, 2)}%`, background: d.color || PALETTE[i % PALETTE.length] }}
               />
-            </span>
-            <span className="w-24 sm:w-28 shrink-0 text-right font-extrabold text-[#0F443E]">
-              {formatValue(v)}
-              {suffix}
-            </span>
+            </div>
           </li>
         );
       })}
@@ -189,7 +194,7 @@ export function StatsDashboard({ orders = [], products = [], stats = {} }) {
   const totalDailyRevenue = daily.reduce((s, d) => s + d.revenue, 0);
 
   return (
-    <div className="lg:col-span-2 grid lg:grid-cols-2 gap-6">
+    <div className="grid w-full min-w-0 grid-cols-1 gap-4 sm:gap-6 lg:col-span-2 lg:grid-cols-2">
       <ChartCard
         title="Chiffre d’affaires — 14 derniers jours"
         subtitle={`Total encaissé (hors annulées) : ${formatFcfa(totalDailyRevenue)} · ${sourceNote(orders)}`}
@@ -240,7 +245,7 @@ export function OrdersInsights({ orders = [] }) {
   const status = computeStatusBreakdown(orders);
   const byPayment = withColors(computePaymentBreakdown(orders));
   return (
-    <div className="grid md:grid-cols-3 gap-4">
+    <div className="grid w-full min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
       <ChartCard title="Commandes par statut" subtitle={`${orders.length} commande(s) chargée(s)`} icon={PieChart}>
         <DonutChart data={status} centerLabel="cmd" formatValue={(v) => `${v}`} />
       </ChartCard>
@@ -264,7 +269,7 @@ export function ProductsInsights({ products = [] }) {
     .slice(0, 6)
     .map((p) => ({ label: p.name, value: Number(p.stock || 0) }));
   return (
-    <div className="grid md:grid-cols-3 gap-4">
+    <div className="grid w-full min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
       <ChartCard title="Articles par rayon" subtitle={`${products.length} article(s) au catalogue`} icon={Layers}>
         <HBarChart data={byCategory.map((r) => ({ label: r.label, value: r.count }))} formatValue={(v) => `${v} art.`} />
       </ChartCard>
@@ -290,7 +295,7 @@ export function VisitorsInsights({ events = [] }) {
   const topPages = computeTopPages(events, 6);
   const peak = hours.reduce((a, b) => (b.value > a.value ? b : a), hours[0]);
   return (
-    <div className="grid lg:grid-cols-2 gap-4">
+    <div className="grid w-full min-w-0 grid-cols-1 gap-4 lg:grid-cols-2">
       <ChartCard
         title="Visites par heure"
         subtitle={events.length ? `Pic d’activité à ${peak.label} (${peak.value} visite(s)) · journal chargé` : 'Journal des visites chargé'}
