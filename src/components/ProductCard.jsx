@@ -15,7 +15,9 @@ import {
   RotateCcw,
   ZoomIn,
   ZoomOut,
+  Box,
   MoveHorizontal,
+  RotateCw,
 } from 'lucide-react';
 import {
   formatFcfa,
@@ -25,6 +27,7 @@ import {
 import { MIN_ORDER_QUANTITIES } from '../../shared/teeShirtsBoutons.js';
 import { buildWhatsappServiceUrl, apiFetch } from '../lib/api.js';
 import { ProductReviews } from './ProductReviews.jsx';
+import { Product3DViewer, supportsWebGL3d } from './Product3DViewer.jsx';
 
 // Notes issues uniquement des avis clients réellement publiés (table reviews).
 // Un produit sans avis n'affiche aucune note : c'est une exigence de sincérité
@@ -325,6 +328,14 @@ export function ProductCard({
 }
 
 
+// Sondage des cartes de profondeur 3D (public/images/depth/<id>.jpg) :
+// une image-sonde par produit, résultat mis en cache module. La vue 3D
+// réelle ne se monte que si la carte existe et que WebGL est disponible.
+const depthProbeCache = new Map();
+function depthFileFor(productId, index) {
+  return `/images/depth/${productId}${index > 0 ? `-v${index + 1}` : ''}.jpg`;
+}
+
 /**
  * Visionneuse 360° de la fiche produit.
  * - 3 vues ou plus : vraie rotation par glisser à travers les vues du produit
@@ -347,6 +358,14 @@ export function Product360Viewer({
   const isMulti = count >= 3;
   const step = isMulti ? 360 / count : 0;
 
+  // Liste dédupliquée [photo principale, ...galerie] : même ordre que la
+  // génération des cartes de profondeur — l'indice choisit depth/<id>[-vN].jpg.
+  const depthFrames = [];
+  for (const u of [product?.imageUrl, ...frames]) {
+    if (u && !depthFrames.includes(u)) depthFrames.push(u);
+  }
+  if (!depthFrames.length) depthFrames.push(...frames);
+
   const [angle, setAngle] = React.useState(0);
   const [tilt, setTilt] = React.useState(0);
   const [autoRotate, setAutoRotate] = React.useState(
@@ -358,10 +377,39 @@ export function Product360Viewer({
       )
   );
   const [zoomed, setZoomed] = React.useState(false);
+  const [pickedIndex, setPickedIndex] = React.useState(0);
+  const [modeOverride, setModeOverride] = React.useState(null); // '3d' | 'flat' | null
+  const [depthOK, setDepthOK] = React.useState(() =>
+    product?.id && depthProbeCache.has(product.id) ? depthProbeCache.get(product.id) : null
+  );
+  const [webglOK] = React.useState(() => supportsWebGL3d());
   const dragRef = React.useRef(null);
   const swayDirRef = React.useRef(1);
   const lastFocusRef = React.useRef(focusSignal);
   const lastReportedRef = React.useRef(null);
+
+  React.useEffect(() => {
+    const id = product?.id;
+    if (!id || !webglOK) return undefined;
+    if (depthProbeCache.has(id)) {
+      setDepthOK(depthProbeCache.get(id));
+      return undefined;
+    }
+    let alive = true;
+    const probe = new Image();
+    probe.onload = () => {
+      depthProbeCache.set(id, true);
+      if (alive) setDepthOK(true);
+    };
+    probe.onerror = () => {
+      depthProbeCache.set(id, false);
+      if (alive) setDepthOK(false);
+    };
+    probe.src = depthFileFor(id, 0);
+    return () => {
+      alive = false;
+    };
+  }, [product?.id, webglOK]);
 
   const normalizedAngle = ((angle % 360) + 360) % 360;
   const frameIndex = isMulti
@@ -369,13 +417,22 @@ export function Product360Viewer({
     : count === 2 && tilt > 26
       ? 1
       : 0;
-  const displaySrc = frames[frameIndex] || frames[0];
+  const can3d = Boolean(webglOK && depthOK);
+  const mode = can3d && modeOverride !== 'flat' ? '3d' : 'flat';
+  const pickedUrl = frames[pickedIndex] || frames[0];
+  const pickedDepthIndex = Math.max(0, depthFrames.indexOf(pickedUrl));
+  const depthUrl = product?.id ? depthFileFor(product.id, pickedDepthIndex) : null;
+  const displaySrc =
+    mode === '3d'
+      ? depthFrames[pickedDepthIndex] || pickedUrl
+      : frames[frameIndex] || frames[0];
 
   // Miniatures : la vue choisie devient la vue affichée (et met l'auto-rotation en pause).
   React.useEffect(() => {
     if (focusSignal === lastFocusRef.current) return;
     lastFocusRef.current = focusSignal;
     const idx = Math.max(0, frames.indexOf(activeImageUrl));
+    setPickedIndex(idx);
     if (isMulti) setAngle(idx * step);
     else setTilt(idx === 1 ? 45 : 0);
     setAutoRotate(false);
@@ -393,7 +450,7 @@ export function Product360Viewer({
 
   // Auto-rotation (mise en pause pendant un glisser ou en zoom).
   React.useEffect(() => {
-    if (!autoRotate || zoomed) return undefined;
+    if (!autoRotate || zoomed || mode === '3d') return undefined;
     const timer = setInterval(() => {
       if (dragRef.current) return;
       if (isMulti) {
@@ -408,9 +465,10 @@ export function Product360Viewer({
       }
     }, 33);
     return () => clearInterval(timer);
-  }, [autoRotate, zoomed, isMulti]);
+  }, [autoRotate, zoomed, isMulti, mode]);
 
   const onPointerDown = (event) => {
+    if (mode === '3d') return;
     dragRef.current = {
       id: event.pointerId,
       x: event.clientX,
@@ -422,6 +480,7 @@ export function Product360Viewer({
   };
 
   const onPointerMove = (event) => {
+    if (mode === '3d') return;
     const drag = dragRef.current;
     if (!drag || drag.id !== event.pointerId) return;
     const dx = event.clientX - drag.x;
@@ -436,6 +495,7 @@ export function Product360Viewer({
   };
 
   const onPointerUp = (event) => {
+    if (mode === '3d') return;
     const drag = dragRef.current;
     dragRef.current = null;
     if (drag && !drag.moved && drag.id === event.pointerId) {
@@ -444,6 +504,7 @@ export function Product360Viewer({
   };
 
   const onKeyDown = (event) => {
+    if (mode === '3d') return;
     const delta = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
     if (!delta) return;
     event.preventDefault();
@@ -472,13 +533,26 @@ export function Product360Viewer({
       style={{ cursor: zoomed ? 'zoom-out' : undefined }}
       role="img"
       tabIndex={0}
-      aria-label={`Visionneuse 360 degrés de ${product?.name || 'l’article'}. Glissez ou utilisez les flèches gauche et droite pour faire pivoter le produit.`}
+      aria-label={mode === '3d' ? `Vue 3D réelle de ${product?.name || 'l’article'} : glissez pour orbiter autour du produit.` : `Visionneuse 360 degrés de ${product?.name || 'l’article'}. Glissez ou utilisez les flèches gauche et droite pour faire pivoter le produit.`}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={() => { dragRef.current = null; }}
       onKeyDown={onKeyDown}
     >
+      {mode === '3d' ? (
+        <Product3DViewer
+          photoUrl={webpSrcSet(displaySrc, 800)}
+          depthUrl={depthUrl}
+          productName={product?.name}
+          showHint={!isMulti}
+          onError={() => {
+            if (product?.id) depthProbeCache.set(product.id, false);
+            setDepthOK(false);
+          }}
+        />
+      ) : (
+        <>
       <div className="p360-shadow" style={{ transform: `scaleX(${isMulti ? 1 : 1 - shadeOpacity * 0.3})` }} aria-hidden="true" />
       <div className="p360-frame absolute inset-0 p-1" style={{ transform }}>
         <img
@@ -512,6 +586,10 @@ export function Product360Viewer({
         />
       )}
       <div className="tilt-glare" aria-hidden="true" />
+        </>
+      )}
+      {mode === 'flat' && (
+        <>
       <span className="p360-badge">
         <RotateCcw className="w-3.5 h-3.5" />
         {isMulti ? `${Math.round(normalizedAngle)}° / 360°` : `3D ${Math.round(tilt)}°`}
@@ -544,13 +622,38 @@ export function Product360Viewer({
           {zoomed ? <ZoomOut className="w-4 h-4" /> : <ZoomIn className="w-4 h-4" />}
         </button>
       </div>
-      <span className="p360-hint">
-        <MoveHorizontal className="w-3.5 h-3.5" />
-        {isMulti ? `Glissez pour tourner à 360° · ${count} vues` : 'Glissez pour pivoter le produit en 3D'}
-      </span>
+      {!(can3d && isMulti) && (
+        <span className="p360-hint">
+          <MoveHorizontal className="w-3.5 h-3.5" />
+          {isMulti ? `Glissez pour tourner à 360° · ${count} vues` : 'Glissez pour pivoter le produit en 3D'}
+        </span>
+      )}
       {isMulti && (
         <div className="p360-progress" aria-hidden="true">
           <span style={{ width: `${(normalizedAngle / 360) * 100}%` }} />
+        </div>
+      )}
+
+        </>
+      )}
+      {can3d && isMulti && (
+        <div className="p360-modebar" role="group" aria-label="Mode d’affichage du produit">
+          <button
+            type="button"
+            aria-pressed={mode === '3d'}
+            onPointerDown={stop}
+            onClick={() => setModeOverride('3d')}
+          >
+            <Box className="w-3.5 h-3.5" /> Vue 3D
+          </button>
+          <button
+            type="button"
+            aria-pressed={mode === 'flat'}
+            onPointerDown={stop}
+            onClick={() => setModeOverride('flat')}
+          >
+            <RotateCw className="w-3.5 h-3.5" /> Rotation 360°
+          </button>
         </div>
       )}
     </div>
@@ -645,7 +748,7 @@ export function ProductDetailModal({
                 if (url && url !== (activeImageUrl || product.imageUrl)) setActiveImageUrl(url);
               }}
             />
-            <p className="text-xs text-[#565959]">Glissez la photo pour la faire pivoter à 360°, touchez-la pour zoomer. Flèches gauche/droite acceptées au clavier.</p>
+            <p className="text-xs text-[#565959]">Glissez la photo pour faire pivoter le produit en vraie 3D (relief WebGL) et à 360°, touchez-la pour zoomer. Flèches gauche/droite acceptées au clavier.</p>
             {gallery.length > 1 && (
               <div className="space-y-1">
                 <p className="text-[11px] font-bold text-[#565959] uppercase tracking-wide">
