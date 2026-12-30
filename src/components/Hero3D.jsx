@@ -365,22 +365,22 @@ export function Hero3D({ products = [], onSelectProduct, onOpenPromos, onOpenTra
   };
 
   return (
-    <section className="hero3d relative mx-2 mt-3 overflow-hidden rounded-[26px] text-white shadow-[0_30px_70px_rgba(23,25,20,0.35)] sm:mx-4" aria-label="Vitrine 3D Pèrôkadô">
+    <section className="hero3d relative mx-2 mt-3 overflow-hidden rounded-[26px] text-white shadow-[0_30px_70px_rgba(23,25,20,0.35)] sm:mx-4" aria-label="Boutique en ligne Pèrôkadô">
       <div className="hero3d-bg" aria-hidden="true" />
       <div className="relative z-10 mx-auto grid w-full max-w-[1500px] items-center gap-2 px-4 pb-14 pt-8 sm:px-10 sm:pt-10 lg:grid-cols-[minmax(330px,5fr)_7fr] lg:gap-4 lg:px-16">
         <div className="max-w-xl space-y-4 pt-2">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-3 py-1 text-[11px] font-extrabold tracking-[0.18em] text-[#E8BD69] backdrop-blur">
             <Sparkles className="h-3.5 w-3.5" />
-            BOUTIQUE 3D — DALOA
+            BOUTIQUE EN LIGNE — DALOA
           </span>
           <h1 className="text-3xl font-extrabold leading-[1.08] tracking-tight sm:text-4xl lg:text-[2.9rem]">
             Le marché de Daloa,
-            <span className="hero3d-gradient-text"> en plein relief.</span>
+            <span className="hero3d-gradient-text"> livré chez vous.</span>
           </h1>
           <p className="max-w-md text-sm leading-relaxed text-white/80 sm:text-base">
-            {products.length || featured.length} articles à explorer en 3D : électroménager,
-            motos, quincaillerie, mode et chaussures. Tournez la vitrine, cliquez un produit,
-            payez en Mobile Money et suivez votre colis par QR.
+            {products.length || featured.length} articles à découvrir : électroménager,
+            motos, quincaillerie, mode et chaussures. Commandez en ligne, payez par
+            Mobile Money en toute sécurité, et suivez votre colis par QR jusqu’à votre porte.
           </p>
           <div className="flex flex-wrap items-center gap-2.5 pt-1">
             <button
@@ -388,7 +388,7 @@ export function Hero3D({ products = [], onSelectProduct, onOpenPromos, onOpenTra
               onClick={scrollToCatalog}
               className="hero3d-cta-primary inline-flex items-center gap-1.5 rounded-full px-5 py-3 text-sm font-bold text-[#241A08] cursor-pointer"
             >
-              Découvrir le catalogue
+              Découvrir la boutique
               <ArrowRight className="h-4 w-4" />
             </button>
             <button
@@ -473,7 +473,7 @@ export function Hero3D({ products = [], onSelectProduct, onOpenPromos, onOpenTra
                 ) : (
                   <MoveHorizontal className="h-3.5 w-3.5" />
                 )}
-                {dragged ? 'Cliquez un produit pour l\u2019ouvrir' : 'Glissez pour tourner la vitrine'}
+                {dragged ? 'Cliquez un produit pour l\u2019ouvrir' : 'Glissez pour découvrir nos produits'}
               </p>
               {frontProduct && (
                 <button

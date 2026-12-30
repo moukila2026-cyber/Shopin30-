@@ -7,6 +7,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { Hero3D } from './Hero3D.jsx';
+import { CommentCaMarche } from './CommentCaMarche.jsx';
 import { formatFcfa } from '../../shared/catalog.js';
 import { buildWhatsappServiceUrl } from '../lib/api.js';
 
@@ -563,6 +564,7 @@ export function Hero({
           </div>
         </div>
       )}
+      <CommentCaMarche products={products} />
     </section>
   );
 }
