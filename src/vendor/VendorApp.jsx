@@ -38,6 +38,7 @@ import {
 } from 'lucide-react';
 import { CATEGORIES, formatFcfa } from '../../shared/catalog.js';
 import { apiFetch, setStoredVendorToken } from '../lib/api.js';
+import PasswordInput from '../components/PasswordInput.jsx';
 
 const RAYONS = CATEGORIES.filter((c) => c.id !== 'all');
 
@@ -726,8 +727,8 @@ function AuthScreen({ onAuthenticated }) {
                   />
                 </Field>
                 <Field label="Mot de passe">
-                  <input
-                    type="password"
+                  <PasswordInput
+                    
                     required
                     value={login.password}
                     onChange={(e) => setLogin({ ...login, password: e.target.value })}
@@ -784,8 +785,8 @@ function AuthScreen({ onAuthenticated }) {
                 </div>
                 <div className="grid sm:grid-cols-2 gap-4">
                   <Field label="Mot de passe">
-                    <input
-                      type="password"
+                    <PasswordInput
+                      
                       required
                       minLength={6}
                       value={register.password}
@@ -795,8 +796,8 @@ function AuthScreen({ onAuthenticated }) {
                     />
                   </Field>
                   <Field label="Confirmer le mot de passe">
-                    <input
-                      type="password"
+                    <PasswordInput
+                      
                       required
                       minLength={6}
                       value={register.confirmPassword}
@@ -1571,8 +1572,8 @@ function ShopTab({ vendor, shopUrl, commissionPercent, profileForm, setProfileFo
           <Panel title="Mot de passe">
             <form onSubmit={onChangePassword} className="space-y-3">
               <Field label="Mot de passe actuel">
-                <input
-                  type="password"
+                <PasswordInput
+                  
                   required
                   value={passwordForm.currentPassword}
                   onChange={(e) => setPasswordForm({ ...passwordForm, currentPassword: e.target.value })}
@@ -1580,8 +1581,8 @@ function ShopTab({ vendor, shopUrl, commissionPercent, profileForm, setProfileFo
                 />
               </Field>
               <Field label="Nouveau mot de passe">
-                <input
-                  type="password"
+                <PasswordInput
+                  
                   required
                   minLength={6}
                   value={passwordForm.newPassword}
