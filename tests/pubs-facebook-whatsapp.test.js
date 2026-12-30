@@ -45,6 +45,7 @@ test('Affiches pub : les 3 affiches existent en 1080x1350', () => {
     'affiche-perokado-acheteurs.jpg',
     'affiche-perokado-vendeurs.jpg',
     'affiche-perokado-paiement-securise.jpg',
+    'affiche-fetes-meilleures-ventes.jpg',
   ]) {
     const path = `public/images/ads/${name}`;
     assert.ok(existsSync(path), `${path} présent`);
