@@ -70,3 +70,22 @@ test('Fiche produit : la vue 3D réelle est le mode par défaut, replis conserv�
   assert.match(css, /\.p360-modebar/, 'barre de bascule Vue 3D / 360° stylée');
   assert.match(css, /\.p3d-shadow/, 'ombre portée dynamique de la vue 3D');
 });
+
+test('Présentation : les photos restent entièrement visibles (aucun rognage)', () => {
+  // Viewer 3D : le rayon de cadrage tient compte du relief déplacé vers la
+  // caméra, pour que le produit entier reste dans le cadre en orbite.
+  assert.match(viewer3d, /MAX_DISP - target\.z/, 'cadrage tenant compte du déplacement du relief');
+  assert.match(viewer3d, /base \* 1\.08 \+ approach/, 'marge de sécurité du cadrage 3D');
+  assert.match(viewer3d, /0\.38 \* Math\.max\(planeW, planeH\)/, 'relief borné pour rester dans le cadre');
+  // Cartes produits : aucun agrandissement au survol, jamais de object-cover.
+  for (const name of ['ProductCard', 'Hero', 'CityPage', 'NotFoundPage']) {
+    const src = readFileSync(`src/components/${name}.jsx`, 'utf8');
+    assert.doesNotMatch(src, /group-hover:scale-/, `${name} : pas d'agrandissement au survol qui rognerait les photos`);
+    assert.doesNotMatch(src, /object-cover/, `${name} : images produits en contain, jamais cover`);
+  }
+  // Carrousel d'accueil : survol doux qui ne fait pas déborder les cartes.
+  assert.match(productCard, /Product3DViewer/, 'sanity : intégration toujours en place');
+  const hero3dSrc = readFileSync('src/components/Hero3D.jsx', 'utf8');
+  assert.match(hero3dSrc, /mesh === hovered \? 1\.08 : 1/, 'zoom carrousel modéré (1.08x)');
+  assert.doesNotMatch(hero3dSrc, /hovered \? 1\.2/, 'ancien zoom 1.2 du carrousel retiré');
+});

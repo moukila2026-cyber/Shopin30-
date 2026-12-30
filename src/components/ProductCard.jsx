@@ -177,7 +177,7 @@ export function ProductCard({
             e.currentTarget.removeAttribute('srcset');
             e.currentTarget.src = product.imageUrl || '/images/products/placeholder.svg';
           }}
-          className="w-full h-full object-contain group-hover:scale-105 transition duration-300 cursor-pointer"
+          className="w-full h-full object-contain transition duration-300 cursor-pointer"
         />
 
         {/* Ruban Amazon Best-Seller / Choix Pèrôkadô en haut à gauche */}

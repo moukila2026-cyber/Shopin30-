@@ -300,7 +300,7 @@ export function Hero3D({ products = [], onSelectProduct, onOpenPromos, onOpenTra
           hovered = null;
         }
         for (const mesh of hitMeshes) {
-          const targetZoom = mesh === hovered ? 1.2 : 1;
+          const targetZoom = mesh === hovered ? 1.08 : 1;
           mesh.userData.zoom = THREE.MathUtils.lerp(mesh.userData.zoom ?? 1, targetZoom, 0.14);
           const zoom = mesh.userData.zoom;
           const ratioY = mesh.userData.ratioY || 1;

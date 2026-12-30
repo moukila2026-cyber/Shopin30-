@@ -126,7 +126,7 @@ export function Product3DViewer({ photoUrl, depthUrl, productName, onAngle, onEr
         sctx.drawImage(depthImg, 0, 0, sample.width, sample.height);
         const pixels = sctx.getImageData(0, 0, sample.width, sample.height).data;
 
-        const MAX_DISP = 0.42 * Math.max(planeW, planeH);
+        const MAX_DISP = 0.38 * Math.max(planeW, planeH);
         const positions = geometry.attributes.position;
         const uvs = geometry.attributes.uv;
         for (let i = 0; i < positions.count; i += 1) {
@@ -168,7 +168,14 @@ export function Product3DViewer({ photoUrl, depthUrl, productName, onAngle, onEr
           const vFov = THREE.MathUtils.degToRad(camera.fov) / 2;
           const fitH = planeH / 2 / Math.tan(vFov);
           const fitW = planeW / 2 / (Math.tan(vFov) * camera.aspect);
-          return Math.max(fitH, fitW) * 1.16;
+          const base = Math.max(fitH, fitW);
+          // Les sommets déplacés vers la caméra paraissent plus grands, et
+          // l'orbite latérale rapproche encore le coin le plus proche :
+          // on ajoute cette approche au rayon pour que le produit ENTIER
+          // reste toujours dans le cadre, quelle que soit la rotation.
+          const approach =
+            MAX_DISP - target.z + Math.sin(MAX_AZIMUTH) * (planeW / 2) * 0.5;
+          return base * 1.08 + approach;
         };
 
         const orbit = { az: 0, el: 0.1, r: 3.4 };

@@ -66,7 +66,7 @@ export function Hero({
                   {group.items.slice(0, 4).map((item) => (
                     <button key={item.id} type="button" onClick={() => onSelectProduct?.(item)} className="text-left group cursor-pointer">
                       <div className="aspect-square bg-[#fff7f2] rounded p-2 flex items-center justify-center overflow-hidden">
-                        <img src={item.imageUrl} alt={item.name} className="w-full h-full object-contain group-hover:scale-105 transition" />
+                        <img src={item.imageUrl} alt={item.name} className="w-full h-full object-contain transition" />
                       </div>
                       <p className="text-[11px] mt-1 line-clamp-1 font-medium">{item.name}</p>
                     </button>
@@ -98,7 +98,7 @@ export function Hero({
                       <img
                         src={item.imageUrl}
                         alt={item.name}
-                        className="w-full h-full object-contain group-hover:scale-105 transition duration-200 mix-blend-multiply"
+                        className="w-full h-full object-contain transition duration-200 mix-blend-multiply"
                       />
                     </div>
                     <p className="text-[11px] text-[#0F1111] mt-1 line-clamp-1 font-medium group-hover:text-[#A94E35]">
@@ -136,7 +136,7 @@ export function Hero({
                       <img
                         src={item.imageUrl}
                         alt={item.name}
-                        className="w-full h-full object-contain group-hover:scale-105 transition duration-200"
+                        className="w-full h-full object-contain transition duration-200"
                       />
                     </div>
                     <p className="text-[11px] text-[#0F1111] mt-1 line-clamp-1 font-medium group-hover:text-[#A94E35]">
@@ -174,7 +174,7 @@ export function Hero({
                       <img
                         src={item.imageUrl}
                         alt={item.name}
-                        className="w-full h-full object-contain group-hover:scale-105 transition duration-200"
+                        className="w-full h-full object-contain transition duration-200"
                       />
                     </div>
                     <p className="text-[11px] text-[#0F1111] mt-1 line-clamp-1 font-medium group-hover:text-[#A94E35]">
@@ -307,7 +307,7 @@ export function Hero({
                         src={toy.imageUrl}
                         alt={toy.name}
                         loading="lazy"
-                        className="max-h-full max-w-full object-contain group-hover:scale-105 transition duration-200 mix-blend-multiply"
+                        className="max-h-full max-w-full object-contain transition duration-200 mix-blend-multiply"
                       />
                     </div>
                     <p className="text-xs font-semibold text-[#0F1111] line-clamp-2 group-hover:text-[#A94E35] leading-snug">
@@ -401,7 +401,7 @@ export function Hero({
                         src={tool.imageUrl}
                         alt={tool.name}
                         loading="lazy"
-                        className="max-h-full max-w-full object-contain group-hover:scale-105 transition duration-200 mix-blend-multiply"
+                        className="max-h-full max-w-full object-contain transition duration-200 mix-blend-multiply"
                       />
                     </div>
                     <p className="text-xs font-semibold text-[#0F1111] line-clamp-2 group-hover:text-[#A94E35] leading-snug">
@@ -476,7 +476,7 @@ export function Hero({
                         src={moto.imageUrl}
                         alt={moto.name}
                         loading="lazy"
-                        className="max-h-full max-w-full object-contain group-hover:scale-105 transition duration-200 mix-blend-multiply"
+                        className="max-h-full max-w-full object-contain transition duration-200 mix-blend-multiply"
                       />
                     </div>
                     <p className="text-xs font-semibold text-[#0F1111] line-clamp-2 group-hover:text-[#A94E35] leading-snug">
@@ -537,7 +537,7 @@ export function Hero({
                       <img
                         src={prod.imageUrl}
                         alt={prod.name}
-                        className="max-h-full max-w-full object-contain group-hover:scale-105 transition duration-200"
+                        className="max-h-full max-w-full object-contain transition duration-200"
                       />
                     </div>
                     <div className="flex items-center gap-1.5 mb-1">
