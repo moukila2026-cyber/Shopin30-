@@ -16,7 +16,7 @@ import { webpSrcSet } from './ProductCard.jsx';
 // Produits mis en scène dans le carrousel 3D : un par univers de la boutique,
 // choisis pour être immédiatement reconnaissables en vitrine.
 const FEATURED_IDS = [
-  'tshirt-uni-sans-marque-sans-logo',
+  'tee-shirt-uni-col-rond',
   'moto-apsonic-x1',
   'smart-frigo-4-portes-inverter-inox',
   'montre-casio-edifice-saphir-acier',

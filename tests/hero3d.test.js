@@ -25,7 +25,7 @@ test('Vitrine 3D : Three.js en différé, carrousel cliquable, repli propre', ()
   assert.match(hero3d, /hero3d-front-chip/, 'étiquette du produit au premier plan');
   // Les produits mis en scène existent vraiment dans le catalogue.
   for (const id of [
-    'tshirt-uni-sans-marque-sans-logo',
+    'tee-shirt-uni-col-rond',
     'moto-apsonic-x1',
     'smart-frigo-4-portes-inverter-inox',
     'montre-casio-edifice-saphir-acier',
