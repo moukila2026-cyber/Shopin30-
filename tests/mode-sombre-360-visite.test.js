@@ -56,25 +56,21 @@ test('Mode sombre : surfaces, textes et formulaires remappés, photos protégée
   assert.match(productCard, /keep-light/, 'la fiche produit marque sa zone photo');
 });
 
-test('Rotation 360° : viewer branché sur chaque fiche produit', () => {
-  assert.match(productCard, /export function Product360Viewer/, 'viewer 360° exporté');
-  assert.match(productCard, /<Product360Viewer/, 'la fiche détail monte le viewer');
+test('Fiche produit : visionneuse photo branchée, sans déformation', () => {
+  assert.match(productCard, /export function ProductPhotoViewer/, 'visionneuse photo exportée');
+  assert.match(productCard, /<ProductPhotoViewer/, 'la fiche détail monte le viewer');
   assert.match(productCard, /key=\{product\.id\}/, 'le viewer repart de zéro à chaque produit');
-  assert.match(productCard, /const isMulti = count >= 3/, 'vraie rotation dès 3 vues');
-  assert.match(productCard, /setInterval/, 'auto-rotation');
-  assert.match(productCard, /ArrowRight/, 'rotation au clavier (flèche droite)');
-  assert.match(productCard, /ArrowLeft/, 'rotation au clavier (flèche gauche)');
+  assert.match(productCard, /ArrowRight/, 'changement de vue au clavier (flèche droite)');
+  assert.match(productCard, /ArrowLeft/, 'changement de vue au clavier (flèche gauche)');
   assert.match(productCard, /setPointerCapture/, 'glisser continu au doigt/souris');
-  assert.match(productCard, /prefers-reduced-motion/, 'pas d’auto-rotation si mouvements réduits');
-  // Produits à une seule photo : pivot 3D simulé ±70°, aucune vue inventée.
-  assert.match(productCard, /Math\.max\(-70, Math\.min\(70/, 'pivot simulé borné à ±70°');
-  assert.match(productCard, /rotateY/, 'pivot en perspective 3D');
-  // L’ancien zoom/inclinaison manuel de la fiche a été remplacé par le viewer.
+  // Photos nettes : ni pivot déformant, ni relief 3D.
+  assert.doesNotMatch(productCard, /rotateY/, 'plus de pivot qui déforme la photo');
+  assert.doesNotMatch(productCard, /Product3DViewer/, 'plus de relief 3D sur les fiches');
   assert.doesNotMatch(productCard, /detailTiltRef/, 'ancien zoom manuel retiré');
   // Styles du viewer.
-  assert.match(css, /\.p360-stage/, 'scène 360° stylée');
-  assert.match(css, /\.p360-badge/, 'badge d’angle 360°');
-  assert.match(css, /\.p360-progress/, 'barre de progression de la rotation');
+  assert.match(css, /\.p360-stage/, 'scène photo stylée');
+  assert.match(css, /\.p360-badge/, 'badge compteur de vues');
+  assert.match(css, /\.p360-progress/, 'barre de progression des vues');
 });
 
 test('Rotation 360° : de vraies fiches multi-vues existent dans le catalogue', () => {
