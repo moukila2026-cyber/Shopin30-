@@ -664,3 +664,87 @@ html.theme-dark .p360-controls button { color: #fff; }
   .p360-frame,
   .rayon-tour-card { transition: none !important; }
 }
+
+/* =============================================================================
+   VRAIE 3D PRODUIT — relief WebGL déplacé par carte de profondeur
+   (Depth Anything V2, cartes précalculées dans public/images/depth/)
+   ============================================================================= */
+.p3d-wrap { touch-action: pan-y; }
+
+.p3d-wrap:focus-visible {
+  outline: 2px solid #c6743b;
+  outline-offset: -2px;
+}
+
+.p3d-wrap canvas {
+  display: block;
+  touch-action: none;
+}
+
+.p3d-shadow {
+  position: absolute;
+  left: 16%;
+  right: 16%;
+  bottom: 4%;
+  height: 30px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(23, 25, 20, .3), transparent 70%);
+  filter: blur(5px);
+  pointer-events: none;
+}
+
+.p3d-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: rgba(255, 255, 255, .6);
+  color: #565959;
+  font-size: 12px;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.p360-modebar {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, .35);
+  background: rgba(23, 25, 20, .68);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, .25);
+}
+
+.p360-modebar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  border: 0;
+  background: transparent;
+  color: rgba(255, 255, 255, .85);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .02em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color .15s ease, color .15s ease;
+}
+
+.p360-modebar button:hover { color: #fff; }
+
+.p360-modebar button[aria-pressed='true'] {
+  background: #e8bd69;
+  color: #241a08;
+}
