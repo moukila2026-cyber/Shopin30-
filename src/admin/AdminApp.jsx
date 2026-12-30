@@ -36,6 +36,7 @@ import {
   buildOrderTrackingUrl,
   setStoredAdminToken,
 } from '../lib/api.js';
+import { StatsDashboard, OrdersInsights, ProductsInsights, VisitorsInsights } from './AdminCharts.jsx';
 
 /** Durée d'une connexion : de l'arrivée à la dernière activité ou déconnexion. */
 function formatSessionDuration(start, end) {
@@ -2408,6 +2409,7 @@ export default function AdminApp() {
 
         {tab === 'stats' && (
           <section className="grid lg:grid-cols-2 gap-6">
+            <StatsDashboard orders={orders} products={products} stats={stats} />
             {isAdmin && security && (
               <div className="lg:col-span-2 bg-white p-5 rounded-3xl border border-[#E5DEC9] space-y-3">
                 <h2 className="text-base font-bold text-[#0F443E] flex items-center gap-2">
